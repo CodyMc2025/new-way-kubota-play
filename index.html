@@ -582,7 +582,11 @@ function scriptedTour(){
  service.noise({x:130,z:0},'wall');serviceSteps(6)
  check('managerRange',!service.shout.visible&&service.rob.position.x===-51.54&&service.rob.position.z===34.28&&service.rob.position.y===2.1)
  const wallPanel=props.find(v=>v.type==='wall'&&v.g.position.x===-13&&v.g.position.z<5)
- hit(wallPanel)
+ p.copy(wallPanel.g.position);p.x+=1.9;player.rotation.y=Math.PI/2
+ speed=5;impacts.update(.05)
+ check('parkingBump',!impacts.broken(wallPanel)&&speed===0)
+ speed=12;impacts.update(.05);speed=0
+ check('localPanelDamage',impacts.broken(wallPanel)&&!demolition.downAt(-26,14))
  let followedRamp=false,walkedThrough=false
  for(let i=0;i<800&&!service.shout.visible;i++){
   serviceSteps(.05)
@@ -1089,7 +1093,7 @@ function structuralDamage(){
  const red=0xa0392c,grey=0xc1c9cc
  function site(id,x,z,w,d,h,rise,axis=false,colour=red){
   const skins=buildingSkins.get(id)||[]
-  const s={id,x,z,w,d,h,rise,axis,colour,skins,walls:[],roof:[],damage:0,age:0,down:false}
+  const s={id,x,z,w,d,h,rise,axis,colour,skins,walls:[],roof:[],damage:0,impactDelay:0,age:0,down:false}
   sites.push(s)
   return s
  }
@@ -1229,22 +1233,37 @@ function structuralDamage(){
   }
   return true
  }
+ // Speed is the component into the wall, in m/s. A run along the
+ // siding should not count like a head-on impact at the same speed.
+ function panelForce(speed){
+  return speed<8?0:Math.min(1,speed/16)
+ }
  function strike(v,x,z,dx,dz,force){
   const s=v?byWall.get(v):at(x,z,.4)
   if(!s||s.down)return false
+  // A single pass can touch multiple panels, especially at a corner.
+  // Only count the first hit against the roof. Partitions carry no roof load.
+  const solid=v?.type==='structure'
+  if(!force||s.impactDelay>0)return solid
+  s.impactDelay=.85
+  if(!v||solid||Math.abs(x-s.x)>=s.w/2-.35||Math.abs(z-s.z)>=s.d/2-.35)s.damage+=force
+  if(s.damage>=2.7)return collapse(s,x,z)
+  // A one-piece shed has no detachable panels. Leave it standing.
+  if(solid)return true
   dir.set(dx,0,dz).normalize()
   const width=v?Math.max(...v.g.userData.hitBox)*2:4
-  rubble.burst(probe.set(x,0,z),dir,Math.min(5,width),s.h,s.colour,force)
-  s.damage+=force
-  if(force>=.94||s.damage>=1.35||s.id==='Project shed'||s.id==='Vestibule')return collapse(s,x,z)
+  rubble.burst(probe.set(x,0,z),dir,Math.min(5,width),Math.min(3,s.h),s.colour,force*.32)
   return false
  }
  function update(dt){
   rubble.update(dt)
-  for(const s of sites)if(s.down&&s.age<5)drop(s,dt)
+  for(const s of sites){
+   s.impactDelay=Math.max(0,s.impactDelay-dt)
+   if(s.down&&s.age<5)drop(s,dt)
+  }
  }
  function rebuild(s){
-   s.damage=0
+   s.damage=s.impactDelay=0
    if(!s.down)return
    s.down=false;s.fall.sheet.visible=false
    if(s.fall.bays)s.fall.bays.visible=false
@@ -1256,9 +1275,13 @@ function structuralDamage(){
   rubble.reset()
   for(const s of sites)rebuild(s)
  }
- return {update,reset,rebuild,strike,sites,
+ function repaired(v){
+  const s=byWall.get(v)
+  if(s&&!s.down&&!s.walls.some(w=>impacts.broken(w)))s.damage=0
+ }
+ return {update,reset,rebuild,strike,sites,panelForce,repaired,owns:v=>byWall.has(v),
   downAt:(x,z)=>!!at(x,z)?.down,
-  smash:(x,z)=>collapse(at(x,z)||at(x,z,1.8),x,z),
+  smash:(x,z,margin=0)=>collapse(at(x,z)||at(x,z,margin),x,z),
   save:()=>sites.filter(s=>s.damage||s.down).map(s=>[s.id,s.damage,s.down]),
   load(list=[]){
    for(const [id,damage,down] of list){
@@ -2432,6 +2455,311 @@ function rtvTire({add,brick,tube,bar}){
 }
 
 </script><script>
+// Both doors and the two different service-body wraps are drawn locally.
+// All trucks use the same set of maps, including the field-service crew.
+const serviceNumbers={lethbridge:'403-328-3777',brooks:'403-362-4087',crane:'1-877-282-7263'}
+const serviceDecals=new Map()
+function serviceWrap(parent,key,w,h,x,y,z,yaw=0,tilt=0){
+ if(!serviceDecals.has(key)){
+  const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
+  const W=canvas.width=key.startsWith('side')?1536:key==='crane'?512:1024
+  const H=canvas.height=Math.round(W*h/w)
+  const paper='#eef1f2',dark='#121722',orange='#f34a19',grey='#89979d'
+  function rect(color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  function poly(color,...xy){
+   c.fillStyle=color;c.beginPath()
+   for(let i=0;i<xy.length;i+=2)c.lineTo(xy[i],xy[i+1])
+   c.closePath();c.fill()
+  }
+  function disk(color,x,y,r){
+   c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()
+  }
+  function line(color,width,...xy){
+   c.strokeStyle=color;c.lineWidth=width;c.beginPath()
+   for(let i=0;i<xy.length;i+=2)c.lineTo(xy[i],xy[i+1])
+   c.stroke()
+  }
+  function label(str,x,y,size,width,color=dark,italic=false){
+   c.font=(italic?'italic ':'')+'900 '+size+'px Arial, sans-serif'
+   c.fillStyle=color;c.textAlign='center';c.textBaseline='middle'
+   c.fillText(str,x,y,width)
+  }
+  function nw(x,y,w,light=false){
+   c.save();c.translate(x,y);c.scale(w/200,w/200)
+   const ink=light?paper:dark
+   c.fillStyle=ink;c.beginPath();c.roundRect(0,0,200,116,17);c.fill()
+   poly(light?dark:paper,0,77,20,77,20,25,44,25,70,63,70,25,117,25,126,67,138,25,157,25,166,63,174,25,200,25,200,40,191,40,177,92,155,92,146,56,136,92,113,92,98,40,90,40,90,92,66,92,40,55,40,92,0,92)
+   c.restore()
+  }
+  function tread(dir){
+   const size=H*.115
+   for(let i=-1;i<W/(size*.65)+2;i++){
+    const x=i*size*.65
+    poly('#ec501e',x,H-5,x+size*.48,H-5,x+size*.48+dir*size*.26,H-size*.54,x+size*.48,H-size,x,H-size,x+dir*size*.26,H-size*.54)
+   }
+  }
+  function prairie(bridge){
+   const sky=c.createLinearGradient(0,H*.3,0,H)
+   sky.addColorStop(0,paper);sky.addColorStop(.24,'#99a9ac');sky.addColorStop(1,'#34444b')
+   rect(sky,0,0,W,H)
+   let seed=37
+   const random=()=>((seed=seed*16807%2147483647)/2147483647)
+   for(let i=0;i<2000;i++){
+    const x=W*random(),y=H*(.61+.49*random()),l=(y-H*.49)*(.14+random()*.37)
+    const end=x+l*(random()-.5),tint=['#526570','#d1d7d7','#8f9ca0','#23343e'][i%4]
+    line(tint,1.5,x,y,end,y-l)
+    if(i%3===0)line(tint,4,end,y-l,end+(end-x)*.24,y-l*1.22)
+   }
+   if(bridge){
+    const height=x=>H*(.53-.38*x/W)
+    line('#283137',20,0,height(0),W,height(W))
+    for(let x=0;x<W;x+=28)line(dark,4,x,height(x),x,height(x)-36)
+    line(dark,5,0,height(0)-36,W,height(W)-36)
+    for(let x=26;x<W;x+=168){
+     const y=height(x),b=H*.74
+     for(const t of [0,1])line('#28323b',10,x+90*t,y,x+124*t-17,b)
+     line(dark,4,x,y,x+107,b,x-17,b,x+90,y)
+    }
+   }
+  }
+  // Compact illustrations of the machines printed on the four locker doors.
+  function machine(kind,x,y,scale,flip){
+   c.save();c.translate(x,y);c.scale(flip?-scale:scale,scale)
+   const blue='#385966',tire=(x,y,r)=>{
+    disk(dark,x,y,r);disk('#363b40',x,y,r*.78);disk(orange,x,y,r*.54);disk('#9e311c',x,y,r*.32)
+    for(let i=0;i<12;i++){const a=i*Math.PI/6;line(dark,11,x+Math.sin(a)*r*.93,y+Math.cos(a)*r*.93,x+Math.sin(a)*r*.71,y+Math.cos(a)*r*.71)}
+   }
+   rect('#364045',-181,-11,368,17)
+   if(kind==='excavator'||kind==='skid'){
+    const ex=kind==='excavator'
+    for(const s of [-1,1])disk(dark,s*100,-42,42)
+    rect(dark,-100,-84,200,84)
+    for(let i=-2;i<=2;i++){disk('#384149',i*49,-39,26);disk('#1b2128',i*49,-39,16)}
+    rect(orange,-151,-161,228,76)
+    poly(dark,-99,-137,-94,-291,-2,-287,55,-129)
+    poly(blue,-85,-161,-81,-278,-12,-272,33,-155)
+    if(ex){
+     line('#993623',41,58,-129,136,-345,212,-255,197,-78)
+     line(orange,32,58,-131,135,-348,218,-255,202,-79)
+     line(grey,8,41,-166,118,-343,205,-291)
+     poly(dark,213,-104,223,-32,131,-35,188,-64,190,-104)
+    }else{
+     for(let i=0;i<8;i++)line('#151c22',4,-82+i*12,-276,-85+i*15,-152)
+     for(let i=0;i<7;i++)line('#151c22',4,-88,-270+17*i,-8+i*6,-270+17*i)
+     line(orange,42,-124,-117,95,-218,154,-54);line(grey,9,-98,-142,86,-221)
+     poly(dark,124,-64,157,-87,181,-32,246,-14,248,-1,131,-1)
+    }
+    label('Kubota',-93,-110,19,91,paper)
+   }else{
+    const tractor=kind==='tractor'
+    rect(dark,-154,-111,314,57)
+    rect(orange,-171,-171,314,74)
+    poly(dark,-110,-145,-95,-284,14,-284,47,-144)
+    poly(blue,-97,-163,-84,-269,4,-269,33,-163)
+    line('#81959b',5,-78,-244,-8,-263)
+    rect(orange,-112,-294,147,17);rect(dark,120,-153,27,56)
+    if(tractor){rect(dark,58,-245,9,83);rect(orange,-177,-186,147,19)}
+    else{rect(dark,-195,-196,99,93);rect(orange,-195,-176,94,61)}
+    label(tractor?'Kubota':'SIDEKICK',76,-144,21,83,paper)
+    tire(-102,tractor?-91:-59,tractor?91:59);tire(106,-59,59)
+   }
+   c.restore()
+  }
+  rect(paper,0,0,W,H)
+  if(key==='sideL'||key==='sideR'){
+   const left=key==='sideL'
+   prairie(left)
+   if(left){
+    machine('excavator',181,H*.739,.83,false)
+    machine('skid',1263,H*.778,1.05,true)
+   }else{
+    machine('tractor',248,H*.766,1.15,false)
+    machine('rtv',1301,H*.78,.94,true)
+   }
+   nw(511,50,173);label('SERVICE',868,83,77,334)
+   label(serviceNumbers.lethbridge,864,149,54,332)
+   tread(left?-1:1)
+   // A clear wheel opening keeps the wrap off the tire.
+   c.globalCompositeOperation='destination-out'
+   disk(dark,W/2,H+28,W*.186)
+  }else if(key==='doorL'||key==='doorR'){
+   const left=key==='doorL',dx=left?30:530
+   rect('#11151c',0,0,W,H);nw(dx,54,144,true)
+   label('NEWWAY',dx+309,78,59,251,paper,true);label('LETHBRIDGE',dx+309,124,37,243,paper,true)
+   label('Kubota',left?774:246,92,99,398,paper)
+   c.save();c.translate(0,-H*.36);c.scale(1,1.36);tread(left?-1:1);c.restore()
+  }else if(key==='tail'){
+   prairie(false)
+   nw(678,30,169)
+   label('NEWWAY',268,142,81,421,dark,true)
+   label('Kubota',268,243,123,430)
+   for(const [j,city] of ['LETHBRIDGE','BROOKS'].entries()){
+    label(city,766,166+j*126,53,403)
+    label(Object.values(serviceNumbers)[j],766,221+j*126,45,371)
+   }
+  }else if(key==='hood'){
+   nw(272,12,480);label('SERVICE',512,392,155,950)
+   label(serviceNumbers.lethbridge,512,540,140,941)
+  }else if(key==='crane'){
+   rect('#185388',0,0,W,H);label('AUTO CRANE',256,H*.29,H*.56,482,paper,true)
+   label(serviceNumbers.crane,256,H*.79,H*.42,469,paper)
+  }
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
+  serviceDecals.set(key,new T.MeshStandardMaterial({map,alphaTest:.5,roughness:.64}))
+ }
+ const m=new T.Mesh(new T.PlaneGeometry(w,h),serviceDecals.get(key))
+ m.name=key.startsWith('side')?'NEW WAY KUBOTA SERVICE':'Service wrap · '+key
+ m.position.set(x,y,z);m.rotation.set(tilt,yaw,0,'YXZ')
+ parent.add(m)
+ return m
+}
+
+// Positive Z is the front bumper in the yard. Bake hard surfaces into
+// one chassis mesh, leaving the steering and double rear wheels articulated.
+function fieldServiceBody(g,{brick:b,bar,tube,add,drivingAxle}){
+ const white=0xedeff0,trim=0x222831,black=0x10151b,chrome=0xb6c2cb,grey=0x65727a
+ const red=0xc32423,gold=0xe88b1b,pi=Math.PI,half=pi/2,lights=0xfff6ca
+ const rear=-3.52,bed=-1.93,front=3.39
+ const panes=[]
+ function glass(a,b,c,d){panes.push(...a,...b,...c,...a,...c,...d)}
+ function fender(x,z,r,width){
+  for(let i=-6;i<6;i++){
+   const a=i*pi/12,k=a+pi/12
+   bar(trim,x,.51+r*Math.cos(a),z+r*Math.sin(a),x,.51+r*Math.cos(k),z+r*Math.sin(k),width)
+  }
+ }
+ b(black,0,.575,-.04,1.82,.29,6.79)
+ b(white,0,1.053,.849,2.06,.938,2.238)
+ b(white,0,1.285,2.63,2,.406,1.51)
+ b(black,0,.868,2.63,1.76,.443,1.51)
+ b(white,0,2.214,.622,1.979,.109,1.89)
+ b(black,0,2.157,.622,1.957,.036,1.89)
+ glass([-.931,1.52,2.012],[.931,1.52,2.012],[.911,2.163,1.493],[-.911,2.163,1.493])
+ b(trim,0,1.476,1.738,1.91,.145,.536)
+ b(trim,0,1.45,-.208,1.914,1.4,.093)
+ const wheel=new T.TorusGeometry(.163,.019,6,18)
+ add(wheel,black,.49,1.50,1.412,1,1,1,.48)
+ b(trim,.49,1.495,1.418,.31,.048,.06)
+ for(let j=-2;j<=2;j++){
+  b(black,j*.365,2.28,1.35,.128,.063,.202)
+  b(gold,j*.365,2.29,1.449,.093,.039,.019)
+ }
+ for(const f of [-1,1]){
+  const x=f*.98
+  glass([x,1.506,-.2],[x,1.506,1.97],[x,2.157,1.475],[x,2.157,-.2])
+  b(white,x,1.838,-.21,.092,.717,.142)
+  b(black,x,1.831,.747,.055,.701,.117)
+  b(trim,x,1.524,.832,.065,.044,2.03)
+  bar(white,f*.954,1.476,2.034,f*.925,2.213,1.466,.113)
+  bar(trim,f*.099,1.563,1.985,f*.796,1.575,1.971,.022)
+  b(trim,f*.493,1.312,.448,.669,.685,.145)
+  b(trim,f*.493,1.229,.772,.657,.153,.68)
+  b(trim,f*.493,1.773,.462,.369,.233,.138)
+  // Quarter-window medallion, telescoping mirrors and diamond step.
+  tube(chrome,f*.99,1.851,.269,.416,.033)
+  tube(trim,f*1.01,1.851,.269,.376,.022)
+  for(const d of [-1,1])bar(chrome,1.025*f,1.84,.24,1.025*f,1.84+d*.119,.24-.11*f,.036)
+  b(chrome,f*1.025,1.85,.307,.026,.231,.029)
+  b(black,f*1.174,1.565,1.574,.452,.096,.169)
+  b(black,f*1.367,1.751,1.557,.187,.454,.273)
+  b(grey,f*1.367,1.751,1.414,.156,.389,.019)
+  b(lights,f*1.367,1.619,1.699,.139,.052,.023)
+  b(chrome,f*1.057,.476,.788,.261,.083,2.222)
+  for(let j=0;j<4;j++)b(grey,f*(1.014+.047*j),.521,.788,.016,.014,2.16)
+  serviceWrap(g,f>0?'doorL':'doorR',2.17,.694,1.034*f,.966,.831,f*half)
+  b(trim,1.041*f,1.034,.74,.009,.886,.01)
+  for(const z of [-.037,.945])b(chrome,f*1.051,1.394,z,.047,.043,.24)
+  b(trim,f*1.008,1.309,2.34,.026,.089,.433)
+  fender(f*1.038,2.553,.579,.124)
+ }
+ const glazing=new T.BufferGeometry()
+ glazing.setAttribute('position',new T.Float32BufferAttribute(panes,3));glazing.computeVertexNormals()
+ const windows=cab(new T.Mesh(glazing))
+ windows.name='Service cab glass';windows.material.side=T.DoubleSide
+ windows.material.opacity=.34;windows.material.forceSinglePass=true;g.add(windows)
+ serviceWrap(g,'hood',1.86,1.15,0,1.492,2.723,0,-half)
+ b(black,0,1.033,front,1.96,.727,.08)
+ for(let j=0;j<4;j++)b(chrome,0,.89+j*.135,front+.056,1.34,.037,.052)
+ b(chrome,0,1.417,front+.007,2,.086,.114)
+ b(chrome,0,.688,front+.034,2.11,.211,.186)
+ b(trim,0,1.128,front+.104,.27,.235,.034)
+ b(chrome,0,1.137,front+.126,.165,.131,.021)
+ for(const f of [-1,1]){
+  b(grey,f*.829,1.164,3.457,.455,.309,.081)
+  for(const x of [.744,.898])tube(lights,f*x,1.184,3.502,.127,.037,'z')
+  b(gold,f*.846,1.058,3.509,.341,.051,.019)
+  bar(chrome,f*.63,.538,3.633,f*.63,1.437,3.6,.083)
+  bar(chrome,f*.63,1.259,3.61,f*1.067,1.247,3.45,.052)
+ }
+ tube(chrome,0,1.43,3.602,.094,1.34)
+ tube(chrome,0,.769,3.608,.079,1.35)
+ // Walk-in cabinets with dark reveals, paddle catches and wheel cutouts.
+ b(white,0,1.686,bed,2.228,1.027,3.18)
+ b(white,0,.878,bed,1.27,.629,3.18)
+ for(const f of [-1,1]){
+  for(const s of [-1,1])b(white,f*.871,.86,bed+s*1.091,.499,.652,.99)
+  serviceWrap(g,f>0?'sideL':'sideR',3.18,1.64,1.124*f,1.369,bed,f*half)
+  b(chrome,f*1.115,2.211,bed,.063,.056,3.206)
+  b(chrome,f*1.113,1.37,-.333,.062,1.679,.042)
+  for(const z of [-2.586,-1.274]){
+   b(grey,f*1.13,1.37,z,.014,1.616,.015)
+   for(const y of [.717,2.012])b(chrome,f*1.155,y,z,.038,.066,.134)
+  }
+  for(const z of [-3.187,bed,-.643]){
+   tube(black,f*1.147,1.361,z,.171,.043)
+   b(chrome,f*1.18,1.361,z,.031,.066,.103)
+   if(z!==bed)b(chrome,f*1.146,2.087,z,.05,.173,.072)
+  }
+  fender(f*1.135,bed,.591,.091)
+  b(trim,f*.974,.384,bed-.626,.383,.58,.063)
+  // Dual rear tires share the axle. The outer wheels spin with the chassis rig.
+  tube(black,f*.697,.514,bed,.98,.295)
+  b(grey,f*1.085,2.293,-3.35,.053,.202,.051)
+  b(black,f*1.085,2.423,-3.353,.205,.19,.091)
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)tube(lights,f*1.085+i*.052,2.423+j*.048,-3.407,.033,.018,'z')
+  for(const y of [.848,1.858]){
+   b(black,f*.979,y,rear-.027,.232,.149,.094)
+   b(red,f*.979,y,rear-.079,.187,.097,.021)
+  }
+  b(black,f*1.014,.597,rear-.203,.14,.674,.165)
+  for(const y of [1.015,2.033])b(chrome,f*.783,y,rear-.045,.124,.081,.05)
+ }
+ serviceWrap(g,'tail',1.696,1.591,0,1.398,rear-.012,pi)
+ b(grey,0,1.386,rear-.021,.018,1.624,.019)
+ for(const f of [-1,1]){
+  tube(black,f*.088,1.242,rear-.059,.131,.059,'z')
+  b(chrome,f*.088,1.239,rear-.097,.094,.033,.02)
+ }
+ b(chrome,0,.615,-3.68,2.142,.117,.36)
+ b(trim,0,.465,-3.675,.656,.182,.155)
+ // Compressor tank, blue generator, cooling louvers and a stowed hydraulic crane.
+ for(const f of [-1,1])b(chrome,f*.829,2.402,-.483,.124,.52,.117)
+ tube(white,0,2.567,-.486,.416,1.768)
+ for(const f of [-1,1])add(new T.SphereGeometry(.5,12,8),white,f*.867,2.567,-.486,.254,.415,.415)
+ b(black,-.616,2.257,-2.567,.83,.103,1.388)
+ b(0x116395,-.616,2.598,-2.567,.806,.628,1.36)
+ b(trim,-.616,2.599,-3.255,.771,.6,.035)
+ for(let i=0;i<7;i++){
+  b(grey,-.616,2.35+i*.047,-3.278,.64,.016,.024)
+  b(black,-1.024,2.576,-2.767+i*.071,.015,.352,.031)
+ }
+ for(const x of [-.806,-.69,-.57])tube(chrome,x,2.788,-3.292,.075,.044,'z')
+ tube(black,.69,2.306,-3.036,.624,.146,'y')
+ b(white,.69,2.627,-3.036,.468,.539,.614)
+ tube(grey,.69,2.831,-3.025,.322,.615)
+ b(white,.69,2.908,-1.867,.288,.253,2.41,-.055)
+ b(black,.69,2.994,-.683,.246,.167,.363)
+ bar(grey,.69,2.449,-2.897,.69,2.788,-1.435,.12)
+ bar(chrome,.69,2.75,-1.617,.69,2.912,-.818,.062)
+ for(const f of [-1,1])serviceWrap(g,'crane',.992,.199,.69+f*.149,2.91,-1.812,half*f).rotation.z=.055*f
+ tube(black,.69,2.924,-.577,.22,.34)
+ bar(black,.689,2.914,-.545,.689,2.575,-.545,.028)
+ add(new T.TorusGeometry(.074,.019,6,16,4.5),gold,.69,2.52,-.546,1,1,1,0,half)
+ drivingAxle(2.553,2.17,.479,true,.508)
+ drivingAxle(bed,2.269,.479,false,.508)
+}
+
+</script><script>
 // Yard inventory and storage, reconstructed from the 0191–0205 drone pass.
 // Local vehicle +Z points toward its front bumper. Bake stationary trim
 // together and keep the axles separate for boarding.
@@ -2598,12 +2926,18 @@ function buildYard() {
          height=van?1.94:model==='car'?1.51:short?1.76:2.02,deck=covered?height*.60:1.32,topRear=covered?rear+.16:hood-2.14,
          name=service?'Field service truck':van?'Service van':short?'Staff parking':brand?'New Way pickup':'Crew cab pickup'
    begin(name)
+   if(service){
+     fieldServiceBody(object,{brick,bar,tube,add,drivingAxle})
+     const truck=place(x,z,a,2.3,7.42)
+     truck.userData.roof=[0,2.278,.57,1.89,1.58]
+     return inventory(truck,13,true)
+   }
    brick(rubber,0,.55,0,1.78,.29,length-.22)
    brick(paint,0,(deck+.66)/2,0,2.04,deck-.66,length-.05)
    if(sales||model==='maverick')salesCab(hood,topRear,deck,height,!sales)
-   else if(!service)brick(glass,0,(height+deck)/2,(hood+topRear)/2,1.94,height-deck,hood-topRear)
+   else brick(glass,0,(height+deck)/2,(hood+topRear)/2,1.94,height-deck,hood-topRear)
    brick(paint,0,height,(hood+topRear)/2,2,.095,hood-topRear+.07)
-   if(!service&&!sales&&model!=='maverick')brick(glass,0,(height+deck)/2,hood+.18,1.92,.055,Math.hypot(height-deck,.47),Math.atan2(height-deck,.47))
+   if(!sales&&model!=='maverick')brick(glass,0,(height+deck)/2,hood+.18,1.92,.055,Math.hypot(height-deck,.47),Math.atan2(height-deck,.47))
    brick(paint,0,deck+.044,(front+hood+.44)/2,1.97,.12,front-hood-.46)
    for(const f of side){
      for(const z of [front-.99,rear+1.02])for(let j=-3;j<=3;j++){
@@ -2630,7 +2964,7 @@ function buildYard() {
      brick(redLamp,f*.91,deck-.21,rear,.16,.38,.085)
      brick(ivory,f*.91,deck-.22,rear-.05,.16,.07,.016)
      if(covered)brick(ink,f*.75,height+.079,(hood+topRear)/2,.065,.08,hood-topRear-.31)
-     if(brand&&!service){
+     if(brand){
        logo('nwkwhite',1.69,f*1.028,1.05,hood-.66,f*pi/2)
        logo('nwkwhite',1.4,f*1.039,1.103,rear+.95,f*pi/2)
      }
@@ -2640,54 +2974,20 @@ function buildYard() {
      brick(rubber,0,deck+.01,rear+depth/2,1.93,.1,depth-.04)
      for(let f of side)brick(paint,f*.952,deck+.099,rear+depth/2,.132,.18,depth)
      brick(paint,0,deck+.1,rear+.04,2,.17,.1)
-     if(brand&&!service){
+     if(brand){
        let m=logo('nwkwhite',1.26,0,deck+.112,front-.56)
        if(m){m.rotation.x=-pi/2;m.rotation.z=pi}
        brick(redLamp,0,deck+.42,topRear-.12,2.04,.1,.1)
        for(let f of side)brick(redLamp,f*.965,deck+.23,topRear-.12,.09,.45,.1)
      }
-     if(service){
-       // Outboard lockers, rack, folded service crane and amber beacon array.
-       for(const f of side){
-         for(let j=0;j<3;j++){
-           const z=rear+.38+j*.7
-           brick(ink,1.053*f,1.39,z,.036,.58,.67)
-           brick(ivory,1.079*f,1.39,z,.036,.53,.62)
-           brick(graphite,1.11*f,1.53,z,.06,.066,.2)
-         }
-         for(let z of [rear+.16,topRear-.14])brick(rim,.89*f,1.97,z,.068,.72,.068)
-         brick(graphite,.89*f,2.32,-.89,.09,.09,4.5)
-         livery('NEW WAY KUBOTA SERVICE',2.04,f*1.065,.87,.31,f*pi/2)
-         logo('nw',.44,f*1.071,1.158,.28,f*pi/2)
-         brick(safety,f*1.107,1.235,-1.9,.035,.085,2.07)
-         for(let j=0;j<3;j++)brick(bumper,f*1.11,1.42,rear+.38+j*.7,.026,.038,.23)
-         bar(ink,f*.98,1.56,hood,f*1.31,1.65,hood-.12,.053)
-         brick(ink,f*1.31,1.68,hood-.12,.13,.29,.15)
-       }
-       for(let j=0;j<8;j++)brick(j%2?amber:0xffdb74,-.7+j*.2,2.15,.78,.18,.17,.23)
-       for(let j=0;j<9;j++)brick(rim,0,2.35,-2.85+j*.46,1.8,.046,.067)
-       tube(graphite,-.42,1.84,-2.51,.27,.94,'y')
-       bar(safety,-.42,2.37,-2.51,-.42,2.88,-1.05,.21)
-       bar(safety,-.42,2.88,-1.05,-.42,2.69,-2.95,.14)
-       bar(ink,-.42,2.69,-2.95,-.42,2.02,-2.95,.038)
-       brick(amber,-.42,1.97,-2.95,.14,.17,.14)
-       for(let f of side){
-         brick(whitePaint,f*.8,1.42,rear+depth/2,.48,.57,depth)
-         for(let j=0;j<3;j++)brick(ink,f*1.047,1.55,rear+.38+j*.7,.03,.06,.14)
-       }
-       tube(0x255a86,.025,1.58,rear+depth*.51,.61,1.57,'z')
-       brick(ink,0,1.91,rear+.26,1.94,.08,.08)
-       brick(amber,0,2.11,topRear+.18,.69,.12,.22)
-     }
    }
    drivingAxle(front-.99,2.21,covered?.37:.456,true);drivingAxle(rear+1.02,2.21,covered?.37:.456,false)
-   if(service)cab(B(steel,0,1.66,.32,1.94,.7,2.14,object))
    const truck=place(x,z,a,2.12,length)
    // Three.js copies enumerable userData when a player boards the truck.
    // Only the original parked unit is a destination for Brian.
    if(sales)Object.defineProperty(truck.userData,'bryanTruck',{value:true})
    truck.userData.roof=[0,height+.08,(hood+topRear)/2,1.96,hood-topRear]
-   inventory(truck,service?13:van?20:model==='car'?21:short?19:18,true)
+   inventory(truck,van?20:model==='car'?21:short?19:18,true)
    return truck
  }
  // Staff parking against the office, and the truck/RTV pair at the front entrance.
@@ -3244,7 +3544,7 @@ function buildYard() {
 function buildImpacts(){
  const damaged=new Map(),fixtures=new Map(),Y=new T.Vector3(0,1,0)
  const axis=new T.Vector3(),twist=new T.Quaternion()
- let shake=0,previousDamage=false,grace=0
+ let shake=0,previousDamage=false,grace=0,wallContact=false
  function register(v){
   let {g,type}=v
   let id=fixtureId(type,g.position.x,g.position.z)
@@ -3381,20 +3681,20 @@ function buildImpacts(){
   const dir=-Math.sign(speed)
   launch(car.crash,dir*Math.sin(player.rotation.y),dir*Math.cos(player.rotation.y))
  }
- function hit(v,dx,dz,mulch,toolStrike=false){
+ function hit(v,dx,dz,mulch,toolStrike=false,normalSpeed=0){
   if(v===angel||damaged.has(v)||!v.g.visible)return
   if(!mulch)service.noise(v.g.position,v.type)
   if(v.g.userData.unit<5)service.attend(v.g.position,'tractor',v.g)
-  else if(!mulch&&!walking&&idx<5&&!highway.pilot)service.attend(p,v.type)
+  else if(!mulch&&!walking&&!highway.pilot&&(idx<5||kind!=='truck'&&!dealerLot(p.x,p.z)))service.attend(p,v.type)
   let type=v.type,wood=type==='fence'||type==='tree',distance=Math.hypot(dx,dz)||1
   dx/=distance;dz/=distance
   let force=T.MathUtils.clamp(Math.abs(speed)*.27,1.3,5.4)
   if(type==='tree'){trees++;force=.52}
   if((type==='wall'||type==='structure')&&demolition){
-   const hard=Math.abs(speed)>=11
+   const hard=normalSpeed>=11
    if(hard)popHood()
    const q=v.g.position
-   if(demolition.strike(v,q.x,q.z,dx,dz,toolStrike?.78:Math.min(1,Math.abs(speed)/11)))return
+   if(demolition.strike(v,q.x,q.z,dx,dz,toolStrike?.7:demolition.panelForce(normalSpeed)))return
   }
   if(type==='wall')force=.25
   if(type==='pole'){
@@ -3463,11 +3763,12 @@ function buildImpacts(){
 
  }
  function update(dt){
+  let stoppedAtWall=false
   demolition?.update(dt)
   grace=Math.max(0,grace-dt)
   shake=Math.max(0,shake-dt*.74)
   if(pivotSystem.damage()&&!previousDamage){shake=.45;bang(true);say('Pivot down · P for repairs')}
-  if(!previousDamage&&pivotSystem.damage()&&!walking&&idx<5&&!highway.pilot)service.attend(p,'tower')
+  if(!previousDamage&&pivotSystem.damage()&&!walking&&!highway.pilot&&(idx<5||kind!=='truck'&&!dealerLot(p.x,p.z)))service.attend(p,'tower')
   previousDamage=pivotSystem.damage()
   let s=Math.sin(player.rotation.y),c=Math.cos(player.rotation.y),forward=speed>=0?-1:1
   const saw=idx===25&&active
@@ -3525,8 +3826,8 @@ function buildImpacts(){
      if(machineContact(v.g,d,milling,dt))damaged.set(v,{mulch:true,t:2})
      continue
     }
-    if(!ram&&Math.abs(speed)<=.35)continue
     const wall=v.type==='wall'||v.type==='structure'
+    if(!ram&&!wall&&Math.abs(speed)<=.35)continue
     if(milling&&!wall&&(v.powered||!shreddable.has(v.type)||v.g.parent!==S))continue
     let x=p.x-v.g.position.x,z=p.z-v.g.position.z
     let bounds=v.g.userData.hitBox||[v.r,v.r]
@@ -3547,7 +3848,24 @@ function buildImpacts(){
      let dx=Math.max(0,Math.abs(X*cs-Z*sn)-bounds[0]),dz=Math.max(0,Math.abs(X*sn+Z*cs)-bounds[1])
      if(dx*dx+dz*dz<r*r){
       if(ram&&wall)hit(v,-s,-c,false,true)
-      else if(milling){
+      else if(wall&&demolition.owns(v)){
+       // Project travel onto the short axis of the panel, or the nearest
+       // face of a solid shed. Allow backing out of an overlapping probe.
+       const u=X*cs-Z*sn,w=X*sn+Z*cs
+       const side=v.type==='wall'?bounds[0]<bounds[1]:Math.abs(u)-bounds[0]>Math.abs(w)-bounds[1]
+       const normal=side?s*cs-c*sn:s*sn+c*cs
+       const offsetFromWall=side?x*cs-z*sn:x*sn+z*cs
+       if(offsetFromWall*normal*speed<=1e-8)continue
+       const closing=Math.abs(normal*speed)
+       if(demolition.panelForce(closing))hit(v,s*forward,c*forward,false,false,closing)
+       if(!damaged.has(v)&&v.g.visible){
+        // Cancel the inward step, retaining the ability to steer away.
+        p.x+=s*speed*dt;p.z+=c*speed*dt
+        if(closing>3&&!wallContact){shake=Math.max(shake,.09);yardNote(p,'clang',.07)}
+        stoppedAtWall=true
+        speed=0
+       }else speed*=.55
+      }else if(milling){
        damaged.set(v,{mulch:true,t:2});v.g.visible=false
        shred(hx,hz,v.wire?steel:0xe6b275)
       }else if(Math.abs(speed)>.35||l< -2)hit(v,s*forward,c*forward,false)
@@ -3556,6 +3874,7 @@ function buildImpacts(){
     }
    }
   }
+  wallContact=stoppedAtWall
   for(const [v,d] of damaged)if(d.t<2){
    if(d.roll!=null){stepWreck(v.g,d,dt);continue}
    d.t+=dt
@@ -3620,7 +3939,7 @@ function buildImpacts(){
   for(let [v,f] of fixtures){if(damageOnly&&!damaged.has(v))continue;if((v.type==='parked'||v===angel||v===vineUnit||v===demoYard.trimmer)&&!v.g.visible&&!damaged.has(v))continue;v.g.position.copy(f.origin);v.g.quaternion.copy(f.q);v.g.visible=true}
   for(const [m] of loose)m.removeFromParent()
   bits.length=flakes.count=0
-  loose.length=0;damaged.clear();grid.update(damaged,true);grace=1.8;previousDamage=false;shake=0
+  loose.length=0;damaged.clear();grid.update(damaged,true);grace=1.8;previousDamage=false;shake=0;wallContact=false
   pivotSystem.reset();projects.repair();west.repair();if(!damageOnly){service.reset();bryan.recall()}
  }
  function save(){
@@ -3670,10 +3989,11 @@ function buildImpacts(){
   const f=fixtures.get(v)
   v.g.position.copy(f.origin);v.g.quaternion.copy(f.q)
   damaged.delete(v)
+  if(v.type==='wall')demolition.repaired(v)
   if(v.type==='pole')grid.update(damaged,true)
  }
  return {bang,rocketContact,blast,rebuild:()=>reset(true),moving:v=>damaged.get(v)?.t<2,trafficContact,crashCar,rightRTV,restoreUnit,damageEntries:()=>damaged.entries(),home:v=>fixtures.get(v).origin,crash(x,z){
-  if(!walking&&idx<5&&!highway.pilot&&Math.hypot(x-p.x,z-p.z)<9)service.attend(p,'collision')
+  if(!walking&&!highway.pilot&&(idx<5||kind!=='truck'&&!dealerLot(p.x,p.z))&&Math.hypot(x-p.x,z-p.z)<9)service.attend(p,'collision')
   service.noise({x,z});shake=.46;bang(true);debris(x,z,steel,17)},displayBlocks,register,unregister:v=>fixtures.delete(v),broken:v=>damaged.has(v),update,reset,save,load,shake:()=>shake}
 }
 const fenceGroups=new Map()
@@ -4142,6 +4462,10 @@ function unitCard(v){
  if(!v||lastUnit===v)return
  lastUnit=v
  const [model,hp,,,,category]=machines[v.g.userData.unit]
+ if(v.g.userData.unit===13){
+  card.innerHTML='<b>NEW WAY KUBOTA　/　FIELD SERVICE</b><h2>Mobile service truck</h2><div>Lethbridge　'+serviceNumbers.lethbridge+'</div><p>Brooks　'+serviceNumbers.brooks+'</p><small>Shift+I follows Reid on field calls.</small>'
+  return
+ }
  if(v.g.userData.unit===22){
   const n=(v.body||v.g).linkage.nox
   card.innerHTML='<b>KUBOTA　/　KX080-5</b><h2>NOX tiltrotator</h2><div>'+noxHeads[n.index]+' · T to switch</div><p>B / . rotate · N / , tilt</p><small>Space to work · C to change camera</small>'
@@ -4796,6 +5120,270 @@ function addRow(x,z,a,qty){
 }
 
 </script><script>
+// Service shop. Small parts are instanced on their own benches so a hit
+// carries the tools with the bench. The steelwork belongs to the building.
+function detailServiceShop(){
+ const blue=0x1d477a,red=0xab2923,iron=0x383c42,rust=0x503638,al=0xc4c9cc
+ const timber=0xb28358,cream=0xe4dfcd,signal=0xf2b323,teal=0x217675
+ const ring=new T.TorusGeometry(1,.073,5,22),half=Math.PI/2
+ function place(g,x,z,w,d){
+  batchDetails(g)
+  fixture(g,x,z,w,d)
+ }
+ function coil(g,c,x,y,z,r,n=3){
+  for(let j=0;j<n;j++)part(ring,c,x,y,z+j*.042,r,r*1.23,r,g)
+  B(al,x,y+r*1.22,z,.054,.045,n*.1,g)
+ }
+ function bottle(g,c,x,y,z,h,r){
+  for(const [a,b,w,t] of [[.4,.8,2,c],[.82,.075,1.6,c],[.88,.05,.79,c],[.95,.105,.44,0xb89052]])
+   part(round,t,x,y+a*h,z,r*w,b*h,r*w,g)
+  B(red,x,y+h,z,r,.04,.05,g)
+ }
+ function barrel(g,c,x,y,z){
+  part(round,c,x,y+.445,z,.59,.89,.59,g)
+  for(const h of [.04,.32,.61,.87])part(round,iron,x,y+h,z,.604,.029,.604,g)
+  B(cream,x,y+.5,z+.296,.23,.13,.012,g)
+ }
+ function drawers(g,x,y,z,w,c,n){
+  B(iron,x,y+n*.078,z,w,n*.156,.61,g)
+  for(let j=0;j<n;j++){
+   B(c,x,y+j*.156+.078,z+.307,w-.034,.144,.032,g)
+   B(al,x,y+j*.156+.124,z+.339,w-.094,.018,.026,g)
+  }
+ }
+ // High shelving, spare filters, boxes, hydraulic hose and oil drums.
+ function rack(x,z,fluids=false,yaw=0){
+  const g=group(),frame=fluids?0xc74b22:0x51606e
+  for(const u of [-2.44,0,2.44])for(const v of [-.43,.43])
+   B(iron,u,2.16,v,.084,4.11,.078,g)
+  for(let j=0;j<4;j++){
+   const y=.28+j*1.04
+   B(frame,0,y-.06,0,5,.12,.95,g)
+   B(timber,0,y-.01,0,4.86,.02,.91,g)
+   for(let k=0;k<2;k++){
+    const X=k?1.22:-1.22
+    if(fluids&&j<2){
+     if(k&&j){
+      B(cream,X,y+.48,0,1.24,.88,.8,g)
+      for(let i=-4;i<=4;i++)B(steel,X+i*.15,y+.49,.41,.02,.9,.02,g)
+      for(let i=0;i<6;i++)B(steel,X,y+.09+i*.16,.421,1.27,.02,.02,g)
+      B(blue,X,y+.47,.442,.42,.22,.02,g)
+     }else for(let i=-1;i<=1;i++)barrel(g,[red,orange,iron][i+1],X+.71*i,y,0)
+    }else if(j===1&&k){
+     for(const a of [-1,1])drawers(g,X+.55*a,y,.05,1.05,a>0?red:blue,4)
+    }else if(j===2&&!k){
+     for(let i=-1;i<=1;i++)coil(g,i===1?signal:black,X+i*.69,y+.5,.22,.298,5)
+    }else if(!j&&!k){
+     for(let i=0;i<11;i++)bottle(g,[red,teal,cream,blue][i%4],X-1+i*.2,y,.22,.33+.07*(i%3),.086)
+    }else{
+     for(let i=-1;i<=1;i++){
+      const h=.35+((i+2*j+k+4)%4)*.134,u=X+i*.74
+      B(i===0?0xc59869:0xa5774e,u,y+h/2,0,.699,h,.74,g)
+      B(0xd4b188,u,y+h/2,.374,.079,h,.012,g)
+      B(cream,u-.17,y+h*.61,.375,.22,.12,.014,g)
+      for(let l=0;l<6;l++)B(iron,u-.24+l*.024,y+h*.61,.384,.011,.07,.006,g)
+     }
+    }
+   }
+  }
+  g.rotation.y=yaw
+  if(fluids)g.scale.x=.89
+  place(g,x,z,5*g.scale.x,1)
+ }
+ function bench(x,z){
+  const g=group()
+  for(const u of [-2.4,-.71,1.21,2.4])B(iron,u,.61,0,.085,1,.8,g)
+  B(iron,0,1.066,0,5,.12,1,g)
+  B(timber,0,1.104,0,4.96,.077,1.01,g)
+  B(0x936340,0,1.82,-.435,4.97,1.4,.084,g)
+  for(const u of [-1.56,.07,1.82])drawers(g,u,.2,.072,1.25,u>0?blue:red,5)
+  for(let i=0;i<10;i++){
+   const u=-.81+i*.163,l=.36+.025*i
+   B(al,u,2.22-l/2,-.362,.036,l,.034,g)
+   part(ring,al,u,2.21-l,-.354,.05,.05,.16,g)
+   B(iron,u,2.19,-.354,.065,.057,.07,g)
+  }
+  for(const u of [-1.28,1.31]){
+   B(iron,u,2.54,-.18,1.99,.109,.59,g)
+   B(0xfff5c8,u,2.471,.072,1.95,.045,.1,g)
+  }
+  for(let j=0;j<7;j++)bottle(g,[teal,orange,red,al][j%4],-.7+j*.2,1.15,.06,.27+.044*(j%3),.076)
+  coil(g,black,1.69,1.83,-.32,.38)
+  // Bench grinder and vise.
+  B(iron,-1.59,1.29,0,.17,.3,.32,g)
+  wheel(-1.59,1.52,0,.29,.45,g,teal)
+  for(const s of [-1,1])wheel(-1.59+s*.26,1.52,0,.38,.09,g,steel)
+  B(blue,1.25,1.27,.28,.32,.27,.41,g)
+  for(const v of [.157,.485])B(steel,1.25,1.43,v,.35,.15,.066,g)
+  B(al,1.25,1.2,.55,.035,.5,.035,g)
+  place(g,x,z,5,1.03)
+ }
+ bench(-42,-94.8);rack(-31.91,-94.8,true);bench(-26,-94.8)
+ rack(-17.78,-94.84);rack(-21.25,-92.62,false,half)
+ // Welding bay along the west wall, with suspended air receiver.
+ const w=group()
+ for(const s of [-1,1])B(iron,s*1.83,1.63,0,.096,3.07,.93,w)
+ B(iron,0,3.05,0,3.8,.12,1,w)
+ wheel(-.23,3.55,0,.84,2.27,w,0x444a50)
+ for(const u of [-1.28,.82])wheel(u,3.55,0,.88,.067,w,black)
+ B(black,0,4.18,0,.72,.43,.49,w)
+ drawers(w,-1.01,.26,0,1.28,blue,9)
+ for(const s of [-1,1]){
+  wheel(-1.01+s*.52,.208,.22,.185,.091,w)
+  bottle(w,s>0?0x296445:0x815339,.7+s*.21,.132,.02,1.6,.175)
+ }
+ coil(w,black,.83,1.1,.316,.375,4)
+ B(blue,1.23,.563,.36,.77,.72,.59,w)
+ B(iron,1.23,.59,.662,.67,.51,.034,w)
+ for(let i=0;i<6;i++)B(steel,1.25,.443+i*.039,.685,.47,.013,.02,w)
+ B(red,1.02,.774,.69,.1,.062,.035,w)
+ w.rotation.y=half;place(w,-46.18,-91.04,3.86,1.29)
+ const curtain=group()
+ for(const s of [-1,1])B(steel,s*1.05,1.91,0,.074,3.61,.074,curtain)
+ B(black,0,3.69,0,2.24,.077,.079,curtain)
+ for(let i=0;i<16;i++){
+  const u=(i-7.5)*.132
+  B([0xad2022,0xb72124,0xc02e2a,0xb42421][i%4],u,1.98,.026*Math.sin(i*1.57),.135,3.23,.061,curtain)
+  part(ring,steel,u,3.62,0,.046,.101,.067,curtain).rotation.y=half
+ }
+ place(curtain,-45.58,-88.46,2.14,.17)
+ // A compact propane forklift parked across the rear, clear of Bay 2.
+ const f=group()
+ for(const s of [-1,1]){
+  for(const z of [-.72,.74]){
+   wheel(s*.537,.423,z,.59,.224,f)
+   wheel(s*.657,.423,z,.356,.031,f,signal)
+   wheel(s*.677,.423,z,.122,.04,f,iron)
+   B(iron,s*.497,1.63,z,.063,1.62,.07,f)
+  }
+  B(black,s*.395,1.71,1.117,.123,3.13,.142,f)
+  B(steel,s*.395,1.54,1.018,.052,2.59,.078,f)
+  B(iron,s*.328,.52,1.23,.115,.78,.09,f)
+  B(iron,s*.328,.192,1.699,.13,.061,1.01,f)
+  B(signal,s*.545,.82,-.58,.094,.387,.76,f)
+ }
+ B(signal,0,.677,0,1.107,.611,1.916,f)
+ B(iron,0,.714,-.99,1.093,.31,.096,f)
+ B(black,0,1.28,-.367,.644,.639,.128,f)
+ B(black,0,1.058,-.07,.637,.179,.61,f)
+ B(black,0,1.22,.551,.083,.53,.085,f)
+ part(ring,black,0,1.49,.55,.201,.201,.201,f).rotation.x=1.22
+ wheel(0,1.193,-.739,.34,.887,f,al)
+ for(const u of [-.25,.25])wheel(u,1.193,-.739,.354,.046,f,iron)
+ for(const y of [.94,3.212])B(iron,0,y,1.117,.926,.1,.134,f)
+ for(let j=-3;j<=3;j++)B(iron,j*.167,2.451,0,.093,.09,1.55,f)
+ for(const v of [-.73,.73])B(black,0,2.394,v,1.108,.123,.076,f)
+ part(round,orange,.36,2.567,-.63,.12,.202,.12,f)
+ f.rotation.y=half;place(f,-30.12,-91.66,1.38,3.98)
+ // Cab waiting on a timber pallet beside the end bay.
+ const cab=group()
+ for(const s of [-1,1]){
+  B(timber,s*.6,.213,0,.176,.158,1.74,cab)
+  for(const v of [-1,1])B(black,s*.66,1.206,v*.599,.074,1.76,.079,cab).rotation.x=v*.048
+  B(black,s*.66,.84,0,.079,.082,1.27,cab)
+  B(iron,s*.66,.482,0,.081,.254,1.35,cab)
+  B(black,0,.413,s*.63,1.36,.129,.112,cab)
+  B(black,0,1.987,s*.63,1.36,.123,.075,cab)
+ }
+ for(let i=-3;i<=3;i++)B(timber,0,.326,i*.247,1.76,.072,.184,cab)
+ B(black,0,2.058,0,1.53,.121,1.54,cab)
+ B(orange,0,2.144,0,1.59,.115,1.61,cab)
+ for(const s of [-1,1])B(cream,s*.581,2.053,.773,.237,.084,.035,cab)
+ place(cab,-24.12,-91.28,1.78,1.73)
+ const table=group()
+ B(cream,0,.92,0,2.38,.094,1.03,table)
+ for(const s of [-1,1])for(const t of [-1,1]){
+  B(iron,.99*s,.53,.39*t,.057,.8,.057,table)
+  B(black,.68*s,.61,.79*t,.49,.093,.42,table)
+  B(black,.68*s,.884,.98*t,.49,.58,.093,table)
+  part(round,iron,.68*s,.36,.79*t,.1,.45,.1,table)
+  part(round,black,.68*s,.176,.79*t,.44,.054,.44,table)
+ }
+ B(signal,-.58,.98,.056,.386,.027,.298,table).rotation.y=.35
+ B(white,.307,.989,.08,.327,.043,.23,table)
+ part(round,red,.6,1.05,-.2,.132,.18,.132,table)
+ place(table,-17.6,-89.61,2.4,2.11)
+ const frame=group()
+ buildingSkin('Service',frame)
+ // Rolled beams below the insulation, suspended shop lights and hoist.
+ for(let x=-46;x<-12;x+=6.4){
+  B(rust,x,7.76,-86,.116,.462,19.75,frame)
+  for(const y of [7.51,7.99])B(rust,x,y,-86,.31,.07,19.75,frame)
+  B(rust,x,4,-95.68,.29,7.79,.28,frame)
+ }
+ for(let j=0;j<15;j++)B(0x786d63,-30,8.07,-95+j*1.3,33.65,.123,.121,frame)
+ const bulbs=group(frame)
+ for(const x of [-42,-34.5,-26,-17.5])for(const z of [-92,-85,-78.8]){
+  for(const s of [-1,1])B(steel,x+s*.84,7.758,z,.027,.92,.027,frame)
+  B(iron,x,7.26,z,2.27,.136,.43,frame)
+  B(0xfffbe7,x,7.163,z,2.15,.065,.361,bulbs)
+ }
+ B(blue,-29.47,2.92,-94.76,.29,5.63,.29,frame)
+ for(const y of [4.61,5.48])B(blue,-26.5,y,-94.76,6.02,.116,.123,frame)
+ for(let j=0;j<8;j++)beam(frame,blue,-29.43+j*.74,j%2?4.61:5.48,-94.76,-28.69+j*.74,j%2?5.48:4.61,-94.76,.05)
+ B(signal,-25.38,4.54,-94.76,.42,.34,.34,frame)
+ B(black,-25.38,3.976,-94.76,.045,1.01,.045,frame)
+ part(ring,signal,-25.38,3.39,-94.76,.118,.148,.22,frame)
+ // The crew uses the opening in the back wall to reach the RTV.
+ B(0xd6d1c3,-35.5,5.57,-96,2.04,5.67,.206,frame)
+ for(const x of [-36.47,-34.53])B(iron,x,1.43,-95.84,.12,2.8,.26,frame)
+ B(iron,-35.5,2.77,-95.84,2.04,.14,.26,frame)
+ badge(frame,'EXIT',-35.5,3.12,-95.71,1.28)
+ B(red,-42,4.48,-95.76,3.62,1,.084,frame)
+ dealerLogo(frame,'zwhite',3.24,-42,4.48,-95.704)
+ B(cream,-34.1,5.66,-95.4,5.92,1.62,.11,frame)
+ dealerLogo(frame,'nwk',5.52,-34.1,5.66,-95.321)
+ dealerLogo(frame,'nw',1.124,-40.16,2.934,-95.688)
+ B(0x333739,-18,.142,-83.85,4.94,.025,1.18,frame)
+ B(0x333739,-20.3,.142,-77.97,1.64,.025,3.71,frame)
+ // Worn concrete with expansion joints, old tire marks and oil spots.
+ const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
+ canvas.width=1360;canvas.height=800
+ c.fillStyle='#b9b1a2';c.fillRect(0,0,1360,800)
+ let seed=517
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+ for(let j=0;j<8200;j++){
+  const r=j<1200?11+rand()*28:rand()*2.7
+  c.fillStyle=j%2?'rgba(78,67,58,.043)':'rgba(250,238,218,.055)'
+  c.beginPath();c.ellipse(rand()*1360,rand()*800,r,.7*r,rand()*3,0,Math.PI*2);c.fill()
+ }
+ c.fillStyle='rgba(54,48,38,.24)'
+ for(let i=0;i<1360;i+=160)c.fillRect(i,0,1,800)
+ for(let i=0;i<800;i+=160)c.fillRect(0,i,1360,1)
+ for(const x of [200,500,840]){
+  for(const side of [-1,1])for(let j=0;j<28;j++){
+   c.fillStyle='rgba(64,58,49,'+(.018+rand()*.06)+')'
+   c.fillRect(x+side*41+rand()*3-8,420+j*14,14,rand()*16)
+  }
+  for(let j=0;j<85;j++){
+   c.fillStyle='rgba(48,39,31,.081)'
+   c.beginPath();c.ellipse(x+rand()*65-33,365+rand()*120,rand()*6,rand()*7,0,0,Math.PI*2);c.fill()
+  }
+ }
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ const floor=new T.Mesh(new T.PlaneGeometry(33.7,19.8),new T.MeshStandardMaterial({map,roughness:.92}))
+ floor.rotation.x=-half;floor.position.set(-30,.129,-86);floor.receiveShadow=true;frame.add(floor)
+ batchDetails(frame)
+ const lit=new T.MeshBasicMaterial({color:0xfffbe7,toneMapped:false})
+ batchDetails(bulbs)
+ bulbs.children[0].material=lit
+}
+
+function serviceCounterTrim(g){
+ const pine=new T.ConeGeometry(1,1,12)
+ B(0xa02324,1.22,1.231,0,1.413,.017,.5,g)
+ for(const [u,h,c] of [[.77,.377,0xced8d7],[1.02,.578,0x255448],[1.73,.42,white]]){
+  B(0x93502c,u,1.294,0,.055,.123,.055,g)
+  for(let j=0;j<3;j++)part(pine,c,u,1.31+h*(.29+j*.227),0,h*(.28-.044*j),h*.57,h*(.28-.044*j),g)
+ }
+ B(white,1.374,1.37,0,.16,.093,.064,g)
+ for(const u of [1.319,1.433])B(white,u,1.3,0,.024,.12,.034,g)
+ B(white,1.45,1.451,0,.066,.14,.054,g)
+ for(const s of [-1,1])B(white,1.45+.034*s,1.547,0,.022,.089,.02,g).rotation.z=-s*.42
+ batchDetails(g)
+}
+
+</script><script>
 const staff=[]
 let bayTractor,angel
 function fixture(g,x,z,w,d,type='furniture'){
@@ -4822,6 +5410,16 @@ function wall(x,z,w,d,h=3.3){
  B(0xb6bec1,0,h/2,0,w,h,d,g)
  B(0x39434b,0,.41,0,w+.04,.82,d+.04,g)
  B(orange,0,.87,0,w+.05,.09,d+.05,g)
+ // Ribbed shop liner travels with each breakable wall section.
+ if(h>8&&z<=-76&&z>=-96&&(z===-96||x===-47||x===-13)){
+  const side=w<d,n=Math.round((side?d:w)/.31),s=x===-47?1:-1
+  B(0xd6d1c3,side?s*.12:0,4.18,side?0:.12,w,8.28,d,g)
+  for(let j=0;j<n;j++){
+   const t=(j+.5)/n-.5
+   B(0xc0bcaf,side?s*.244:w*t,3.05,side?d*t:.244,.038,5.83,.038,g)
+  }
+  batchDetails(g)
+ }
  // Face only the inside of the showroom shell. Keep the cladding on its wall segment.
  if(z>=0&&z<=28&&x>=-39&&x<=-13){
   const outer=h>6
@@ -4881,6 +5479,7 @@ function desk(x,z,w){
   B(black,a,1.58,0,.79,.48,.09,g)
   B(0x47798c,a,1.58,-.05,.72,.41,.02,g)
  }
+ if(z===-85)serviceCounterTrim(g)
  fixture(g,x,z,w,1)
 }
 function display(i,x,z,yaw,vintage=false){
@@ -4935,14 +5534,8 @@ function buildInteriors(){
    B(steel,X,1.29,-.23,.12,.06,.12,cart)
   }
   fixture(cart,x+2.42,-88,1.4,.84)
-  const shelf=group()
-  for(const X of [-2.5,2.5])B(black,X,1.8,0,.14,3.6,.78,shelf)
-  for(let j=0;j<4;j++){
-   B(steel,0,.35+j*.8,0,5,.12,.82,shelf)
-   for(let k=-2;k<=2;k++)B((j+k)%2?0xb79157:orange,k,.65+j*.8,0,.8,.53,.73,shelf)
-  }
-  fixture(shelf,x,-94.8,5,.8)
  }
+ detailServiceShop()
  wall(-22,-90,.2,11);desk(-18,-85,4)
  const boss=coworker('Natasha · Service',-18,-86,'The service team has you covered!')
  boss.orders=['Jared, finish that inspection!','Quentin, parts to Bay 1!','Frasier, wash pad next!','Alan, check the filters!','Miguel, how’s that tractor?'].map(line=>caption(boss,line,3.12,6))
@@ -5856,7 +6449,7 @@ function showDriver(){
  player.add(driver);driver.visible=true
  const [x,y,z,k]=walking?[0,.09,0,1]:idx<5?[0,1.37,.79,.81].map(n=>n*[1,1.13,.93,.89,.57][idx]):
  kind==='zero'?[0,.2,.12,.78]:kind==='excavator'?[.53,1.45,.06,.8]:
- kind==='loader'?[0,1.16,.94,.75]:idx===14?[.45,1.64,-3.18,.71]:kind==='truck'?[.45,.88,-.42,.61]:kind==='rtv'?[-.339,.416,-.109,.731]:[0,1,-.26,.64]
+ kind==='loader'?[0,1.16,.94,.75]:idx===14?[.45,1.64,-3.18,.71]:idx===13?[-.49,.91,-.77,.79]:kind==='truck'?[.45,.88,-.42,.61]:kind==='rtv'?[-.339,.416,-.109,.731]:[0,1,-.26,.64]
  if(!walking&&body.linkage)body.linkage.house.add(driver)
  if(!walking&&body.rearFrame)body.rearFrame.add(driver)
  driver.position.set(x,y,z);driver.scale.setScalar(k)
@@ -8467,7 +9060,7 @@ function flightDemo(){
   q.copy(own.home);r.set(0,0,0);own.g.visible=true;velocity=vertical=power=0
   own.spin(0,0);p.copy(q);keys={}
  }
- function wreckFloor(g,falling){
+ function wreckFloor(g,descent=0){
   let clearance=0
   for(const s of [-1,1])for(const d of [-1,1]){
    for(const y of [.8,1.6])clearance=Math.max(clearance,-origin.set(3.85*s,y,2.12*d).applyQuaternion(g.quaternion).y)
@@ -8478,7 +9071,7 @@ function flightDemo(){
   // collision. Only test moving wrecks so a repair stays repaired.
   const {x,y,z}=g.position,roof=roofAt(x,z)
   const support=surface(x,z)+clearance+.06
-  if(falling&&roof&&y<=support&&demolition?.smash(x,z))return surface(x,z)+clearance+.06
+  if(descent>=15&&roof&&y<=support&&demolition?.smash(x,z,1.8))return surface(x,z)+clearance+.06
   return support
  }
  function tumble(dt){
@@ -8491,7 +9084,7 @@ function flightDemo(){
     otherFall-=dt*16
     d.x+=dt*4;d.z+=dt*3;d.y+=dt*otherFall
     g.rotation.z-=dt*3;g.rotation.x+=dt*1.2
-    if(d.y<=wreckFloor(g,true)){otherSettled=true;impacts.crash(d.x,d.z)}
+    if(d.y<=wreckFloor(g,-otherFall)){otherSettled=true;impacts.crash(d.x,d.z)}
    }else{
     g.rotation.z=T.MathUtils.damp(g.rotation.z,-Math.PI-.21,5,dt)
     g.rotation.x=T.MathUtils.damp(g.rotation.x,-.14,5,dt)
@@ -8503,7 +9096,7 @@ function flightDemo(){
    q.y+=dt*fall
    q.x-=Math.sin(r.y)*velocity*dt;q.z-=Math.cos(r.y)*velocity*dt
    r.z+=dt*4;r.x+=dt*1.7
-   const ground=wreckFloor(own.g,true)
+   const ground=wreckFloor(own.g,-fall)
    if(q.y<=ground){q.y=ground;settled=true;impacts.crash(q.x,q.z)}
   }else{
    q.y=wreckFloor(own.g)
@@ -8528,7 +9121,7 @@ function flightDemo(){
   if(eave){
    if(y<roofHeight(eave,x,z)-.03){
     const [,cx,cz,w,d]=eave
-    demolition?.smash(clamp(x,cx-w,cx+w),clamp(z,cz-d,cz+d))
+    if(Math.abs(velocity)>=22)demolition?.smash(clamp(x,cx-w,cx+w),clamp(z,cz-d,cz+d),1.8)
     return true
    }
   }else if(y<11&&blocked(x,z,1.45))return true
@@ -8609,12 +9202,12 @@ function flightDemo(){
    if(q.y<=nextFloor){
     // An approach through a wall must not teleport the craft on top.
     if(nextFloor-floor>.3){
-     if(roofAt(q.x,q.z))demolition?.smash(q.x,q.z)
+     if(Math.abs(velocity)>=22&&roofAt(q.x,q.z))demolition?.smash(q.x,q.z,1.8)
      q.x=lastX;q.z=lastZ;velocity=0
      return crash()
     }
     if(clear&&(vertical< -6||Math.abs(velocity)>8)){
-     if(roofAt(q.x,q.z))demolition?.smash(q.x,q.z)
+     // A bad landing can wreck the craft without demolishing the building.
      return crash()
     }
     q.y=nextFloor;vertical=velocity=0
@@ -12757,7 +13350,7 @@ function reidModel(){
 // Mobile first response is independent of Natasha's recovery queue. Reid
 // can attend a rolling tractor without reserving or moving the unit.
 const serviceArrival=1.32
-function mobileService(){
+function mobileService(repair){
  const V=T.Vector3,pi=Math.PI,smooth=T.MathUtils.smoothstep
  const g=reidModel(),truck=vehicle(13),{arms,legs,torso}=g.userData
  const title='Reid',tag=caption(g,title,2.25,1.5,'#163a40')
@@ -12779,9 +13372,8 @@ function mobileService(){
  batchDetails(spanner)
  truck.name='Reid · Mobile service'
  const lights=[-1,1].map(s=>{
-  const m=B(orange,s*.54,2.43,-.74,.49,.14,.23,truck)
+  const m=B(orange,s*.54,2.325,-1.08,.49,.14,.23,truck)
   m.material=new T.MeshBasicMaterial()
-  badge(truck,'REID   /   MOBILE',s*1.13,1.42,1.84,1.72).rotation.y=s*pi/2
   return m
  })
  const home=new V(-37,.1,138),site=new V(),dir=new V(),work=new V(),door=new V(),eye=new V()
@@ -12850,7 +13442,7 @@ function mobileService(){
   replies[quip].visible=!driving&&age<5.7
   spanner.visible=!driving
   if(driving){
-   truck.localToWorld(g.position.set(.45,.86,-.42))
+   truck.localToWorld(g.position.set(-.49,.91,-.77))
    g.rotation.y=truck.rotation.y
    for(const limb of [...arms,...legs])limb.rotation.x=1.2
    return
@@ -12875,6 +13467,7 @@ function mobileService(){
   arms[0].rotation.x=.3+kneel*(1.1+.34*Math.sin(age*10))
   arms[1].rotation.x=kneel*1.1
   if(age>2.3&&age<5&&Math.floor(old*1.3)!==Math.floor(age*1.3))serviceSound(g.position)
+  if(old<5.3&&age>=5.3&&machine)repair(machine)
   if(old<5.3&&age>=5.3&&call.body===body&&!walking&&!inspection&&p.distanceTo(work)<3&&body?.userData.openHood)
    showDiesel(body,false)
   if(age>5.65){arms[1].rotation.x=2.76;arms[1].rotation.z=.32*Math.sin(age*14)}
@@ -12964,12 +13557,11 @@ function dispatchService(){
  call.visible=false
  const truck=models.get(13).clone()
  truck.name='Irrigation service';truck.visible=true;S.add(truck)
- for(const m of truck.getObjectsByProperty('name','NEW WAY KUBOTA SERVICE'))m.visible=false
- for(const s of [-1,1]){
-  for(const [txt,y] of [['ZIMMATIC by Lindsay',1.35],['New Way Irrigation',.94]]){
-   const sign=badge(truck,txt,s*1.14,y,-1.62,2.17)
-   sign.name=txt;sign.rotation.y=s*Math.PI/2
-  }
+ // The irrigation crew shares the dealer wrap and carries a roof placard.
+ B(black,0,2.404,.91,1.65,.33,.16,truck)
+ for(const [s,txt] of [[1,'ZIMMATIC by Lindsay'],[-1,'New Way Irrigation']]){
+  const sign=badge(truck,txt,0,2.404,.91+s*.083,1.6)
+  sign.name=txt;sign.rotation.y=s>0?0:Math.PI
  }
  truck.traverse(m=>{if(m.isMesh)m.castShadow=true})
  const base=[-20,-71],bay=[-34.5,-79.65]
@@ -13178,13 +13770,31 @@ function dispatchService(){
   g.position.set(x,.13,z)
   animatePerson(g,age<serviceArrival?.65*Math.sin(age*17):0)
  }
+ // Both dispatchers use the original site, even if a strike rolls the
+ // machine over a fence. Never tow a field job through the dealership.
+ function fieldJob(v,d){
+  const id=v.g.userData.unit
+  if(d.mulch||v.inService||v===angel||id==null||machines[id][5]==='truck')return false
+  const {x,z}=impacts.home(v)
+  return !dealerLot(x,z)
+ }
+ function dispatchField(dt){
+  if(!reid.active){
+   for(const [v,d] of impacts.damageEntries()){
+    if(!fieldJob(v,d)||!v.g.visible)continue
+    reid.attend(impacts.home(v),'machine',v.g)
+    break
+   }
+  }
+  reid.update(dt)
+ }
  function recover(station,dt){
   const {worker,spot,meter,fill}=station,driver=worker.g
   const start={x:spot[0],z:spot[1]}
   if(!station.job||station.job.phase==='walkBack'){
    for(const [v,d] of impacts.damageEntries()){
     const id=v.g.userData.unit
-    if(d.mulch||v.inService||v===angel||id==null||id===14||id>=18&&id<=21)continue
+    if(d.mulch||v.inService||v===angel||id==null||id===14||id>=18&&id<=21||fieldJob(v,d))continue
     const path=lotRoute(start,v.g.position,v),delivery=lotRoute(start,impacts.home(v),v)
     station.job={v,path,delivery,phase:'dispatch',age:dt,route:[]}
     v.inService=true;driver.onCall=true;driver.scale.setScalar(1);driver.position.y=.13
@@ -13389,9 +13999,16 @@ function dispatchService(){
   }
  }
  parkTruck()
- const reid=mobileService()
+ const reid=mobileService(machine=>{
+  for(const [v,d] of impacts.damageEntries()){
+   if(v.g===machine&&machine.visible&&fieldJob(v,d)&&!impacts.moving(v)){
+    impacts.restoreUnit(v)
+    break
+   }
+  }
+ })
  return {reid,attend,
-  update(dt){reid.update(dt);managerUpdate(dt);shopUpdate(dt);irrigation(dt)},
+  update(dt){dispatchField(dt);managerUpdate(dt);shopUpdate(dt);irrigation(dt)},
   reset(){reid.reset();if(trip)finishTrip();delay=33;manager?.helpers.forEach(standDown);stations.forEach(release);standDown(welder);checkup=weld=null;boss.onCall=call.visible=spark.visible=false;parkTruck();manager=null;shout.visible=false;incident=null;cooldown=0;rob.head.rotation.y=0;resetRob()},
   doorOpen:()=>Math.abs(rob.position.x+13)<4&&Math.abs(rob.position.z-14)<5||
    [welder,...crew,...stations.filter(s=>s.job).map(s=>s.job.v)].some(({g})=>Math.abs(g.position.x+13)<5&&Math.abs(g.position.z-14)<4),
@@ -13989,10 +14606,13 @@ function machineShed(){
    const [l,h,b,t]=panel.bounds
    if(panel.angle||x<l-r||x>h+r||z<b-r||z>t+r)continue
    const dx=x-panel.g.position.x,dz=z-panel.g.position.z
-   if(dx*(x-p.x)+dz*(z-p.z)>=0)continue
-   if(Math.abs(speed)<5)return true
+   if((panel.alongX?dz*(z-p.z):dx*(x-p.x))>=0)continue
+   const distance=Math.hypot(x-p.x,z-p.z)
+   const normal=Math.abs(panel.alongX?z-p.z:x-p.x)
+   const force=demolition.panelForce(Math.abs(speed)*normal/distance)
+   if(!force)return true
    fall(panel,Math.sign(panel.alongX?z-p.z:x-p.x)*1.55||1.55)
-   demolition?.strike(null,panel.g.position.x,panel.g.position.z,x-p.x,z-p.z,Math.min(1,Math.abs(speed)/13))
+   demolition.strike(null,panel.g.position.x,panel.g.position.z,x-p.x,z-p.z,force)
    impacts.crash(x,z);speed*=.81
   }
   return false
@@ -20937,6 +21557,10 @@ const views=new Map([
  ['sign',[[-46,4.1,82.04],[-57.83,5.39,81.47],[-46,82],37]],
  ['yard',[[1,6.2,50],[7,.21,41],[1,50],64]],
  ['natasha',[[-17.78,1.81,-84.68],[-18,1.605,-86],[-18,-83.71],42]],
+ ['hoist',[[-24.4,3.83,-87.57],[-33,2.28,-93.36],null,66]],
+ ['workshop',[[-23.12,4.31,-79.19],[-35,2.02,-89],null,64]],
+ ['welding',[[-39.17,2.29,-89.25],[-43.2,1.95,-94.63],null,68]],
+ ['partsbench',[[-15,2.49,-86.94],[-18.5,1.78,-92.83],null,65]],
  ['shop',[[-16,4.4,-77],[-23.6,1.65,-85]]],
  ['trimmer',[[3.72,2.32,48.64],[-3.1,1.31,48.33],[-1.6,47.8],47]],
  ['vineyard',[[44.74,3.88,199.02],[52.09,1.25,198.48],null,50]],
@@ -21081,7 +21705,7 @@ function choose(i){
  // Boarding a display keeps its visible implement. Fresh jobs start with the digging bucket.
  if(body.linkage?.nox&&source?.g.linkage?.nox)body.linkage.nox.select(source.g.linkage.nox.index)
  if(drivingAngel)body.getObjectByName('cargo bed').add(angel.g.getObjectByName('Angel donations').clone())
- body.traverse(m=>{if(m.isMesh&&m.name!=='RTV cab glass')m.castShadow=m.receiveShadow=true});player.add(body);speed=0
+ body.traverse(m=>{if(m.isMesh&&m.name!=='RTV cab glass'&&m.name!=='Service cab glass')m.castShadow=m.receiveShadow=true});player.add(body);speed=0
  mount(i===25?vineTool:source?source.attachment??source.g.userData.attachment??null:i===23?'Snow blade':kits[kind][0],source?.tool)
  if(i===25)updateVineTrimmer(tool,2,false,vineVertical,vineHeight)
  el('hitchHelp').textContent=cyclesLoaderTools()?'Cycle · Shift+Q hitch':'Hitch'
