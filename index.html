@@ -328,7 +328,18 @@ function scriptedTour(){
  check('pivotSteel',towers[9].steelwork.name==='H-frame'&&towers[1].steelwork.name==='drive'&&
   towers[0].steelwork.getObjectByName('FieldNET')&&pivot.getObjectByName('span13falsetrue')?.material.metalness>.3)
  check('cornerArm',pivotSystem.endGun&&towers[9].base.x>folded+8)
- pivot.rotation.y=0;pivotSystem.update(0)
+ const supply=id=>irrigationLines.find(l=>l.name===id)
+ updateIrrigation(1)
+ const eastLine=supply('East')
+ check('rotatingHeads',eastLine.active===54&&eastLine.firing&&
+  supply('South').rows.length===8&&supply('Mountainy').rows.length===3&&
+  supply('West').rows.length===5&&supply('Customer').rows.length===3)
+ water=false;pivotSystem.update(0);updateIrrigation(.05)
+ check('fieldnetOff',!eastLine.active&&!eastLine.firing)
+ water=true;pivotSystem.update(0);updateIrrigation(.18)
+ check('risingPressure',eastLine.active>0&&eastLine.active<54&&!eastLine.firing)
+ pivot.rotation.y=0;pivotSystem.update(0);updateIrrigation(1)
+ check('foldedGunOff',eastLine.active===54&&!eastLine.firing)
  choose(15);mount(null)
  function crossDrops(span,x,z,yaw){
   const hoses=span.getObjectByName('Sprinkler drops'),m=new T.Matrix4()
@@ -359,6 +370,8 @@ function scriptedTour(){
  check('pivotBump',pivotSystem.blocks(143,3,0)&&!pivotSystem.damage()&&!pivotSystem.endGun)
  speed=16;pivotSystem.blocks(143,3,0)
  check('hardImpact',pivotSystem.damage())
+ pivotSystem.update(0);updateIrrigation(.05)
+ check('damagedWaterOff',!eastLine.active&&!eastLine.firing)
  serviceSteps(3)
  check('irrigationCrewDispatch',!service.reid.active&&service.fieldCall?.phase==='out'&&staff.some(n=>n.title==='Adrien'&&n.g.visible&&n.g.position.x===adrienOffice[0]))
  for(let i=0;i<100&&service.fieldCall?.phase==='depart';i++)serviceSteps(.5)
@@ -370,6 +383,8 @@ function scriptedTour(){
  serviceSteps(95)
  check('fieldRepair',!pivotSystem.damage()&&moving&&water&&!service.fieldCall&&service.truck.position.z===-71)
  pivot.rotation.y=savedAngle;pivotSystem.reset();water=moving=true
+ pivotSystem.update(0);updateIrrigation(1)
+ check('repairRestoresFlow',eastLine.active===54)
  check('zimmatic',!!pivot.getObjectByName('ZIMMATIC by Lindsay'))
  crew.update(.05)
  check('hayCrewOnly',crew.crew[0].attachment===kits.tractor[0]&&crew.crew.every((v,i)=>!i||v.g.userData.dealerBay&&v.attachment===kits.tractor[i%3]))
@@ -659,9 +674,10 @@ function scriptedTour(){
  choose(0);speed=14
  projects.blocks(218,170);projects.update(1.4)
  const down=projects.save();projects.load(down)
- check('projectCollapse',projects.damage()&&projects.span.rotation.x>1.45)
+ const southKnuckle=()=>projects.south.sections[0].tower.localToWorld(new T.Vector3(0,6,0))
+ check('projectCollapse',projects.damage()&&southKnuckle().y<3&&projects.span.rotation.x===0)
  serviceSteps(180);projects.update(.05)
- check('projectRepair',!projects.damage()&&!service.fieldCall&&projects.span.rotation.x===0&&projects.save().angle>down.angle)
+ check('projectRepair',!projects.damage()&&!service.fieldCall&&southKnuckle().y>5.5&&projects.save().angle>down.angle)
  projects.load()
  impacts.reset();speed=0;impacts.update(2)
  const queue=props.filter(v=>v.g.userData.unit===4&&v.g.position.z===89).slice(0,2)
@@ -1673,6 +1689,396 @@ function buildDealership(){
 }
 
 </script><script>
+// All working pivots use the actual moving drop heads. The dealership's dry
+// display and steel carried on trailers have no connection to a water supply.
+const irrigationLines=[]
+function irrigationLine(name,root,gun=null,ground=null){
+ const rows=dropRows.filter(({pipe})=>{
+  for(let g=pipe;g;g=g.parent)if(g===root)return true
+  return false
+ })
+ const line={name,root,rows,gun,ground,visible:false,gunOn:false,pressure:0,active:0}
+ irrigationLines.push(line)
+ return line
+}
+function exposedPipe(pipe){
+ for(let g=pipe;g;g=g.parent)if(!g.visible)return false
+ return true
+}
+
+// A head is one instance, not one draw call per jet. Sample the same curved
+// stream twice, first as translucent ribbons, then as free travelling beads.
+// Tangential discharge follows the tilt of a knocked hose. Time of flight
+// comes from nozzle height, vertical launch speed and gravity (metres, seconds).
+function sprinklerBatch(limit,coarse,gun){
+ const tip=new T.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(T.DynamicDrawUsage)
+ const axis=new T.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(T.DynamicDrawUsage)
+ const bed=new T.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(T.DynamicDrawUsage)
+ const clock={value:0},pixels={value:1}
+ const branches=gun?5:coarse?6:12,steps=gun?21:coarse?6:13
+ function make(beads){
+  const geo=new T.InstancedBufferGeometry(),vertices=[],index=[]
+  const count=beads?(gun?68:coarse?5:18):steps
+  for(let j=0;j<branches;j++){
+   const lane=gun?j-2:j*Math.PI*2/branches
+   for(let n=0;n<=count;n++){
+    const k=vertices.length/3
+    if(beads)vertices.push(n/(count+1),lane,((n+1)*.618034+j*.381966)%1)
+    else{
+     vertices.push(n/count,lane,-1,n/count,lane,1)
+     if(n)index.push(k-2,k-1,k,k,k-1,k+1)
+    }
+   }
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  if(!beads)geo.setIndex(index)
+  geo.setAttribute('tip',tip);geo.setAttribute('axis',axis);geo.setAttribute('bed',bed)
+  const mat=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,
+   uniforms:{clock,pixels},defines:{BEADS:+beads,GUN:+gun},
+   vertexShader:`
+   attribute vec4 tip,axis,bed;
+   uniform float clock,pixels;
+   varying vec3 light;
+   void main(){
+    float phase=axis.w,lane=position.y,seed=position.z;
+    float p=tip.w;
+    vec3 up=normalize(axis.xyz);
+    #if GUN
+     float v=7.25*p, rise=(2.35+.21*lane)*p;
+     float spin=0.,heading=atan(up.z,up.x)+.024*lane;
+    #else
+     float wave=sin(2.21*lane+phase);
+     float v=(3.9+.45*wave)*p,rise=(1.82+.48*wave)*p;
+     float spin=1.05+.2*cos(phase),heading=phase+lane;
+    #endif
+    float floorY=.25*dot(bed,vec4(1.));
+    float dt=(rise+sqrt(rise*rise+19.62*max(.01,tip.y-floorY)))/9.81;
+    float f=position.x;
+    float noise=0.;
+    #if BEADS
+     float travel=f+clock/max(dt,.18)+phase+.83*lane;
+     f=fract(travel);
+     noise=sin(seed*937.+phase+floor(travel)*12.3);
+     v*=.91+.16*noise;
+     rise+=p*.29*cos(seed*754.+lane);
+    #endif
+    #if GUN
+     float angle=heading+.39*sin((clock-f*dt)*1.32)+.055*noise;
+     vec3 forward=vec3(cos(angle),0.,sin(angle));
+    #else
+     float angle=heading+(clock-f*dt)*spin+.11*noise;
+     vec3 right=normalize(cross(vec3(0.,0.,1.),up));
+     vec3 forward=right*cos(angle)+cross(up,right)*sin(angle);
+    #endif
+    vec3 velocity=v*forward;
+    #if GUN
+     velocity.y+=rise;
+    #else
+     velocity+=up*rise;
+    #endif
+    // Sample the grade towards the impact side of the sprinkler.
+    vec2 side=normalize(velocity.xz+vec2(.00001));
+    floorY=dot(max(vec4(side,-side),0.),bed)/(abs(side.x)+abs(side.y));
+    dt=(velocity.y+sqrt(velocity.y*velocity.y+19.62*max(.01,tip.y-floorY)))/9.81;
+    #if BEADS
+     // A small fraction of the stream rebounds off the bed, then settles.
+     float bounce=step(.64,seed)*step(seed,.77);
+     float second=.24*bounce*p;
+     float t=f*(dt+second);
+     float after=max(0.,t-dt);
+     t=min(dt,t);
+    #else
+     float t=f*dt;
+    #endif
+    vec3 acceleration=vec3(.58+.26*sin(.78*clock+tip.z*.032),-9.81,.21*cos(.64*clock+tip.x*.16));
+    vec3 world=tip.xyz+velocity*t+.5*acceleration*t*t;
+    #if BEADS
+     world.y+=4.905*after*(second-after);
+     world.xz+=vec2(noise,cos(phase+seed*8.))*after*1.35;
+    #endif
+    vec4 view=modelViewMatrix*vec4(world,1.);
+    float fade=1.-smoothstep(106.,248.,-view.z);
+    float gleam=.5+.5*sin(lane*14.+phase+clock*2.8-f*24.);
+    #if BEADS
+     float mist=step(.77,seed);
+     float radius=mix(.023+.017*gleam,.22+.19*f,mist);
+     #if GUN
+      radius*=1.65;
+     #endif
+     light=vec3(gleam,fade*p*mix(.89,.115,mist)*smoothstep(.03,.48,f),mist);
+     gl_PointSize=clamp(radius*pixels/max(.25,-view.z),1.25,76.);
+     gl_Position=projectionMatrix*view;
+    #else
+     vec3 tangent=velocity+acceleration*t;
+     #if !GUN
+      tangent-=spin*v*t*cross(up,forward);
+     #endif
+     vec2 normal=(mat3(modelViewMatrix)*tangent).yx*vec2(-1.,1.);
+     float width=.015+.014*f;
+     #if GUN
+      width*=2.7;
+     #endif
+     float screen=max(width*p,-view.z*1.03/pixels);
+     view.xy+=normalize(normal+vec2(.00001))*seed*screen;
+     float breakup=mix(.83,.12+.27*gleam,smoothstep(.1,.82,f));
+     light=vec3(gleam,p*fade*breakup*(1.-smoothstep(.78,1.,f)),seed);
+     gl_Position=projectionMatrix*view;
+    #endif
+   }`,
+   fragmentShader:`
+   varying vec3 light;
+   void main(){
+    float alpha=light.y;
+    #if BEADS
+     float r=length(gl_PointCoord-.5)*2.;
+     alpha*=1.-smoothstep(.03,1.,r);
+    #else
+     alpha*=1.-smoothstep(.04,1.,abs(light.z));
+    #endif
+    if(alpha<.004)discard;
+    gl_FragColor=vec4(mix(vec3(.58,.85,1.),vec3(.96,1.,1.),light.x),alpha);
+   }`})
+  mat.forceSinglePass=true
+  const obj=beads?new T.Points(geo,mat):new T.Mesh(geo,mat)
+  obj.frustumCulled=false;obj.visible=false;obj.renderOrder=beads?3:2
+  obj.name=(gun?'End gun':coarse?'Distant rain':'Rotating sprinkler')+(beads?' droplets':' jets')
+  S.add(obj);return obj
+ }
+ const jets=make(false),droplets=make(true)
+ let count=0
+ return {
+  put(m,p,phase,terrain){
+   const e=m.elements,x=e[12],y=e[13],z=e[14],a=gun?0:4
+   tip.setXYZW(count,x,y,z,p)
+   axis.setXYZW(count,e[a],e[a+1],e[a+2],phase)
+   const r=gun?10:2.4
+   if(terrain)bed.setXYZW(count,terrain(x+r,z),terrain(x,z+r),terrain(x-r,z),terrain(x,z-r))
+   else bed.setXYZW(count,0,0,0,0)
+   count++
+  },
+  finish(t){
+   clock.value=t
+   pixels.value=(R.domElement?.height||innerHeight)*C.projectionMatrix.elements[5]*.5
+   jets.visible=droplets.visible=count>0
+   jets.geometry.instanceCount=droplets.geometry.instanceCount=count
+   if(count)tip.needsUpdate=axis.needsUpdate=bed.needsUpdate=true
+   count=0
+  }
+ }
+}
+
+let irrigationRenderer
+function updateIrrigation(dt){
+ if(!irrigationRenderer){
+  const limit=dropRows.reduce((n,r)=>n+r.hangers.length,0)
+  irrigationRenderer={near:sprinklerBatch(limit,false,false),far:sprinklerBatch(limit,true,false),
+   gun:sprinklerBatch(irrigationLines.length,false,true),matrix:new T.Matrix4(),t:0}
+ }
+ const state=irrigationRenderer,{near,far,gun,matrix}=state
+ state.t+=dt
+ const range=highQuality?46:17
+ for(const line of irrigationLines){
+  const {rows,ground}=line
+  line.active=0;line.firing=false
+  // Fill down the pipe on pressurisation. A relay trip cuts the pump at once.
+  if(!line.visible||!exposedPipe(line.root)){line.pressure=0;continue}
+  line.pressure=Math.min(1,line.pressure+dt*1.32)
+  for(const [j,row] of rows.entries()){
+   const {pipe,hangers}=row
+   if(!exposedPipe(pipe))continue
+   pipe.updateWorldMatrix(true,false)
+   for(const d of hangers){
+    const phase=(j+(d.i+.5)/hangers.length)/rows.length
+    const q=T.MathUtils.smoothstep(line.pressure-phase*.56,0,.44)
+    if(q<=.004)continue
+    matrix.multiplyMatrices(pipe.matrixWorld,d.item.matrix)
+    const e=matrix.elements
+    for(let k=0;k<3;k++)e[12+k]-=5.35*e[4+k]
+    const r2=(C.position.x-e[12])**2+(C.position.z-e[14])**2
+    if(r2<255*255)(r2<range*range?near:far).put(matrix,q,phase*96.8,ground)
+    line.active++
+   }
+  }
+  const end=line.gun
+  if(end&&line.gunOn&&line.pressure>.67&&exposedPipe(end.pipe)){
+   end.pipe.updateWorldMatrix(true,false)
+   matrix.makeTranslation(end.x,end.y,0).premultiply(end.pipe.matrixWorld)
+   gun.put(matrix,T.MathUtils.smoothstep(line.pressure,.67,1),0,ground)
+   line.firing=true
+  }
+ }
+ near.finish(state.t);far.finish(state.t);gun.finish(state.t)
+}
+
+</script><script>
+// Wheel radius, track and axle offset match the steelwork in pivotModels().
+// All damage directions are stored in the rotating line's coordinate system.
+function pivotStrike(i,yaw){
+ const dir=speed<0?1:-1,a=player.rotation.y-yaw
+ return {i,x:dir*Math.sin(a),z:dir*Math.cos(a),force:Math.min(1,Math.abs(speed)/12),age:0}
+}
+function pivotReach(x,z,yaw,clearance){
+ if(walking)return clearance(x,z)-.34
+ const s=Math.sin(yaw),c=Math.cos(yaw)
+ const w=body.userData.hitBox?.[0]??(kind==='tractor'?1.53:kind==='zero'?.8:1.12)
+ const reach=body.userData.hitBox?.[1]??(kind==='tractor'?2.4:1.7)
+ let distance=Infinity
+ for(let d=-reach+w*.55;d<=reach;d+=w)
+  distance=Math.min(distance,clearance(x+d*s,z+d*c)-w)
+ if(tool)distance=Math.min(distance,clearance(x+tool.position.z*s,z+tool.position.z*c)-(/^(DMC|RA)/.test(name)?3.1:1.45))
+ return distance
+}
+// Initial impulse, accelerating fall and two damped rebounds on soil.
+function pivotFall(t,lift){
+ if(t<=0||lift>=1)return 0
+ const u=Math.min(1,t),settle=t-u
+ return (u*(.19+.81*u)-.108*Math.abs(Math.sin(settle*12))*Math.exp(-settle*5))*(1-lift)
+}
+function pivotSupports(){
+ const V=T.Vector3,axis=new V(),axle=new V(),v=new V(),offset=new V(),along=new V(1,0,0)
+ const local=new T.Quaternion()
+ const feet=[[-1.85,1.42],[1.85,1.42],[0,-2]]
+ // Hinge through the low tyre. Include tread width when contact moves from
+ // the tread onto the sidewall. The riser instead bears on its three feet.
+ function tip(m,wheels,heading,fraction,force){
+  if(!fraction)return
+  const dx=Math.cos(heading),dz=Math.sin(heading)
+  const cross=Math.abs(Math.sin(heading+m.rotation.y)),fore=Math.cos(heading+m.rotation.y)
+  // The fixed tyre is outboard of the frame. A backwards strike grounds
+  // the gearbox side first, well before the shoulder of the tyre.
+  const sole=Math.max(.4*Math.abs(fore)+2.04*cross,.43*fore+.29*Math.abs(fore)+2.7*cross)
+  const stop=Math.min(Math.atan2(sole-.43*Math.abs(fore)-.36*cross,5.2),
+   Math.atan2(sole-.05-1.12*cross,6.85))
+  const angle=(wheels?Math.PI/2+stop:1.79)*fraction
+  m.rotateOnWorldAxis(axis.set(dz,0,-dx),angle)
+  let height=-Infinity
+  if(wheels){
+   for(const wheel of wheels.children){
+    v.copy(wheel.position);v.y=.8;v.applyQuaternion(m.quaternion)
+    axle.set(1,0,0)
+    if(wheel.children.length)axle.applyQuaternion(wheel.quaternion)
+    axle.applyQuaternion(m.quaternion)
+    const depth=.8*Math.hypot(axle.x,axle.z)+.29*Math.abs(axle.y)
+    height=Math.max(height,depth-v.y)
+   }
+   // Braces, axle housing and the high end of the stay can bear the load
+   // too. Project their extremities onto the local ground normal.
+   v.set(0,1,0).applyQuaternion(local.copy(m.quaternion).invert())
+   const x=Math.abs(v.x),z=Math.abs(v.z)
+   height=Math.max(height,.4*x+2.04*z-.8*v.y,.43*x+.36*z-5.84*v.y,.055+1.12*z-7.65*v.y)
+   if(wheels.children[0].children.length)height=Math.max(height,.35*x+1.7*z-4.64*v.y)
+  }else{
+   for(const [x,z] of feet)height=Math.max(height,.25-v.set(x,.25,z).applyQuaternion(m.quaternion).y)
+   // A strike from the field side can roll the inlet flange or panel onto the pad.
+   v.set(0,1,0).applyQuaternion(local.copy(m.quaternion).invert())
+   height=Math.max(height,.24+2.58*v.x-.55*v.y,.32-5.67*v.y,
+    .61*v.x-2.32*v.y-v.z+.5*Math.abs(v.x)+.53*Math.abs(v.y)+.22*Math.abs(v.z))
+  }
+  const slide=(.24+.92*force)*fraction
+  m.position.y+=height
+  m.position.x+=slide*dx;m.position.z+=slide*dz
+ }
+ function join(pipe,start,end,len){
+  offset.subVectors(end,start)
+  pipe.position.copy(start)
+  pipe.scale.set(offset.length()/len,T.MathUtils.clamp((Math.min(start.y,end.y)-.15)/5.15,.11,1),1)
+  pipe.quaternion.setFromUnitVectors(along,offset.normalize())
+ }
+ return {tip,join}
+}
+
+// West Farm, the south field and the new customer's pivot all consist of
+// local span groups. Refit the trusses between successive moving knuckles
+// while the foundation and swivel stay planted on the pad.
+function pivotLine(hub,sections,terrain,origin=hub.position){
+ const V=T.Vector3,up=new V(0,1,0),start=new V(),end=new V(),prior=new V()
+ const supports=pivotSupports()
+ let hit=null,lift=0,previous=hub.rotation.y
+ function pose(dt){
+  const a=hub.rotation.y,da=dt?Math.atan2(Math.sin(a-previous),Math.cos(a-previous)):0
+  previous=a
+  const before=hit?.age
+  if(hit)hit.age=Math.min(4,hit.age+dt)
+  prior.set(0,6,0)
+  for(let i=0;i<sections.length;i++){
+   const {root,tower,wheels,pipe,len,arm}=sections[i]
+   if(!root.visible&&!sections[i].removed)continue
+   const bend=root.rotation.y
+   if(!arm)for(const w of wheels.children)w.rotation.x-=da*(root.position.x+len+w.position.x)/.8
+   tower.position.set(len,0,0);tower.rotation.set(0,0,0)
+   if(terrain){
+    const yaw=a+bend,d=len+(arm?0:.43)
+    const x=origin.x+root.position.x*Math.cos(a)+d*Math.cos(yaw)
+    const z=origin.z-root.position.x*Math.sin(a)-d*Math.sin(yaw)
+    const dx=1.9*Math.sin(yaw),dz=1.9*Math.cos(yaw)
+    const left=terrain(x-dx,z-dz),right=terrain(x+dx,z+dz)
+    tower.rotation.x=Math.atan2(left-right,3.8)
+    tower.position.y=(left+right)*.5+.8*(1-Math.cos(tower.rotation.x))
+   }
+   if(hit){
+    const distance=Math.abs(i-hit.i)
+    const delay=.19*distance,rate=1.08+.54*hit.force-.06*distance
+    const t=(hit.age-delay)*rate
+    const heading=Math.atan2(hit.z,hit.x)+bend+(i-hit.i)*.045
+    supports.tip(tower,wheels,heading,pivotFall(t,lift),hit.force)
+    if(t>=1&&(before-delay)*rate<1)motor?.effect?.('clang',.21/(1+distance))
+   }
+   start.copy(prior).sub(root.position).applyAxisAngle(up,-bend)
+   end.set(0,6,0).applyQuaternion(tower.quaternion).add(tower.position)
+   supports.join(pipe,start,end,len)
+   prior.copy(end).applyAxisAngle(up,bend).add(root.position)
+  }
+ }
+ // Evaluate the player's complete footprint against actual axle capsules.
+ // A moving tower may clear a parked machine but never sweep into it.
+ let nearest=0
+ function gap(x,z,yaw,a){
+  const c=Math.cos(a),s=Math.sin(a)
+  const tail=sections[sections.length-1]
+  const bend=tail.arm?cornerBend(a,tail.root.position.x,tail.len):0
+  const cb=Math.cos(bend),sb=Math.sin(bend)
+  let best=Infinity
+  return pivotReach(x,z,yaw,(X,Z)=>{
+   const dx=X-origin.x,dz=Z-origin.z
+   const u=c*dx-s*dz,v=s*dx+c*dz
+   let distance=Math.hypot(u,v)-2.62
+   if(distance<best){nearest=0;best=distance}
+   for(let i=0;i<sections.length;i++){
+    const {root,len,arm}=sections[i]
+    if(!root.visible)continue
+    const local=u-root.position.x
+    const along=(arm?cb*local-sb*v:local)-len
+    const cross=arm?sb*local+cb*v:v
+    const d=Math.hypot(along,Math.max(0,Math.abs(cross)-1.95))-.86
+    if(d<best){nearest=i;best=d}
+    distance=Math.min(distance,d)
+   }
+   return distance
+  })
+ }
+ function blocked(x,z){
+  const a=hub.rotation.y,d=gap(x,z,player.rotation.y,a),i=nearest
+  if(d>0||d>gap(p.x,p.z,player.rotation.y,a))return -1
+  return i
+ }
+ function canMove(a){
+  if(Math.hypot(p.x-origin.x,p.z-origin.z)>72)return true
+  const d=gap(p.x,p.z,player.rotation.y,a)
+  return d>0||d>=gap(p.x,p.z,player.rotation.y,hub.rotation.y)-1e-8
+ }
+ return {pose,blocked,canMove,
+  strike(i){hit=pivotStrike(i,hub.rotation.y);lift=0},
+  hoist(u){lift=u;pose(0)},
+  point(){const s=sections[hit.i];return s.root.localToWorld(new V(s.len,0,0))},
+  hook(v){return (hit?sections[hit.i].tower:hub).localToWorld(v.set(0,6,0))},
+  save:()=>hit?{...hit}:null,
+  restore(data,down=false){
+   hit=data?{...data}:down?{i:0,x:0,z:1,force:.6,age:4}:null
+   lift=0;previous=hub.rotation.y
+  }}
+}
+
+</script><script>
 // Irrigation rig. Model dimensions are compressed to the game's 13 m spans.
 // Each independently moving assembly is a single cached, vertex-coloured mesh.
 function pivotModels() {
@@ -1914,35 +2320,46 @@ function pivotModels() {
         strut(metal,L,1.62,0,L+3,0,0,.039)
       }
     })
-    if(!bare){
-      const model=bake('drop',(block,strut,tube)=>{
-        tube(hose,0,0,0,0,-5.02,0,.04)
-        tube(rail,0,-4.91,0,0,-5.14,0,.095)
-        tube(dark,0,-5.1,0,0,-5.23,0,.14)
-        tube(0xff601d,0,-5.23,0,0,-5.3,0,.1)
-        tube(0x2987d6,0,-5.3,0,0,-5.35,0,.21)
-      })
-      hangDrops(pipe,L,sections,model)
-    }
+    if(!bare)hangDrops(pipe,L,sections,sprinkler())
     return pipe
   }
-  return pivotModels.cache={frame,wheelset,span}
+  // Weighted regulator, compression collars and open cage over a fluted plate.
+  function sprinkler(){
+    return bake('drop',(block,strut,tube)=>{
+      tube(hose,0,0,0,0,-4.85,0,.045)
+      tube(zinc,0,-.01,0,0,-.15,0,.074)
+      tube(rail,0,-4.73,0,0,-4.99,0,.103)
+      for(const y of [-4.76,-4.95])tube(zinc,0,y,0,0,y-.045,0,.132)
+      tube(dark,0,-4.99,0,0,-5.13,0,.149)
+      tube(0xff6616,0,-5.055,0,0,-5.107,0,.156)
+      tube(zinc,0,-5.13,0,0,-5.21,0,.07)
+      tube(0x156397,0,-5.14,0,0,-5.175,0,.231)
+      for(let k=0;k<4;k++){
+        const a=k*Math.PI/2,x=Math.cos(a),z=Math.sin(a)
+        strut(dark,.1*x,-5.16,.1*z,.126*x,-5.315,.126*z,.024)
+        strut(0x78d5f0,0,-5.296,0,.134*x,-5.32,.134*z,.023)
+      }
+      tube(0x0f91d7,0,-5.315,0,0,-5.35,0,.292)
+      tube(dark,0,-5.35,0,0,-5.39,0,.122)
+    })
+  }
+  return pivotModels.cache={frame,wheelset,span,sprinkler}
 }
 
 // Keep the hangers in span space so the corner hinge and rotating rigs carry them.
 const dropRows=[], swingingDrops=new Set()
-function hangDrops(pipe,length,count,model){
+function hangDrops(pipe,length,count,model,mount=null){
   const mesh=new T.InstancedMesh(model.geometry,model.material,count)
   mesh.name='Sprinkler drops';mesh.frustumCulled=false
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   pipe.add(mesh)
-  const row={pipe,length,hangers:[]}
+  const row={pipe,length,z:mount?0:.43,hangers:[]}
   dropRows.push(row)
   const rise=i=>.65*Math.sin(Math.PI*i/count)
   for(let i=0;i<count;i++){
-    const item=new T.Object3D(),y=.24+(rise(i)+rise(i+1))/2
-    item.position.set((i+.5)*length/count,y,.43)
-    item.scale.y=(y+4.85)/5.35
+    const item=new T.Object3D(),y=mount?mount.y:.24+(rise(i)+rise(i+1))/2
+    item.position.set(mount?mount.first+i*mount.pitch:(i+.5)*length/count,y,row.z)
+    item.scale.y=(y-(mount?.bottom??-4.85))/5.35
     item.updateMatrix();mesh.setMatrixAt(i,item.matrix)
     row.hangers.push({mesh,i,item,axis:new T.Vector3(),angle:0,velocity:0})
   }
@@ -1951,13 +2368,13 @@ function updateDrops(dt){
   if(!walking&&Math.abs(speed)>.05){
     const w=body.userData.hitBox?.[0]??(kind==='tractor'?1.53:kind==='zero'?.8:1.12)
     const reach=body.userData.hitBox?.[1]??(kind==='tractor'?2.4:1.7)
-    for(const {pipe,length,hangers} of dropRows){
-      if(!pipe.visible||!pipe.parent.visible)continue
+    for(const {pipe,length,z,hangers} of dropRows){
+      if(!exposedPipe(pipe))continue
       pipe.updateWorldMatrix(true,false)
       const e=pipe.matrixWorld.elements
-      if(e[5]<.99)continue
+      if(e[5]<.7)continue
       const dx=p.x-e[12],dz=p.z-e[14]
-      const u=dx*e[0]+dz*e[2],v=dx*e[8]+dz*e[10]-.43
+      const u=dx*e[0]+dz*e[2],v=dx*e[8]+dz*e[10]-z
       if(Math.abs(v)>reach+w||u< -reach-w||u>length+reach+w)continue
       const a=player.rotation.y-Math.atan2(e[8],e[10]),s=Math.sin(a),c=Math.cos(a)
       for(const d of hangers){
@@ -1972,8 +2389,10 @@ function updateDrops(dt){
     }
   }
   for(const d of swingingDrops){
-    d.velocity-=(3.2*d.angle+1.55*d.velocity)*dt
+    // A weighted hose swings faster when short. Limit travel at the coupling.
+    d.velocity-=(3.35*Math.sin(d.angle)/d.item.scale.y+1.62*d.velocity)*dt
     d.angle+=d.velocity*dt
+    if(d.angle>1.27){d.angle=1.27;d.velocity*=-.23}
     if(Math.abs(d.angle)+Math.abs(d.velocity)<.004){
       d.angle=d.velocity=0;swingingDrops.delete(d)
     }
@@ -2093,15 +2512,15 @@ function steerCorner(wheels,a,r,l,b,delta){
 }
 
 function buildPivot() {
-  const kit=pivotModels(), V=T.Vector3, xAxis=new V(1,0,0)
+  const kit=pivotModels(), V=T.Vector3, supports=pivotSupports()
   B(0xa7a69b,130,.13,0,4.3,.26,4.3)
-  const towers=[], spans=[], scratch=new V(), offset=new V()
+  const towers=[], spans=[], scratch=new V()
   for(let i=0;i<=9;i++) {
     const steelwork=kit.frame(i===0,i===9)
     const wheels=i?kit.wheelset(i===9):null
     if(wheels) {wheels.position.y=.8;steelwork.add(wheels)}
     pivot.add(steelwork)
-    towers.push({steelwork,wheels,base:new V(),top:new V(),axis:new V(),fall:null})
+    towers.push({steelwork,wheels,base:new V(),top:new V(),fall:null})
     if(!i)continue
     const pipe=kit.span(13,i===9,i===1)
     if(i===9){
@@ -2110,41 +2529,11 @@ function buildPivot() {
     }
     pivot.add(pipe);spans.push(pipe)
   }
-  // One particle batch for all sprinklers, including the overhang.
-  const streams=new T.BufferGeometry(), particles=55*28
-  const xyz=new Float32Array(particles*3)
-  streams.setAttribute('position',new T.BufferAttribute(xyz,3).setUsage(T.DynamicDrawUsage))
-  const drops=new T.Points(streams,new T.PointsMaterial({
-    size:.077,color:0xc3ebff,transparent:true,opacity:.73,depthWrite:false
-  }))
-  drops.frustumCulled=false;spray.add(drops)
-  let age=0,broken=false,previous=pivot.rotation.y,hoist=0,relayFault=false
+  const rain=irrigationLine('East',pivot,{pipe:spans[8],x:16.73,y:.74})
+  let broken=false,previous=pivot.rotation.y,hoist=0,relayFault=false
   // Fold the last span along the field edges and extend on diagonals.
   let bend=0,corner=0
   function articulation(a){return cornerBend(a,104,13)}
-  const hoses=spans.map(pipe=>pipe.getObjectByName('Sprinkler drops'))
-  const nozzleMatrix=new T.Matrix4(),tip=new V()
-  function waterJets() {
-    for(let j=0;j<particles;j++) {
-      const nozzle=Math.floor(j/28), f=(age*1.37+j*.618034)%1
-      const radius=f*1.91, a=2.39996*j+age*2
-      const end=nozzle===54
-      if(!end&&j%28===0){
-        hoses[Math.floor(nozzle/6)].getMatrixAt(nozzle%6,nozzleMatrix)
-        tip.set(0,-5.35,0).applyMatrix4(nozzleMatrix)
-        tip.x+=13*Math.floor(nozzle/6)
-      }
-      const along=end?120.6+f*6:tip.x+Math.cos(a)*radius
-      const cross=end?Math.sin(a)*f:tip.z+Math.sin(a)*radius
-      const bent=nozzle>=48
-      xyz[3*j]=bent?104+(along-104)*Math.cos(bend)+cross*Math.sin(bend):along
-      xyz[3*j+1]=end?6.7+4*f-10.6*f*f:(6+tip.y)*(1-f*f)+.55*f*(1-f)
-      xyz[3*j+2]=bent?cross*Math.cos(bend)-(along-104)*Math.sin(bend):cross
-      if(end&&corner<.72)xyz[3*j+1]=-10
-    }
-    streams.attributes.position.needsUpdate=true
-  }
-
   const debris=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),96)
   const bits=[],item=new T.Object3D()
   debris.frustumCulled=false;debris.count=0;pivot.add(debris)
@@ -2196,16 +2585,7 @@ function buildPivot() {
       Math.hypot(l-13,Math.max(0,Math.abs(h)-1.95))-.86)
   }
   function gap(x,z,yaw,a=pivot.rotation.y){
-    if(walking)return clearance(x,z,a)-.34
-    const s=Math.sin(yaw),c=Math.cos(yaw)
-    const w=body.userData.hitBox?.[0]??(kind==='tractor'?1.53:kind==='zero'?.8:1.12)
-    const reach=body.userData.hitBox?.[1]??(kind==='tractor'?2.4:1.7)
-    let result=Infinity
-    for(let d=-reach+w*.55;d<=reach;d+=w){
-      result=Math.min(result,clearance(x+d*s,z+d*c,a)-w)
-    }
-    if(tool)result=Math.min(result,clearance(x+tool.position.z*s,z+tool.position.z*c,a)-(/^(DMC|RA)/.test(name)?3.1:1.45))
-    return result
+    return pivotReach(x,z,yaw,(X,Z)=>clearance(X,Z,a))
   }
   function cut(q,r){
     if(Math.hypot(q.x-130,q.z)>124)return
@@ -2223,16 +2603,20 @@ function buildPivot() {
   }
   function blocks(x,z,yaw){
     if(Math.hypot(x-130,z)>135||farmCutter())return false
-    if(farmImpact()&&!broken&&spanContact({x,z},pivot.position,pivot.rotation.y,104,.85)){
-      const u=(x-130)*Math.cos(pivot.rotation.y)-z*Math.sin(pivot.rotation.y)
-      collapse(T.MathUtils.clamp(Math.round(u/13),0,8))
-      return false
-    }
+    const a=pivot.rotation.y,c=Math.cos(a),s=Math.sin(a)
+    const u=(x-130)*c-z*s,v=(x-130)*s+z*c
+    const arm={x:130+104*c,z:-104*s}
+    const strike=!broken&&farmImpact()&&(spanContact({x,z},pivot.position,a,104,.85)||
+      spanContact({x,z},arm,a+bend,13,.85))
     const distance=gap(x,z,yaw)
-    if(distance>0||distance>gap(p.x,p.z,player.rotation.y))return false
+    if(!strike&&(distance>0||distance>gap(p.x,p.z,player.rotation.y)))return false
     if(farmImpact()){
-      const u=(x-130)*Math.cos(pivot.rotation.y)-z*Math.sin(pivot.rotation.y)
-      collapse(T.MathUtils.clamp(Math.round(u/13),0,9))
+      let nearest=0,best=Infinity
+      for(let i=0;i<towers.length;i++){
+        const t=towers[i],d=Math.hypot(u-t.base.x,v-t.base.z)
+        if(!t.fall&&d<best){nearest=i;best=d}
+      }
+      if(best<Infinity)collapse(nearest)
       return false
     }
     return true
@@ -2243,14 +2627,12 @@ function buildPivot() {
        gap(p.x,p.z,player.rotation.y,a+delta)>gap(p.x,p.z,player.rotation.y,a)))pivot.rotation.y+=delta
   }
   function collapse(i) {
-    const h=player.rotation.y-pivot.rotation.y
-    const dir=speed<0?1:-1,dx=dir*Math.sin(h),dz=dir*Math.cos(h)
-    const impact=Math.min(Math.abs(speed)/12,1)
+    const {x:dx,z:dz,force:impact}=pivotStrike(i,pivot.rotation.y)
     const count=impact>.62?2:1
     for(let j=Math.max(0,i-count);j<=Math.min(9,i+count);j++){
       if(towers[j].fall)continue
       const dist=Math.abs(j-i)
-      towers[j].fall={x:dx,z:dz,t:-dist*.31,rate:1.1+impact*.47-dist*.13,offset:(j-i)*.09}
+      towers[j].fall={x:dx,z:dz,force:impact,t:-dist*.31,rate:1.1+impact*.47-dist*.13,offset:(j-i)*.09}
     }
     broken=true;moving=false;water=false;speed*=.47
     say((i===0?'Centre pivot':'Tower '+i)+' down · Open FieldNET to repair')
@@ -2258,7 +2640,7 @@ function buildPivot() {
   }
   function pose(dt) {
 
-    const angle=pivot.rotation.y-previous
+    const angle=dt?pivot.rotation.y-previous:0
     previous=pivot.rotation.y
     const a=pivot.rotation.y
     bend=articulation(a);corner=(1.42-bend)/1.33
@@ -2272,18 +2654,9 @@ function buildPivot() {
       if(t.fall) {
         const f=t.fall,was=f.t
         f.t=Math.min(2,f.t+dt*f.rate)
-        const t0=Math.max(0,f.t), travel=Math.min(1,t0)*(1-hoist)
-        const settle=Math.max(0,t0-1)*(1-hoist)
-        const tilt=(Math.PI/2-.055)*travel**1.7-.16*Math.abs(Math.sin(settle*12))*Math.exp(-settle*5)
         const heading=Math.atan2(f.z,f.x)+f.offset,dx=Math.cos(heading),dz=Math.sin(heading)
-        t.axis.set(dz,0,-dx)
-        m.rotateOnWorldAxis(t.axis,tilt)
-        // Lift the hinge to the downhill wheel so the base stays on the soil.
-        const side=dz
-        const baseLift=i?Math.abs(side)*1.9+.8:1.85*(Math.abs(dx)+Math.abs(dz))
-        m.position.y=baseLift*Math.sin(tilt)
-        m.position.x+=dx*travel*1.15;m.position.z+=dz*travel*1.15
-        if(was<1&&t0>=1){
+        supports.tip(m,t.wheels,heading,pivotFall(f.t,hoist),f.force??.6)
+        if(was<1&&f.t>=1){
           clang(.48);scratch.set(0,6,0).applyQuaternion(m.quaternion).add(m.position)
           burst(scratch,dx,dz)
         }
@@ -2293,16 +2666,13 @@ function buildPivot() {
 
     for(let i=0;i<spans.length;i++){
       const pipe=spans[i],start=towers[i].top,end=towers[i+1].top
-      offset.subVectors(end,start)
       pipe.visible=!towers[i].fall?.cut
-      pipe.position.copy(start)
-      pipe.scale.set(offset.length()/(13),Math.min(1,(Math.min(start.y,end.y)-.15)/5.15),1)
-      pipe.quaternion.setFromUnitVectors(xAxis,offset.normalize())
+      supports.join(pipe,start,end,13)
     }
     if(broken) moving=water=false
     if(dt>0)updateDrops(dt)
-    spray.visible=water
-    if(water)waterJets()
+    rain.visible=water&&!broken
+    rain.gunOn=corner>=.72
   }
   function reset(){
     for(const t of towers)t.fall=null
@@ -2332,7 +2702,7 @@ function buildPivot() {
     hoist(u){hoist=u;pose(0)},
     setRelayFault(flag){relayFault=flag},
     get relayFault(){return relayFault},
-    get endGun(){return water&&corner>=.72},update(dt){age+=dt;pose(dt);fragments(dt)},reset,load,draw,
+    get endGun(){return water&&corner>=.72},update(dt){pose(dt);fragments(dt)},reset,load,draw,
     save:()=>towers.map(t=>t.fall?{...t.fall}:null),damage:()=>broken}
 }
 
@@ -3723,7 +4093,8 @@ function buildImpacts(){
   g.rotation.set(0,d.yaw,-angle,'YXZ')
   g.position.set(d.x,d.ground+Math.abs(Math.sin(angle))*g.userData.hitBox[0]+Math.abs(bounce)*.42,d.z)
  }
- function machineContact(g,d,milling,dt){
+ const occupiedPickup=v=>v.g.userData.bryanTruck&&(v.onRounds||bryan.phase==='call')
+ function machineContact(g,d,milling,dt,probes=null){
   const [w,l]=g.userData.hitBox,yaw=g.rotation.y
   const sn=Math.sin(yaw),cs=Math.cos(yaw),roll=-g.rotation.z
   const x=p.x-g.position.x,z=p.z-g.position.z
@@ -3735,6 +4106,27 @@ function buildImpacts(){
    const a=Math.max(0,Math.abs(X*cs-Z*sn-shift)-width)
    const b=Math.max(0,Math.abs(X*sn+Z*cs)-l)
    return a*a+b*b<r*r
+  }
+  // A sales run owns this pickup through the recovery. Test the tilted
+  // chassis and its crew before the mulcher or permanent damage paths.
+  if(probes){
+   if(Math.abs(p.y-g.position.y)>3.25)return false
+   const dir=speed<0?1:-1,dx=s*dir,dz=c*dir
+   const inward=(x-shift*cs)*dx+(z+shift*sn)*dz<0
+   const blocked=inward&&probes.some(([u,v,r])=>touches(u,v,r))
+   const crew=!blocked&&bryan.rescue&&[bryan.actor,bryan.helper].some(person=>{
+    if(!person.visible)return false
+    const a=p.x-person.position.x,b=p.z-person.position.z
+    return a*dx+b*dz<0&&probes.some(([u,v,r])=>Math.hypot(a+c*u+s*v,b-s*u+c*v)<r+.4)
+   })
+   if(!blocked&&!crew)return false
+   const step=Math.abs(speed)*Math.min(dt,.05)
+   p.x-=dx*step;p.z-=dz*step
+   if(blocked&&(Math.abs(speed)>.35||milling)&&bryan.strike(dx,dz,Math.abs(speed))){
+    bang(true);shake=.29;speed*=-.18
+    say('Brian’s pickup tipped over! Give them room to roll it back.')
+   }else speed=0
+   return false
   }
   if(milling){
    for(const offset of [-1,0,1])if(touches(offset,tool.position.z-.44,.79)){
@@ -3867,7 +4259,7 @@ function buildImpacts(){
   if(!reset&&peak>.32){bang(true);shake=Math.max(shake,Math.min(.19,peak*.06))}
  }
  function tryEdge(v){
-  if(!v||v===angel||v.onRounds||v.constructing||v.inService||v.powered||v.freight||damaged.has(v))return
+  if(!v||v===angel||v.onRounds||occupiedPickup(v)||v.constructing||v.inService||v.powered||v.freight||damaged.has(v))return
   const g=v.g,b=g.userData.hitBox
   if(!v.scrap&&(g.userData.unit==null||!fixtures.has(v)))return
   if(!b||!g.visible||g.parent!==S||Math.abs(g.position.y-lip.y)>.48)return
@@ -4001,6 +4393,11 @@ function buildImpacts(){
     for(let offset=-reach;offset<=reach+.01;offset+=reach/2)tests.push([offset,milling?reachDrum:tool.position.z,.72])
    }
    for(let v of props){
+    if(v.g.userData.bryanTruck&&v.g.visible&&!v.inService&&!v.freight&&!damaged.has(v)&&
+     v.g!==cargo&&(occupiedPickup(v)||!cargo?.motion)){
+     machineContact(v.g,null,milling,dt,tests)
+     continue
+    }
     if(v===support?.v||v.constructing||v===display||v.g.userData.unit===18&&cargo?.motion&&!damaged.has(v)||v.g===cargo||v.g===body?.linkage?.nox?.held||(v.type==='pallet'&&lifting.includes(name))||v===angel||!v.g.visible||v.type==='snow'||v.type==='soil')continue
     const machine=v.g.userData.unit!=null
     if(machine&&(milling||damaged.has(v))){
@@ -4075,7 +4472,7 @@ function buildImpacts(){
  // Only unoccupied scenery and parked stock participate in the demo.
  // Work crews, delivery loads, people, and the player's vehicle stay in place.
  function targetable(v){
-  return v!==angel&&v!==parked&&!v.onRounds&&!v.inService&&!v.powered&&!v.constructing&&
+  return v!==angel&&v!==parked&&!v.onRounds&&!occupiedPickup(v)&&!v.inService&&!v.powered&&!v.constructing&&
    v.g.visible&&v.g.parent===S&&!damaged.has(v)&&fixtures.has(v)&&
    (v.g.userData.unit!=null||['fence','tree','pole','dumpster'].includes(v.type))
  }
@@ -7817,7 +8214,7 @@ function squareBale(){
 
 </script><script>
 // All rotating elements share a yaw axis with the fixed swivel on the pad.
-function southWorks(span,kit,assembly){
+function southWorks(span,kit,assembly,terrain){
  const sections=[],V=T.Vector3,clamp=T.MathUtils.clamp
  const site=group(),team=[0x384b56,0xa35037,0x6089a5,0x79875e,0x745e57,0xd19540].map((shirt,i)=>{
   const worker=person(shirt)
@@ -7848,10 +8245,10 @@ function southWorks(span,kit,assembly){
   pipe.position.y=6;tower.position.x=len;wheels.position.y=.8
   tower.add(wheels);root.add(pipe,tower)
   if(i===2||arm)pivotSign(pipe,len-2,-.66,.58,2.65)
-  sections.push({root,pipe,tower,wheels,len})
+  sections.push({root,pipe,tower,wheels,len,arm})
  }
- const swing=southOverhang(sections[6]),spray=southSpray(span,sections,swing)
- const harvest=squareHarvest()
+ const swing=southOverhang(sections[6]),spray=irrigationLine('South',span,{pipe:swing,x:5.29,y:.64},terrain)
+ const harvest=squareHarvest(),line=pivotLine(span,sections,terrain)
  let age=0,upgrade=0,delay=0,previous=span.rotation.y,view=0,broken=-1
  const tour=[0,1,2,3,4,7,8]
  const reach=()=>spacing*(upgrade>=9?6:5)
@@ -7887,6 +8284,7 @@ function southWorks(span,kit,assembly){
   for(const [i,{root,pipe,tower,wheels}] of sections.entries()){
    const arm=i===6,order=arm&&upgrade<9?5:i
    root.visible=progress>order&&i!==broken&&(i!==5||upgrade>=9)
+   sections[i].removed=i===broken
    if(arm)root.position.x=reach()
    // Tip the rigid tower up about its grounded tire, then hoist the pipe.
    const stage=clamp(progress-order,0,1),tilt=(1-clamp(stage/.6,0,1))*Math.PI/2
@@ -7898,12 +8296,19 @@ function southWorks(span,kit,assembly){
    pipe.position.z=-2.65*(1-hoist)
    root.rotation.y=arm?bend:0
    if(arm)steerCorner(wheels,a,reach(),extension,bend,wet?delta:0)
-   else if(wet&&root.visible)for(const w of wheels.children)w.rotation.x-=delta*((i+1)*spacing+.43)/.8
   }
-  spray(dt,wet)
+  if(!change){
+   line.pose(dt)
+   const arm=sections[6].tower
+   swing.position.set(0,6,0).applyQuaternion(arm.quaternion).add(arm.position)
+   swing.scale.y=clamp((swing.position.y-.16)/4.72,.12,1)
+  }
+  spray.visible=wet
+  spray.gunOn=swing.rotation.y<.8
  }
  function advance(dt,on,fallen){
   harvest.update(dt)
+  if(fallen)return false
   if(!on){
    age=Math.min(120,age+dt)
    if(age<120-1e-7)return false
@@ -7960,11 +8365,12 @@ function southWorks(span,kit,assembly){
  }
  return {pose,advance,changing,reach,watching:()=>!!view,age:()=>age,hit,sections,harvest,camera,
   expanded:()=>upgrade>=36,
-  remove(i){broken=i},repair(){broken=-1},
+  line,remove(i){broken=i},repair(){broken=-1;line.restore()},
   watch(){view=tour[(Math.max(0,tour.indexOf(view))+1)%tour.length];speed=0},stop(){view=0},
   steering(){view=view<5?5:view===5&&!changing()?6:0;speed=0},
-  save:()=>({version:2,age,upgrade,broken,delay,hay:harvest.save()}),
-  load(data={},on=false){
+  save:()=>({version:2,age,upgrade,broken,delay,strike:line.save(),hay:harvest.save()}),
+  load(data={},on=false,fallen=false){
+   line.restore(data.strike,fallen);previous=span.rotation.y
    age=on?120:data.age||0;upgrade=data.upgrade||0;delay=data.delay||0
    broken=!data.version&&data.broken===4?6:data.broken??-1;harvest.load(data.hay);view=0
   }}
@@ -8369,58 +8775,13 @@ function southOverhang(section){
  part(round,red,0,.02,0,.49,.3,.49,swing)
  for(const x of [1.2,2.4,3.6]){
   part(round,steel,x,0,0,.29,.095,.29,swing).rotation.z=Math.PI/2
-  part(round,0x232c36,x,-2.36,0,.046,4.72,.046,swing)
-  part(round,0x237fa7,x,-4.72,0,.22,.17,.22,swing)
  }
  part(round,zinc,length,.18,0,.16,.56,.16,swing)
  beam(swing,steel,length,.43,0,length+.59,.64,0,.16)
  B(red,length+.28,.47,0,.32,.155,.23,swing)
  batchDetails(swing)
+ hangDrops(swing,length,3,pivotModels().sprinkler(),{first:1.2,pitch:1.2,y:0,bottom:-4.72})
  return swing
-}
-
-// Each rotating fan starts at the drop nozzle. Reuse the same stream buffer
-// for the entire rig, including the high end-gun arc.
-function southSpray(span,sections,swing){
- const geo=new T.BufferGeometry(),samples=29,positions=new Float32Array(48*samples*3)
- const attribute=new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage)
- geo.setAttribute('position',attribute)
- const spray=new T.Points(geo,new T.PointsMaterial({color:0xd3faff,size:.094,transparent:true,opacity:.78,depthWrite:false}))
- spray.name='South sprinklers';spray.frustumCulled=false;span.add(spray)
- const pin=new T.Vector3(),matrix=new T.Matrix4()
- const drops=sections.map(s=>s.pipe.getObjectByName('Sprinkler drops'))
- let age=0,n=0
- function fan(x,y,z,heading,end){
-  for(let j=0;j<samples;j++){
-   const f=(j*.618+age*(end?.78:1.5))%1,a=end?heading+.075*Math.sin(j*2.3)+.15*Math.sin(age*1.9):2.39996*j+age*2
-   const r=f*(end?5.7:1.91)
-   positions[n++]=x+r*Math.cos(a)
-   positions[n++]=y*(1-f*f)+(end?4.7:1.12)*f*(1-f)
-   positions[n++]=z-r*Math.sin(a)
-  }
- }
- return function(dt,enabled){
-  spray.visible=enabled
-  if(!enabled)return
-  age+=dt
-  if(dt&&C.position.distanceToSquared(span.position)>150**2&&tick%4)return
-  n=0
-  for(let i=0;i<sections.length;i++){
-   const {root}=sections[i]
-   if(!root.visible)continue
-   const a=root.rotation.y,c=Math.cos(a),s=Math.sin(a)
-   for(let j=0;j<6;j++){
-    drops[i].getMatrixAt(j,matrix)
-    pin.set(0,-5.35,0).applyMatrix4(matrix)
-    fan(root.position.x+c*pin.x+s*pin.z,6+pin.y,c*pin.z-s*pin.x)
-   }
-   if(i!==6)continue
-   const x=root.position.x+c*swing.position.x,z=-s*swing.position.x,h=a+swing.rotation.y
-   for(let d=1.2;d<4;d+=1.2)fan(x+Math.cos(h)*d,1.28,z-Math.sin(h)*d)
-   if(swing.rotation.y<.8)fan(x+Math.cos(h)*5.29,6.64,z-Math.sin(h)*5.29,h,true)
-  }
-  geo.setDrawRange(0,n/3);attribute.needsUpdate=true
- }
 }
 
 </script><script>
@@ -8990,7 +9351,7 @@ function construction(){
   sleeve.position.copy(hose.getPointAt(u))
   sleeve.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),hose.getTangentAt(u))
  }
- const south=southWorks(span,kit,pivotAssembly(span,kit))
+ const south=southWorks(span,kit,pivotAssembly(span,kit),height)
  cropStand=south.harvest.stand
  for(let i=0;i<24;i++){
   const x=193+i
@@ -9007,27 +9368,22 @@ function construction(){
   return height(x,z)
  }
  // Completion belongs to the job. A later collision only interrupts irrigation.
- let fallen=false,hoist=0
- span.rotation.order='YXZ'
- function repair(){hoist=0;fallen=false;span.rotation.x=0;south.repair()}
+ let fallen=false
+ function repair(){fallen=false;south.repair();south.pose(0,running,false)}
  function cut(q,r){
   if(fallen||south.changing())return
   const i=south.hit(q,r)
   if(i<0)return
-  fallen=true;south.remove(i);impacts.pivotCrash(q.x,q.z)
+  fallen=true;south.line.strike(i);south.remove(i);impacts.pivotCrash(q.x,q.z)
   say('New pivot cut · Irrigation service called')
  }
  function blocks(X,Z){
   if(fallen||farmCutter()||south.changing()||Math.hypot(X-218,Z-170)>58)return false
-  const i=south.hit({x:X,z:Z},.9)
+  let i=south.line.blocked(X,Z)
+  if(!farmImpact())return i>=0
+  if(i<0)i=south.hit({x:X,z:Z},.9)
   if(i<0)return false
-  if(!farmImpact()){
-   const end=south.sections[i].tower.getWorldPosition(new T.Vector3())
-   const near=Math.hypot(X-218,Z-170)<3?span.position:end
-   const d=Math.hypot(X-near.x,Z-near.z)
-   return d<2.8&&d<Math.hypot(p.x-near.x,p.z-near.z)
-  }
-  fallen=true;impacts.pivotCrash(X,Z);speed*=.47
+  fallen=true;south.line.strike(i);impacts.pivotCrash(X,Z);speed*=.47
   say('New pivot down · Irrigation service called')
   return false
  }
@@ -9107,8 +9463,7 @@ function construction(){
   }
   feed.visible=!running
   outlet.visible=!fallen&&!south.changing()
-  if(fallen)span.rotation.x=hoist?1.54*(1-hoist):Math.min(1.54,span.rotation.x+dt*1.32)
-  if(outlet.visible)span.rotation.y+=dt*.026
+  if(outlet.visible&&dt&&south.line.canMove(span.rotation.y+dt*.026))span.rotation.y+=dt*.026
   south.pose(dt,running,fallen)
  }
  function guide(){
@@ -9150,9 +9505,9 @@ function construction(){
   pipes.forEach((m,i)=>m.position.set(m.position.x,.32,data.pipes?.[i]??175))
   repair();span.rotation.y=data.angle||0
   running=!!data.running
-  south.load(data.south,running);parkedKX=false
   fallen=!!data.fallen
-  if(fallen){span.rotation.x=1.54;if(data.cut)south.remove(0)}
+  south.load(data.south,running,fallen);parkedKX=false
+  if(fallen&&data.cut)south.remove(0)
   if(running){
    trench=24;seated=6
    route.forEach(m=>m.visible=false)
@@ -9160,7 +9515,7 @@ function construction(){
   }
   update(0)
  }
- return {south,southCamera:()=>south.camera(running,fallen),logs:yard.logs,placeLog:yard.place,stackLogs:yard.stack,scrape,spill,level,irrigating:()=>!fallen&&!south.changing(),cycleNox:yard.cycleNox,noxMonitor:yard.noxMonitor,releaseNox:yard.releaseNox,cut,blocks,damage:()=>fallen,hoist(u){hoist=u;span.rotation.x=1.54*(1-u)},repair,update,guide,connect,start,load,brush,span,ground,height,floorHeight,
+ return {south,southCamera:()=>south.camera(running,fallen),logs:yard.logs,placeLog:yard.place,stackLogs:yard.stack,scrape,spill,level,irrigating:()=>!fallen&&!south.changing(),cycleNox:yard.cycleNox,noxMonitor:yard.noxMonitor,releaseNox:yard.releaseNox,cut,blocks,damage:()=>fallen,hoist:south.line.hoist,repair,update,guide,connect,start,load,brush,span,ground,height,floorHeight,
   counts:()=>[flat,brush.filter(v=>v.chipped).length,trench+seated+Number(running)],
   save:()=>({bucket:(walking?parked?.body:body)?.linkage?.load||0,noxBlocks:yard.saveBlocks(),soil:[...changes].filter(([i])=>i<offset),apron:[...changes].filter(([i])=>i>=offset),pad:pad.map(c=>c.h),built,running,fallen,south:south.save(),green:1,pipes:pipes.map(m=>m.position.z),angle:span.rotation.y})}
 }
@@ -15293,13 +15648,19 @@ function dispatchService(){
     repair=()=>{pivotSystem.reset();moving=water=true}
     road=[[-21,-55],[-8,-55],[-8,-34],[11,-34],[Math.max(11,point.x),-34]]
    }else if(projects.damage()){
-    lift=projects.hoist;anchor=()=>projects.span.localToWorld(hook.set(0,6,0))
-    point=projects.span.position;broken=projects.damage;repair=projects.repair
-    road=[[-21,-55],[-8,-55],[-8,-34],[11,-34],[11,124],[218,124]]
+    const line=projects.south.line
+    lift=projects.hoist;anchor=()=>line.hook(hook)
+    point=line.point();broken=projects.damage;repair=projects.repair
+    road=[[-21,-55],[-8,-55],[-8,-34],[11,-34],[11,124],[point.x,124]]
    }else if(west.damage()){
-    lift=west.hoist;anchor=()=>west.frame.localToWorld(hook.set(0,6,0))
-    point=west.center;broken=west.damage;repair=west.repair
-    road=[[-21,-55],[-8,-55],[-8,124],[-230,124]]
+    lift=west.hoist;anchor=()=>west.line.hook(hook)
+    point=west.line.point();broken=west.damage;repair=()=>west.repair(false)
+    road=[[-21,-55],[-8,-55],[-8,124],[point.x,124]]
+   }else if(west.sales.haulier.pivotOrder.damage()){
+    const order=west.sales.haulier.pivotOrder
+    lift=order.line.hoist;anchor=()=>order.line.hook(hook)
+    point=order.line.point();broken=order.damage;repair=order.repair
+    road=[[-21,-55],[-8,-55],[-8,124],[-184,124],[-195,137]]
    }else if(impacts.broken(demo)){
     point=impacts.home(demo);broken=()=>impacts.broken(demo);repair=()=>impacts.restoreUnit(demo)
     road=[[-23,-60],[-50,-60],[-50,9],[-56,9],[-56,24],[-54,24]]
@@ -15334,7 +15695,7 @@ function dispatchService(){
    fieldCall={point,repair,broken,path,survey,team,electrical,lift,anchor,route:survey?serviceWalk():path.slice(),phase:survey?'depart':'out',age:0}
   }
   const job=fieldCall,{point,phase,team}=job
-  if((job.survey||job.electrical)&&(pivotSystem.damage()||projects.damage()||west.damage()||impacts.broken(demo))){
+  if((job.survey||job.electrical)&&(pivotSystem.damage()||projects.damage()||west.damage()||west.sales.haulier.pivotOrder.damage()||impacts.broken(demo))){
    parkTruck()
    return irrigation(dt)
   }
@@ -16682,16 +17043,9 @@ function pivotFreight(rig){
   if(i===2)pivotSign(truss,7,-.63,.57,2.92)
   const ring=part(track,0x605b38,0,.045,0,i+1,i+1,1,field)
   ring.rotation.x=-pi/2
-  spans.push({root,tower,truss,wheels,ring})
+  spans.push({root,tower,truss,pipe:truss,len:10,wheels,ring})
  }
- const water=group(hub)
- for(let i=1;i<=30;i++){
-  for(const s of [-1,1])for(let j=0;j<3;j++){
-   const a=j/3,b=a+1/3
-   beam(water,0xaddbf8,i+.42*a,2.61-2.39*a*a,s*1.29*a,i+.42*b,2.61-2.39*b*b,s*1.29*b,.026)
-  }
- }
- batchDetails(water)
+ const water=irrigationLine('Customer',hub)
  const drop=pivotDrop(rig,X,laydown,3,inbound,outbound)
  const {loader,load,land,parked,depart,build}=drop
  const van=installationVan()
@@ -16704,10 +17058,11 @@ function pivotFreight(rig){
  field.traverse(m=>{if(m.isMesh&&!m.material.transparent)m.castShadow=m.receiveShadow=true})
  // A negative clock represents a sold order queued behind a dealership run.
  const finish=45
- let age=null,angle=0,showWater=0
- function rotate(){
+ const line=pivotLine(hub,spans,null,field.position)
+ let age=null,angle=0,showWater=0,fallen=false,cutTower=-1
+ function rotate(dt=0){
   hub.rotation.y=angle
-  for(const [i,{wheels}] of spans.entries())for(const wheel of wheels.children)wheel.rotation.x=-angle*10*(i+1)/.745
+  if(age>=finish)line.pose(dt)
  }
  function draw(){
   const t=age??-1
@@ -16730,21 +17085,23 @@ function pivotFreight(rig){
    animatePerson(g,.32*Math.sin(t*10+i))
    g.userData.arms[i].rotation.x=1.6+.44*Math.sin(t*7)
   }
-  rotate()
-  water.visible=t>=finish
+  water.visible=t>=finish&&!fallen
   for(const [i,{root,tower,truss,ring}] of spans.entries()){
    const progress=built-i,tilt=(1-ease(progress,0,.58))*1.48
-   root.visible=progress>0
+   spans[i].removed=cutTower===i
+   root.visible=progress>0&&!spans[i].removed
    tower.rotation.x=-tilt;tower.position.y=1.9*Math.sin(tilt)+.8*(1-Math.cos(tilt))
    truss.position.y=.77+5.23*ease(progress,.37,1)
    ring.visible=t>=finish
   }
+  rotate()
  }
  function update(dt,busy){
   if(age===null||age<0&&busy)return
   if(age>=finish){
    showWater=Math.max(0,showWater-dt)
-   angle=(angle+.034*dt)%(2*pi);rotate()
+   if(!fallen&&line.canMove(angle+.034*dt))angle=(angle+.034*dt)%(2*pi)
+   rotate(dt)
    return
   }
   const last=age
@@ -16765,25 +17122,49 @@ function pivotFreight(rig){
    const x=X+(t-build)*10/6
    if(t<finish){C.position.set(x-7,6.8,Z+13);C.lookAt(x+2,3,Z)}
    else{C.position.set(X+16,28,Z+46);C.lookAt(X,2,Z)}
-   el('prompt').textContent=t<finish?'New Way Irrigation · Raising tower '+(1+Math.floor((t-build)/6))+' of 3':'Adrien’s customer · Three-tower Zimmatic running'
+   el('prompt').textContent=t<finish?'New Way Irrigation · Raising tower '+(1+Math.floor((t-build)/6))+' of 3':fallen?'Customer pivot · Waiting for the crew':'Adrien’s customer · Three-tower Zimmatic running'
   }
   return true
  }
+ function impact(q,r,cutting){
+  if(age<finish||fallen||Math.hypot(q.x-X,q.z-Z)>40)return false
+  let i=cutting?-1:line.blocked(q.x,q.z)
+  if(!cutting&&!farmImpact())return i>=0
+  if(i<0){
+   if(!spanContact(q,field.position,angle,30,r))return false
+   const u=(q.x-X)*Math.cos(angle)-(q.z-Z)*Math.sin(angle)
+   i=T.MathUtils.clamp(Math.floor(u/10),0,2)
+  }
+  fallen=true;line.strike(i)
+  if(cutting)cutTower=i
+  else speed*=.47
+  impacts.pivotCrash(q.x,q.z);draw()
+  say('Customer pivot down · Irrigation service called')
+  return cutting
+ }
+ function repair(){
+  if(!fallen)return
+  line.restore();cutTower=-1;fallen=false;draw()
+ }
  draw()
- return {update,camera,loader,load,field,spans,water,installers,
+ return {update,camera,loader,load,field,spans,water,installers,line,repair,damage:()=>fallen,
+  blocks:(x,z)=>!farmCutter()&&impact({x,z},.85,false),cut:(q,r)=>impact(q,r,true),
   radar(ctx){
    if(!field.visible)return
    ctx.save();ctx.translate(X,Z)
    ctx.beginPath();ctx.arc(0,0,31,0,2*pi);ctx.fillStyle='#518037';ctx.fill()
-   ctx.rotate(-angle);ctx.fillStyle=water.visible?'#9bdbf6':'#ffe58e'
-   ctx.fillRect(0,-.45,water.visible?30:3,.9);ctx.restore()
+   ctx.rotate(-angle);ctx.fillStyle=fallen?'#df5237':water.visible?'#9bdbf6':'#ffe58e'
+   ctx.fillRect(0,-.45,water.visible||fallen?30:3,.9);ctx.restore()
   },
   pending:()=>age===null,order(){if(age===null)age=-1},
   active:()=>age!==null&&age>=0&&age<finish,
   showing:()=>age!==null&&age>=0&&(age<finish||showWater>0),
   reserved:()=>age!==null&&age<depart,
-  save:()=>age===null?null:{age,angle},
-  restore(data){if(data){age=data.age;angle=data.angle;draw()}}}
+  save:()=>age===null?null:{age,angle,strike:line.save(),cutTower},
+  restore(data){
+   age=data?.age??null;angle=data?.angle??0;fallen=!!data?.strike
+   cutTower=data?.cutTower??-1;line.restore(data?.strike);draw()
+  }}
 }
 function followDJ(cab,deck,t,title){
  const close=t%12<3.6
@@ -17829,19 +18210,26 @@ function westFarm(){
  caption(adrian,'Adrien  •  Sales',2.5,4)
  const shed=machineShed()
  const runs=salesRuns(farmer),freight=runs.sales.haulier.rayOrder
- const old=group(),fresh=group(),kit=pivotModels(),sections=[]
+ const old=group(),fresh=group(),kit=pivotModels(),sections=[],drives=[]
+ const customer=runs.sales.haulier.pivotOrder
  old.position.set(X,0,Z);fresh.position.set(H,0,K)
  for(let i=0;i<3;i++){
-  const span=group(old),built=group(fresh),x=i*12
+  const span=group(old),built=group(fresh),x=i*12,tyres=[]
   span.position.x=built.position.x=x
   B(0x71858e,6,5.14,0,12.1,.32,.32,span)
   for(const side of [-1,1]){
    beam(span,steel,12,5.1,0,12,.72,side*1.83,.19)
-   const tire=part(round,black,12,.69,side*1.83,1.38,.42,1.38,span)
-   tire.rotation.z=Math.PI/2
+   const tyre=group(span)
+   tyre.position.set(12,.69,side*1.83);tyres.push(tyre)
+   wheel(0,0,0,1.3,.42,tyre)
+   wheel(side*.22,0,0,.81,.08,tyre,0x2366b5)
+   for(let j=0;j<12;j++){
+    const a=j*Math.PI/6
+    B(0x2b2a28,0,.65*Math.cos(a),.65*Math.sin(a),.44,.08,.14,tyre).rotation.x=a
+   }
+   batchDetails(tyre)
    beam(span,steel,0,5,0,6,3.84,side*.52,.09)
    beam(span,steel,6,3.84,side*.52,12,5,0,.09)
-   wheel(12+side*.22,.69,side*1.83,.81,.08,span,0x2366b5)
    for(let j=2;j<12;j+=2)beam(span,steel,j,5,0,j,5-Math.min(j,12-j)*.19,side*.42,.063)
    B(0x316da0,12,1.83,side*.96,.52,.83,.36,span)
    B(white,12,2.02,side*1.15,.34,.18,.036,span)
@@ -17849,27 +18237,26 @@ function westFarm(){
   if(i===2){
    pivotSign(span,10.2,4.58,0,4.3,0,true)
   }
-  for(let u=1;u<12;u+=2){
-   B(black,u,3.85,0,.05,2.4,.05,span)
-   B(0x235292,u,2.66,0,.27,.18,.27,span)
-  }
   if(!i){
    B(steel,0,2.5,0,.45,5,.45,span)
    built.add(kit.frame(true))
   }
   batchDetails(span)
+  hangDrops(span,12,6,kit.sprinkler(),{first:1,pitch:2,y:5.04,bottom:1.48})
   const truss=kit.span(12,false,!i),tower=kit.frame(false),wheels=kit.wheelset()
   truss.position.y=6;tower.position.x=12
   if(i===2)pivotSign(truss,9,-.66,.59,2.65)
   wheels.position.y=.8;tower.add(wheels);built.add(truss,tower)
   const mark=part(round,gold,X+x+6,.32,Z,3,.04,3)
-  sections.push({span,built,mark})
+  sections.push({span,built,mark,tyres})
+  drives.push({root:built,pipe:truss,tower,wheels,len:12})
  }
  const towers=sections.map(v=>v.built)
  for(let i=3;i<5;i++){
   const built=group(fresh),truss=kit.span(12),tower=kit.frame(false),wheels=kit.wheelset()
   built.position.x=i*12;truss.position.y=6;tower.position.x=12
   wheels.position.y=.8;tower.add(wheels);built.add(truss,tower);towers.push(built)
+  drives.push({root:built,pipe:truss,tower,wheels,len:12})
   if(i===4)pivotSign(truss,9,-.66,.59,2.65)
  }
  const crew=['Danton',...irrigationRoles].map((name,i)=>{
@@ -17886,16 +18273,7 @@ function westFarm(){
  mechanic.position.set(X+1,0,Z+.6);mechanic.rotation.y=Math.PI/2
  caption(mechanic,'Mountainy service',2.45,3.4)
  fresh.rotation.order='YXZ'
- const spray=scatter(box,0x85dcff,330,(i,o)=>{
-  o.position.set(rand()*60,rand()*3,rand()*2-1);o.scale.set(.035,.29,.035)
- },fresh)
- const mist=scatter(box,0xc4eaff,648,(i,o)=>{
-  const a=i*2.39996,t=(i%37)/37,r=1.27*t
-  o.position.set(1+2*(i%18)+r*Math.sin(a),2.54-2.45*t*t,r*Math.cos(a))
-  o.scale.set(.047,.047,.227)
-  o.rotation.set(Math.atan(3.85*t),a,0,'YXZ')
- },old)
- mist.material.transparent=true;mist.material.depthWrite=false
+ const mist=irrigationLine('Mountainy',old),spray=irrigationLine('West',fresh)
  const route=[]
  for(let i=0;i<20;i++){
   const z=Z+2*i+1
@@ -17956,14 +18334,15 @@ function westFarm(){
   el('prompt').textContent='West Farm · '+(t<35?guide():'Five-tower Zimmatic')+' · 9 to return'
   return true
  }
- let hoist=0
+ const line=pivotLine(fresh,drives)
  function load(data={}){
-  hoist=0
   for(const heap of heaps)heap.removeFromParent()
   heaps.length=0
   watching=false;shed.load(data.panels)
   state={cutMask:0,rebuild:0,gate:false,crossed:false,delivered:false,sale:0,down:0,mulch:0,built:0,dug:0,connected:false,fallen:false,angle:0,...data}
   state.sale=Math.min(closed,state.sale)
+  line.restore(data.strike,state.fallen)
+  if(data.oldStrike)state.oldStrike={...data.oldStrike}
   // Earlier saves that already have towers on site don't need another load.
   const delivered=state.built||state.rebuild>=13||state.connected
   freight.restore(data.freight??(delivered?freight.build:state.sale===closed?-1:null),towerCount())
@@ -17972,7 +18351,7 @@ function westFarm(){
  function towerCount(){
   return state.rebuild?T.MathUtils.clamp(Math.floor((state.rebuild-13)/4),0,5):[0,1,3,5][state.built]
  }
- function draw(){
+ function draw(dt=0){
   const s=state
   delivery.visible=!s.delivered
   salesCar.visible=s.sale>0
@@ -18011,6 +18390,7 @@ function westFarm(){
   const progress=automatic?T.MathUtils.clamp((t-13)/4,0,5):[0,1,3,5][s.built]
   towers.forEach((g,i)=>{
    g.visible=progress>i&&!(s.fallen&&s.cutTower===i)
+   drives[i].removed=s.fallen&&s.cutTower===i
    g.scale.y=Math.max(.04,Math.min(1,progress-i))
   })
   // One short service visit per three-minute cycle before another drive failure.
@@ -18018,11 +18398,16 @@ function westFarm(){
   mechanic.visible=!s.sale&&!s.down&&cycle>=158&&cycle<166
   fault.visible=!s.down&&(!!s.sale||mechanic.visible)
   mist.visible=!s.down&&!s.built&&!fault.visible
-  mist.material.opacity=.67+.14*Math.sin(time*14)
-  old.rotation.y=mist.visible?.16*Math.sin(cycle*Math.PI/79):0
+  old.rotation.y=s.oldStrike?.yaw??(mist.visible?.16*Math.sin(cycle*Math.PI/79):0)
+  if(s.oldStrike)s.oldStrike.age=Math.min(3,s.oldStrike.age+dt)
   if(mechanic.visible)mechanic.userData.arms[0].rotation.x=1.2+.32*Math.sin(time*8)
-  for(const [i,{span,built,mark}] of sections.entries()){
-   span.visible=i>=s.mulch&&!(s.cutMask&(1<<i));span.rotation.x=i<s.down?(automatic?1.48*T.MathUtils.smoothstep(t,i*.19,i*.19+1.16):1.48):0
+  for(const [i,{span,tyres,mark}] of sections.entries()){
+   span.visible=i>=s.mulch&&!(s.cutMask&(1<<i))
+   for(const tyre of tyres)tyre.rotation.x=-old.rotation.y*(i+1)*12/.69
+   const f=s.oldStrike
+   const tilt=i>=s.down?0:f?pivotFall((f.age-.19*Math.abs(i-f.i))*(1.1+.53*f.force),0):1
+   span.rotation.x=(f?.z<0?-1:1)*1.95*tilt
+   span.position.y=1.83*Math.abs(Math.sin(span.rotation.x))+.69*(1-Math.cos(span.rotation.x))
    mark.position.x=(s.mulch===3?H:X)+6+i*12
    mark.position.z=workZ()
    mark.visible=!automatic&&s.sale>=closed&&i===(s.down<3?s.down:s.mulch<3?s.mulch:s.built)
@@ -18032,8 +18417,7 @@ function westFarm(){
   }
   pump.visible=s.built===3
   spray.visible=s.connected&&!s.fallen;fresh.rotation.y=s.angle
-  fresh.rotation.x=s.fallen?1.48*(1-hoist):0
-  spray.position.y=-(time*2%1)
+  line.pose(dt)
  }
  function workZ(){
   return state.mulch===3?K:state.down===3&&state.mulch<3?Z+5:Z
@@ -18041,6 +18425,8 @@ function westFarm(){
  function topple(x,z){
   const s=state
   if(s.rebuild||s.connected)return
+  const yaw=old.rotation.y,u=(x-X)*Math.cos(yaw)-(z-Z)*Math.sin(yaw)
+  s.oldStrike={...pivotStrike(T.MathUtils.clamp(Math.floor(u/12),0,2),yaw),yaw}
   s.rebuild=s.sale=Math.max(.01,s.sale)
   s.down=3;speed*=.43
   impacts.pivotCrash(x,z);draw()
@@ -18050,13 +18436,14 @@ function westFarm(){
  // the left of its carrier, and the mulcher can work from a standstill.
  function cut(q,r){
   const s=state
+  if(customer.cut(q,r))return true
   pivotSystem.cut(q,r)
   projects.cut(q,r)
   if(s.connected){
    if(!s.fallen&&spanContact(q,fresh.position,s.angle,60,r)){
     const u=(q.x-H)*Math.cos(s.angle)-(q.z-K)*Math.sin(s.angle)
     s.cutTower=T.MathUtils.clamp(Math.floor(u/12),0,4)
-    s.fallen=true;impacts.pivotCrash(q.x,q.z);draw()
+    line.strike(s.cutTower);s.fallen=true;impacts.pivotCrash(q.x,q.z);draw()
     say('West Farm pivot cut · Irrigation service called')
     return true
    }
@@ -18069,7 +18456,7 @@ function westFarm(){
    const x=local.x-i*12,z=local.z
    if(x< -r||x>12+r)continue
    const tower=(Math.abs(x-12)<r+.5||!i&&Math.abs(x)<r+.4)&&Math.abs(z)<2+r
-   const span=Math.abs(z-(i<s.down?5:0))<r+.62
+   const span=Math.abs(z-5.14*Math.sin(sections[i].span.rotation.x))<r+.62
    if(!tower&&!span)continue
    if(!s.rebuild)topple(q.x,q.z)
    else impacts.pivotCrash(q.x,q.z)
@@ -18093,7 +18480,7 @@ function westFarm(){
  }
  function blocks(x,z){
   const s=state
-  if(shed.blocks(x,z))return true
+  if(shed.blocks(x,z)||customer.blocks(x,z))return true
   const original=!s.connected
   if(farmCutter()||(original?s.down>0||s.built>0:s.fallen))return false
   if(original){
@@ -18109,19 +18496,22 @@ function westFarm(){
    }
    return false
   }
-  const c=Math.cos(s.angle),sn=Math.sin(s.angle)
-  const strike=farmImpact()&&spanContact({x,z},fresh.position,s.angle,60,.85)
-  for(let i=0;i<=5;i++){
-   const tx=H+12*i*c,tz=K-12*i*sn,d=Math.hypot(x-tx,z-tz)
-   if(!strike&&(d>2.5||d>=Math.hypot(p.x-tx,p.z-tz)))continue
-   if(!farmImpact())return true
-   s.fallen=true;speed*=.47;impacts.pivotCrash(x,z)
-   say('West Farm pivot down · Irrigation service called')
-   break
+  if(Math.hypot(x-H,z-K)>70)return false
+  let i=line.blocked(x,z)
+  if(!farmImpact())return i>=0
+  if(i<0){
+   if(!spanContact({x,z},fresh.position,s.angle,60,.85))return false
+   const u=(x-H)*Math.cos(s.angle)-(z-K)*Math.sin(s.angle)
+   i=T.MathUtils.clamp(Math.floor(u/12),0,4)
   }
+  line.strike(i);s.fallen=true;speed*=.47;impacts.pivotCrash(x,z)
+  say('West Farm pivot down · Irrigation service called')
   return false
  }
- function repair(){hoist=0;state.fallen=false;delete state.cutTower;draw()}
+ function repair(all=true){
+  if(all)customer.repair()
+  line.restore();state.fallen=false;delete state.cutTower;draw()
+ }
  function guide(){
   const s=state
   if(freight.age!==null&&!freight.ready()&&(s.rebuild||s.mulch===3)){
@@ -18198,7 +18588,7 @@ function westFarm(){
     say('Adrien · Sold! DJ’s bringing Ray’s Zimmatic. Let’s clear the Mountainy.')
    }
   }
-  if(s.connected&&!s.fallen)s.angle+=dt*.035
+  if(s.connected&&!s.fallen&&line.canMove(s.angle+dt*.035))s.angle+=dt*.035
   if(!s.rebuild&&s.sale>=closed&&!walking&&tool&&s.built<3){
    const phase=s.down<3?'down':s.mulch<3?'mulch':'built'
    const required={down:'Dozer blade',mulch:'Grapple',built:'Pallet forks'}[phase]
@@ -18243,7 +18633,7 @@ function westFarm(){
    heap.position.y=.4*heap.scale.y
    bucketFill(link,link.load-amount,dt)
   }
-  draw()
+  draw(dt)
   if(p.x< -180&&selected>=13)el('prompt').textContent=walking&&s.delivered&&!s.sale?
    'E near Ray · Would you like to talk about replacing your Mountainy with a Zimmatic?':guide()
  }
@@ -18256,7 +18646,7 @@ function westFarm(){
   return [5,s.down<3?kits.track.indexOf('Dozer blade'):s.mulch<3?kits.track.indexOf('Grapple'):2,(s.mulch===3?H:X)+12*n,workZ(),-Math.PI/2]
  }
  load()
- return {farmer,installationCamera,installing:()=>state.rebuild>0&&state.rebuild<35&&freight.age>=freight.land,sales:runs.sales,harvest:runs.sales.harvest,cut,towers,shed,watch,camera,canWatch:()=>!!state.rebuild||state.connected,stopWatching:()=>watching=false,interact,update,guide,start,load,blocks,repair,irrigating:()=>mist.visible||state.connected&&!state.fallen,damage:()=>state.fallen,hoist(u){hoist=u;draw()},frame:fresh,center:fresh.position,pivotTools,save:()=>({...state,freight:freight.age,panels:shed.save()}),
+ return {farmer,installationCamera,installing:()=>state.rebuild>0&&state.rebuild<35&&freight.age>=freight.land,sales:runs.sales,harvest:runs.sales.harvest,cut,towers,shed,watch,camera,canWatch:()=>!!state.rebuild||state.connected,stopWatching:()=>watching=false,interact,update,guide,start,load,blocks,repair,irrigating:()=>mist.visible||state.connected&&!state.fallen,damage:()=>state.fallen,line,hoist:line.hoist,frame:fresh,center:fresh.position,pivotTools,save:()=>({...state,oldStrike:state.oldStrike&&{...state.oldStrike},strike:line.save(),freight:freight.age,panels:shed.save()}),
   counts:()=>[+state.delivered,+(state.sale===closed),state.down+state.mulch,state.built+state.dug+Number(state.connected)]}
 }
 
@@ -18548,6 +18938,154 @@ function brianRoute(farmsOnly=false){
 }
 
 </script><script>
+// Local +Z is the pickup's nose. The open driver's window (+X) stays on top.
+// The collision never creates a second vehicle, driver, or saved wreck.
+function pickupRecovery(cab,driver,showLine){
+ // A passing neighbour can help even when every service tech is out on a job.
+ const helper=person(0x263847,true),vest=group(helper.userData.torso)
+ helper.name='Roadside neighbour';helper.visible=false
+ B(0xed6127,0,.333,0,.5,.565,.34,vest)
+ for(const side of [-1,1]){
+  B(0xf1f37b,.152*side,.343,0,.073,.565,.353,vest)
+  B(0xd4dcda,.152*side,.343,0,.032,.565,.357,vest)
+ }
+ B(0xf1f37b,0,.191,0,.512,.095,.361,vest)
+ B(0xd4dcda,0,.191,0,.518,.047,.365,vest)
+ for(const arm of helper.userData.arms)B(0xb57432,0,-.516,0,.156,.214,.18,arm)
+ batchDetails(vest)
+ helper.traverse(m=>{if(m.isMesh)m.castShadow=true})
+
+ const anchor=new T.Vector3(),seated=new T.Quaternion(),turn=new T.Quaternion()
+ const half=Math.PI/2,w=cab.userData.hitBox[0],smooth=T.MathUtils.smoothstep
+ let yaw,s,c,kickX,kickZ,shiftX,shiftZ,walkingStart,stage=''
+ function place(g,x,y,z,facing){
+  g.position.set(anchor.x+x*c+z*s,anchor.y+y,anchor.z-x*s+z*c)
+  g.rotation.set(0,yaw+facing,0)
+ }
+ function ground(g,x,z,facing,stride=0){
+  place(g,x,0,z,facing)
+  g.position.y=projects.floorHeight(g.position.x,g.position.z)
+  g.scale.setScalar(1)
+  g.userData.torso.rotation.x=0
+  g.head.rotation.set(0,0,0)
+  animatePerson(g,stride)
+ }
+ function walk(g,points,u){
+  for(let i=1;i<points.length;i++){
+   const [t,x,z]=points[i-1],[end,a,b]=points[i]
+   if(u>end&&i<points.length-1)continue
+   const f=T.MathUtils.clamp((u-t)/(end-t),0,1)
+   ground(g,x+(a-x)*f,z+(b-z)*f,Math.atan2(x-a,z-b),.61*Math.sin(u*13))
+   return
+  }
+ }
+ function begin(dx,dz,speed,outside){
+  anchor.copy(cab.position);yaw=cab.rotation.y;s=Math.sin(yaw);c=Math.cos(yaw)
+  const kick=Math.min(.45,.15+.023*speed)/(Math.hypot(dx,dz)||1)
+  kickX=(dx*c-dz*s)*kick;kickZ=(dx*s+dz*c)*kick
+  seated.copy(cab.quaternion).invert().multiply(driver.quaternion)
+  const x=driver.position.x-anchor.x,z=driver.position.z-anchor.z
+  walkingStart=outside?[0,x*c-z*s,x*s+z*c]:null
+  stage='roll'
+ }
+ function join(){
+  const x=driver.position.x-anchor.x,z=driver.position.z-anchor.z
+  walkingStart=[1.23,x*c-z*s,x*s+z*c]
+ }
+ function reset(){
+  stage='';helper.visible=false
+  cab.rotation.z=0
+  driver.rotation.set(0,yaw,0)
+  driver.userData.torso.rotation.x=0
+  driver.head.rotation.set(0,0,0)
+ }
+ function climb(t){
+  const u=smooth(t,.87,1.56),jump=smooth(t,1.56,2.34)
+  if(t<=1.56){
+   cab.localToWorld(driver.position.set(.54+.57*u,.32+1.33*u,.8))
+   driver.quaternion.copy(cab.quaternion).multiply(seated)
+   turn.setFromAxisAngle(up,yaw+half)
+   driver.quaternion.slerp(turn,u)
+   driver.scale.setScalar(.8+.2*u)
+   for(const leg of driver.userData.legs)leg.rotation.x=1.46*(1-u)
+   for(const arm of driver.userData.arms)arm.rotation.x=1.1+.47*Math.sin(u*Math.PI)
+  }else{
+   const rise=(w+1.11)*(1-jump)+.67*Math.sin(jump*Math.PI)
+   place(driver,kickX+w-1.65-1.18*jump,rise,kickZ+.8,half)
+   driver.scale.setScalar(1)
+   animatePerson(driver,.48*Math.sin(jump*Math.PI))
+   for(const arm of driver.userData.arms)arm.rotation.x=1.1*(1-jump)
+  }
+ }
+ const up=new T.Vector3(0,1,0)
+ // Solve the roof and door planes at hand height. The crew steps with the
+ // moving contact surface instead of pushing empty air as the pickup turns.
+ function brace(g,z,angle,effort){
+  const lean=.39*effort,reach=1.34+.18*effort
+  const h=.85+.56*Math.cos(lean)-.55*Math.cos(reach)-w*Math.sin(angle)
+  const roof=(h*Math.cos(angle)-2.04)/Math.max(.001,Math.sin(angle))
+  const side=(-1.02-h*Math.sin(angle))/Math.max(.001,Math.cos(angle))
+  const hands=shiftX+Math.max(roof,side)
+  ground(g,hands-.56*Math.sin(lean)-.55*Math.sin(reach),shiftZ+z,-half,.31*effort)
+  g.userData.torso.rotation.x=-lean
+  g.head.rotation.x=lean*.7
+  for(const arm of g.userData.arms)arm.rotation.x=effort*(reach+lean)
+ }
+ function step(t,fetching){
+  if(t>=10.4){cab.position.copy(anchor);reset();return true}
+  // Momentum at the first bounce, two heaves, then suspension rebound.
+  const fall=smooth(t,0,.66),lift=smooth(t,5.06,6.79)
+  const angle=half*(fall-lift)-.116*Math.sin(Math.PI*smooth(t,.66,.91))
+   -.14*Math.sin(Math.PI*smooth(t,4.6,5.22))-.07*Math.sin(Math.PI*smooth(t,6.79,7.1))
+  const rise=Math.abs(Math.sin(angle))
+  shiftX=(w+kickX)*rise;shiftZ=kickZ*rise
+  place(cab,shiftX,w*rise,shiftZ,0)
+  cab.rotation.z=angle
+  const phase=t<.91?'roll':fetching?'fetch':t<2.35?'exit':t<4.6?'help':t<7.1?'push':'board'
+  if(stage==='roll'&&phase!==stage)yardNote(cab.position,'clang',.16)
+  if(phase!==stage&&phase==='board')motor?.effect?.('thud',.29*Math.max(0,1-p.distanceTo(cab.position)/32))
+  stage=phase
+  if(fetching)return
+  helper.visible=t>=2.35
+  if(t<2.35){
+   if(walkingStart?.[0])walk(driver,[walkingStart,[2.35,kickX-1.77,kickZ+.8]],t)
+   else if(walkingStart)walk(driver,[walkingStart,[.77,1.8,3.66],[1.7,kickX-1.77,3.66],[2.35,kickX-1.77,kickZ+.8]],t)
+   else climb(t)
+   return
+  }
+  if(t<4.6){
+   ground(driver,kickX-1.77,kickZ+.8,-half*smooth(t,3.45,4.6))
+   const wave=1-smooth(t,3.42,4.35)
+   driver.userData.arms[0].rotation.x=wave*(2.52+.23*Math.sin(11*t))
+   walk(helper,[[2.35,kickX-2.7,kickZ-8.6],[4.32,kickX-1.77,kickZ-.31]],t)
+   if(t>4.32)ground(helper,kickX-1.77,kickZ-.31,-half)
+   if(t<3.66)showLine('BRIAN','Give me a hand, neighbour?')
+   else showLine('NEIGHBOUR','On three! One… two…')
+  }else if(t<7.1){
+   const effort=smooth(t,4.6,4.86)*(1-smooth(t,6.82,7.1))
+   brace(driver,.8,angle,effort)
+   brace(helper,-.31,angle,effort)
+   showLine('BRIAN',t<5.12?'Three!':'Easy now…')
+  }else{
+   walk(helper,[[7.1,-1.58,-.31],[7.93,-2.44,-1.25],[10.4,-3.52,-11]],t)
+   if(t<8.22)helper.userData.arms[0].rotation.x=2.44+.3*Math.sin(t*11)
+   if(t<9.96){
+    walk(driver,[[7.1,-1.58,.8],[7.92,-1.64,3.34],[8.14,-.98,3.65],
+     [8.82,.98,3.65],[9.04,1.63,3.34],[9.96,1.61,.8]],t)
+    showLine('BRIAN','Thanks! Coffee’s on me.')
+   }else{
+    const u=smooth(t,9.96,10.4)
+    place(driver,1.61-1.07*u,.32*u+.14*Math.sin(u*Math.PI),.8,half*(1+u))
+    driver.scale.setScalar(1-.2*u)
+    for(const leg of driver.userData.legs)leg.rotation.x=1.46*u
+    for(const arm of driver.userData.arms)arm.rotation.x=1.1*u
+   }
+  }
+ }
+ return {helper,begin,join,step,reset,get stage(){return stage}}
+}
+
+</script><script>
 // One actor and one pickup. Brian stays in world coordinates so the office,
 // customer aisle and driver's window all use the normal talk and sight checks.
 function bryanRoutine(){
@@ -18703,6 +19241,8 @@ function bryanRoutine(){
  const reply=caption(customer,'Brian! Still on for breakfast?',2.14,4.75,'#3e4731')
  reply.visible=false
  let phase='office',next=0,clock=0,delay=13,index=0,visits=0,wave=0,spoken=false
+ const recovery=pickupRecovery(cab,actor,showLine)
+ let clearTime=0,fetching=false,rescueMusic=false
  const clamp=T.MathUtils.clamp
  const available=()=>truck.g.visible&&!truck.freight&&!truck.inService&&!impacts.broken(truck)&&
   Math.hypot(truck.g.position.x+5.85,truck.g.position.z-16.4)<.4
@@ -18755,6 +19295,8 @@ function bryanRoutine(){
  }
  function placeAtDesk(){
   hangUp()
+  if(recovery.stage)recovery.reset()
+  clearTime=0;fetching=rescueMusic=false
   phase='office';clock=0;next=0;wave=0;spoken=false;delay=13
   stop='';waypoint=0;velocity=0
   actor.driving=truck.onRounds=fieldBook.visible=captionCard.visible=false
@@ -18798,9 +19340,12 @@ function bryanRoutine(){
     budget-=d*t
     if(t<1)break
    }
+   if(fetching&&next===last-2){
+    fetching=false;clock=1.23;recovery.join();return
+   }
    if(next===0){placeAtDesk();return}
    if(next===last){sit();return}
-   next+=phase==='out'?1:-1
+   next+=fetching?Math.sign(last-2-next):phase==='out'?1:-1
   }
   animatePerson(actor,.475*Math.sin(clock*11))
  }
@@ -18832,6 +19377,30 @@ function bryanRoutine(){
   phase='drive';stop='';clock=0
   actor.driving=true;captionCard.visible=false;record.tag.visible=false
   seat(0)
+ }
+ // Keep the same reservation, route index and audio source while off the
+ // wheels. An interrupted visit proceeds to the next stop after recovery.
+ function strike(dx,dz,impactSpeed=0){
+  if(clearTime||recovery.stage||(!truck.onRounds&&!available())||!cab.visible||
+   truck.inService||truck.freight||impacts.broken(truck))return false
+  if(!truck.onRounds)waypoint=0
+  rescueMusic=bryan.inTruck
+  fetching=!truck.onRounds&&phase!=='call'
+  if(fetching){
+   // An early collision can happen before the first call. Run down the
+   // actual ramp and aisle to the front bumper, even on a return walk.
+   if(phase==='office')next=1
+   else if(phase==='back')next=Math.min(last-1,next+1)
+   else next=Math.min(last-1,next)
+   away.visible=true
+  }
+  hangUp();handset(0);actor.head.rotation.set(0,0,0)
+  captionCard.visible=record.tag.visible=fieldBook.visible=false
+  recovery.begin(dx,dz,impactSpeed,!rescueMusic)
+  actor.driving=truck.onRounds=true
+  phase='rescue';clock=velocity=0
+  rollVehicle(cab,0)
+  return true
  }
  function arrive(q){
   stop=q.stop;velocity=clock=0;waypoint++
@@ -18922,7 +19491,7 @@ function bryanRoutine(){
   if(!phone&&(x<0||y<0||x>w||y>h))return
   const px=clamp(x,8,w-8),py=clamp(y,8,h-8)
   const tx=clamp(px,wide+3,w-wide-3),ty=py<2*high+12?py+high+10:py-high-10
-  const where=stop?labels[stop]:phase==='drive'?'→ '+labels[path[waypoint].destination]:
+  const where=recovery.stage?'Roadside help':stop?labels[stop]:phase==='drive'?'→ '+labels[path[waypoint].destination]:
    phase==='office'?'Office':phase==='call'?'Pickup':'Showroom'
   ctx.save();ctx.fillStyle='#103d45';ctx.strokeStyle='#97f2ed';ctx.lineWidth=2
   ctx.beginPath();ctx.arc(px,py,6,0,Math.PI*2);ctx.fill();ctx.stroke()
@@ -18943,6 +19512,7 @@ function bryanRoutine(){
    dt=0
   }
   clock+=dt;wave=Math.max(0,wave-dt)
+  clearTime=Math.max(0,clearTime-dt)
   hello.visible=reply.visible=false
   if(phase==='office'){
    animatePerson(actor,0)
@@ -18957,6 +19527,14 @@ function bryanRoutine(){
   if(phase==='out'||phase==='back')follow(dt)
   if(truck.onRounds){
    if(!cab.visible||impacts.broken(truck)){placeAtDesk();return}
+   if(phase==='rescue'){
+    captionCard.visible=record.tag.visible=false
+    if(fetching)follow(dt*1.73)
+    if(recovery.step(fetching?Math.min(.92,clock):clock,fetching)){
+     clearTime=1.4;rescueMusic=false;depart()
+    }
+    return
+   }
    if(phase==='drive')drive(dt)
    if(phase==='visit')visit()
    return
@@ -18985,10 +19563,11 @@ function bryanRoutine(){
   }else actor.head.rotation.y=0
  }
  placeAtDesk()
- return {actor,truck,update,leaveTruck,pin,
+ return {actor,truck,update,leaveTruck,pin,strike,helper:recovery.helper,get rescue(){return recovery.stage},
+  get rescueMusic(){return rescueMusic},
   recall(){if(truck.onRounds)placeAtDesk()},
   crossing(){
-   if(phase!=='drive')return false
+   if(phase!=='drive'&&phase!=='rescue')return false
    const {x,z}=cab.position
    if(Math.abs(z-124)>6)return false
    return path[waypoint].x<x?x< -32&&x> -111:x> -152&&x< -72
@@ -22718,7 +23297,7 @@ function pickupRadio(){
   }
  }
  function update(){
-  if(!audio||!sound||ballad.active||!bryan.inTruck||el('radio').textContent==='Radio off'){
+  if(!audio||!sound||ballad.active||(!bryan.inTruck&&!bryan.rescueMusic)||el('radio').textContent==='Radio off'){
    stop();return
   }
   if(!source){
@@ -24502,6 +25081,8 @@ const views=new Map([
  ['vineyard',[[44.74,3.88,199.02],[52.09,1.25,198.48],null,50]],
  ['road',[[143,20,138],[113,1,109],[128,119],62]],
  ['lot',[[38,60,103],[-25,0,6],[-7,55]]],
+ ['sprinklers',[[148.6,2.34,23.1],[144.1,1.41,24.75],[148.6,23.1],57]],
+ ['rain',[[169,6.4,41],[148,2.8,32],[169,41],51]],
  ['field',[[63,11,-52],[98,2,-33],[80,-37]]]
 ])
 views.set('brian',views.get('bryan'))
@@ -24715,7 +25296,7 @@ for(let i=0;i<12;i++){
  let a=group();part(new T.SphereGeometry(1,8,6),i<6?white:0x85633c,0,0,0,1.8,1.4,1.6,a)
  prop(a,-54,-65+i*4,i<6?'snow':'soil',1.5)
 }
-const pivot=group(),spray=group(pivot)
+const pivot=group()
 pivot.position.x=130;pivot.rotation.y=-1.04
 let moving=true,water=true,moist=56,dir=1,carrying=false
 const rows=[],grass=new Map()
@@ -25126,7 +25707,6 @@ function frame(){
  updateBales(dt)
  scatterUpdate(dt)
  if(moving)pivotSystem.rotate(dt*(.00016/3)*Number(el('rate').value)*dir)
- spray.visible=water
  pivotSystem.update(dt);impacts.update(dt);crew.update(dt);field.update(dt)
  moist=T.MathUtils.clamp(moist+dt*(water?.65:-.06),0,100)
  if(tick%6===1){
@@ -25143,6 +25723,7 @@ function frame(){
   lens(66);C.position.set(-14.91,1.95,9.72);C.lookAt(-16.05,1.41,9.72)
   el('prompt').textContent='Lisa · Zimmatic desk · 4 to return'
  }else if(!preview&&!haulers.camera())highway.pilot?highway.flightCamera():walking?walkCamera():cameraView(0,0,dt)
+ updateIrrigation(dt)
  officeTV.update()
  const filmingView=!preview&&(staffCamera>=0||west.sales.watching()||filming.watching())
  document.body.classList.toggle('filming',filmingView)
