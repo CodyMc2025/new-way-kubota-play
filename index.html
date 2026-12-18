@@ -365,7 +365,7 @@ function scriptedTour(){
  check('irrigationDispatch',service.truck.position.z>-70&&service.truck.getObjectByName('ZIMMATIC by Lindsay')&&service.truck.getObjectByName('New Way Irrigation'))
  for(let i=0;i<100&&service.fieldCall?.phase==='out';i++)serviceSteps(.5)
  serviceSteps(4)
- check('irrigationWork',['Danton',...irrigationRoles].every(t=>staff.some(n=>n.title===t&&n.g.visible&&n.g.position.x>120)))
+ check('irrigationWork',['Danton',irrigationRoles[0],'Ricardo'].every(t=>staff.some(n=>n.title===t&&n.g.visible&&n.g.position.x>120)))
  serviceSteps(95)
  check('fieldRepair',!pivotSystem.damage()&&moving&&water&&!service.fieldCall&&service.truck.position.z===-71)
  pivot.rotation.y=savedAngle;pivotSystem.reset();water=moving=true
@@ -6180,6 +6180,55 @@ function serviceDeskLook(torso,head){
  strand(gold,[[-.016,.034,-.204],[0,.04,-.206],[.016,.034,-.204]],.005)
 }
 
+// Ricardo's cap, earpiece and hood are part of his normal staff rig.
+function ricardoLook(torso,head){
+ const [skin,fleece,hair]=staffLooks.Ricardo
+ const charcoal=0x1c222b,trim=0x414952,red=0xcf202a
+ const oval=new T.SphereGeometry(1,20,14)
+ const shape=(color,x,y,z,w,h,d,r=0)=>part(oval,color,x,y,z,w,h,d,head).rotation.z=r
+ B(fleece,0,.304,0,.51,.588,.32,torso)
+ B(skin,0,.609,0,.192,.152,.187,torso)
+ B(0x17212e,0,.514,-.163,.182,.15,.015,torso)
+ B(charcoal,0,.232,-.166,.02,.44,.02,torso)
+ B(steel,0,.425,-.179,.021,.051,.012,torso)
+ part(oval,charcoal,0,.555,.093,.294,.131,.152,torso)
+ for(const s of [-1,1]){
+  B(trim,s*.094,.539,-.151,.103,.247,.068,torso).rotation.z=-s*.62
+  B(charcoal,s*.077,.53,-.186,.021,.232,.019,torso).rotation.z=-s*.62
+  B(charcoal,s*.151,.212,-.165,.14,.017,.01,torso).rotation.z=s*.48
+  B(black,s*.133,.448,-.185,.008,.153,.009,torso)
+ }
+ uniformPatch(torso,'Ricardo',.14,.334,-.177,.169,.059,'#f5f0df','#151c23','#928a7b')
+ uniformPatch(torso,'NW IRRIGATION',-.137,.335,-.177,.177,.05,'#aa1e2b','#fff9f3')
+ shape(skin,0,.002,0,.203,.226,.186)
+ shape(skin,0,-.09,-.034,.18,.138,.149)
+ shape(hair,0,.047,.095,.204,.161,.119)
+ for(const s of [-1,1]){
+  shape(skin,s*.198,-.015,.006,.035,.057,.038)
+  shape(hair,s*.186,.052,.004,.024,.074,.096)
+  shape(0xbd7351,s*.105,-.048,-.132,.058,.045,.036)
+  shape(0xfee3cc,s*.083,.005,-.17,.039,.016,.014)
+  shape(0x4e2b21,s*.082,.005,-.183,.017,.016,.008)
+  shape(0x211b19,s*.082,.005,-.19,.01,.011,.004)
+  shape(white,s*.078,.011,-.194,.004,.004,.003)
+  shape(hair,s*.085,.05,-.163,.05,.01,.014,-s*.1)
+  shape(0x7b3827,s*.062,-.096,-.18,.024,.007,.008,s*.37)
+ }
+ shape(skin,0,-.025,-.181,.039,.037,.037)
+ shape(0x753526,0,-.105,-.181,.07,.017,.015)
+ shape(0xffead5,0,-.102,-.194,.055,.008,.005)
+ // Left ear radio and small hoop.
+ shape(charcoal,-.205,-.009,-.037,.022,.046,.02)
+ shape(steel,-.222,-.006,-.045,.006,.027,.007)
+ part(new T.TorusGeometry(.017,.004,6,16),0xddb861,-.212,-.067,-.004,1,1,1,head).rotation.y=.7
+ shape(0xe9e7df,0,.142,.015,.22,.137,.207)
+ shape(charcoal,0,.165,-.067,.207,.12,.149)
+ shape(red,0,.281,.005,.019,.01,.02)
+ const brim=part(round,red,0,.112,-.177,.444,.02,.285,head)
+ brim.rotation.x=-.08
+ dealerLogo(head,'zimmatic',.248,0,.17,-.217,Math.PI)
+}
+
 </script><script>
 // Driving and walking share the player transform. Parked units remain impact targets.
 const models=new Map()
@@ -6577,6 +6626,7 @@ function dressPartsStaff(torso,head,skin,amy,top){
 // Shared joints keep the same walking, driving and service poses for all staff.
 const staffLooks={
  ...shopTeam,
+ Ricardo:[0xc8855f,0x303741,0x252120],
  Natasha:[0xeab091,0x65656a,0x4e332c],
  Karen:[0xe1a481,0x222027,0x503426],
  Jenn:[0xeab298,0x353338,0x271d1a],
@@ -6587,6 +6637,7 @@ const staffLooks={
  'Cory C':[0xe4a584,0x29282d,0x503a32]
 }
 function staffHead(torso,head,name){
+ if(name==='Ricardo')return ricardoLook(torso,head)
  if(name==='Natasha')return serviceDeskLook(torso,head)
  if(shopTeam[name])return technicianHead(torso,head,name)
  const [skin,top,hair]=staffLooks[name]
@@ -14328,7 +14379,7 @@ function lotRoute(from,to,target){
   return path.reverse()
  }
 }
-// Temporary role labels until the two field technicians have their own models.
+// Installers keep their role labels. Ricardo belongs to the pivot repair crew only.
 const irrigationRoles=['Irrigation · Line tech','Irrigation · Tower tech']
 function irrigationUniform(g,i){
  const {torso,arms}=g.userData
@@ -14494,10 +14545,18 @@ function dispatchService(){
   ['Adrien',adrienOffice,'Let’s look at a new Zimmatic together.', 'Surveying the site.','Adrien'],
   ['Danton',[-18,-71],'I manage New Way Irrigation service. Adrien helps me line up calls.', 'I’ll check the panel.',0xae2227],
   [irrigationRoles[0],[-22,-71],'I’m on the irrigation crew. I’ll check the water line.', 'Line checked!',0x213d58],
-  [irrigationRoles[1],[-22,-69.7],'I work on the Zimmatic towers. We’re ready to roll!', 'Tower ready!',0x305566]
+  ['Ricardo',[-22,-69.7],()=>{
+   if(fieldCall?.electrical)return 'Greg’s at the panel. I’ll check that the corner wheels follow his steering signal.'
+   if(fieldCall?.lift)return 'Once Danton has the span upright, I’ll check the tower drive and alignment.'
+   return 'Hi, I’m Ricardo with New Way Irrigation. Which Zimmatic tower is giving you trouble?'
+  },'Tower drive ready!','Ricardo']
  ].map(([title,spot,line,report,shirt],i)=>{
   const g=coworker(title,...spot,line,shirt)
-  if(i>1)irrigationUniform(g,i-2)
+  if(title==='Ricardo'){
+   const n=staff.at(-1)
+   n.tag.removeFromParent()
+   n.tag=caption(g,'Ricardo · Zimmatic Service',2.32,3.85,'#852332')
+  }else if(i>1)irrigationUniform(g,i-2)
   if(i<2){
    const n=staff.at(-1)
    n.tag.removeFromParent()
@@ -14508,6 +14567,13 @@ function dispatchService(){
   bubble.visible=false
   return {g,bubble,spot}
  })
+ const ricardo=find('Ricardo').g
+ const meter=group(ricardo.userData.arms[0])
+ meter.name='Zimmatic steering tester';meter.visible=false
+ B(0xefad27,0,-.585,-.106,.164,.24,.084,meter)
+ B(0x212c32,0,-.584,-.154,.14,.201,.017,meter)
+ const readout=B(0x95edbb,0,-.542,-.165,.112,.056,.012,meter)
+ part(round,steel,0,-.622,-.171,.055,.025,.055,meter).rotation.x=Math.PI/2
  const demo=props.find(v=>v.g.userData.displayPivot)
  const progress=group();progress.name='Bay repair'
  progress.position.set(bay[0],4.65,bay[1]+2.3);progress.visible=false
@@ -14894,11 +14960,12 @@ function dispatchService(){
  B(black,0,1.5,-.14,.542,.619,.031,panel)
  for(let i=0;i<6;i++)B(i%2?orange:steel,-.18+i*.073,1.43,-.165,.056,.22,.032,panel)
  const light=part(round,0xed3920,0,2.035,0,.212,.236,.212,panel)
- const diagnostics=['Danton · Corner arm stopped. Check steering.','Line tech · Found the relay fault!','Tower tech · Steering test passed!'].map((line,i)=>{
+ const diagnostics=['Danton · Corner arm stopped. Check steering.','Line tech · Found the relay fault!','Ricardo · Steering test passed!'].map((line,i)=>{
   const label=caption(techs[i+1].g,line,2.98,5.25)
   label.visible=false;return label
  })
  function parkTruck(walkBack=false){
+  meter.visible=false
   diagnostics.forEach(label=>label.visible=false)
   panel.visible=false;pivotSystem.setRelayFault(false)
   crane.pose(0);crane.g.position.set(craneBay[0],0,craneBay[1]);crane.g.rotation.y=Math.PI
@@ -15078,6 +15145,12 @@ function dispatchService(){
      g.visible=true
      if(follow(g,g.route,dt,6.8)){
       work(g,point.x+(i===1?-1.4:1.4),point.z+(i-1)*1.42,i===1?0:1)
+      if(g===ricardo){
+       meter.visible=true
+       readout.material=materials[job.age<3?0xed3920:0x95edbb]
+       g.userData.arms[0].rotation.x=1.24+.09*Math.sin(time*5)
+       g.userData.arms[1].rotation.x=1.48
+      }
       bubble.visible=!job.electrical&&Math.floor(job.age/1.51)%3===i
      }
     })
@@ -15087,6 +15160,7 @@ function dispatchService(){
     }
    }
    diagnostics.forEach(card=>card.visible=false);crane.pose(0)
+   meter.visible=false
    job.phase='board'
    for(const {g,bubble} of team){
     bubble.visible=false;g.userData.torso.rotation.x=0
@@ -24038,6 +24112,7 @@ const views=new Map([
  ['yard',[[1,6.2,50],[7,.21,41],[1,50],64]],
  ['natasha',[[-17.78,1.81,-84.68],[-18,1.605,-86],[-18,-83.71],42]],
  ['hoist',[[-24.4,3.83,-87.57],[-33,2.28,-93.36],null,66]],
+ ['ricardo',[[-22.66,1.79,-67.82],[-22,1.58,-69.7],null,36]],
  ['greg',[[127.22,1.75,10.86],[126.8,1.38,8.9],null,37]],
  ['workshop',[[-23.12,4.31,-79.19],[-35,2.02,-89],null,64]],
  ['welding',[[-39.17,2.29,-89.25],[-43.2,1.95,-94.63],null,68]],
