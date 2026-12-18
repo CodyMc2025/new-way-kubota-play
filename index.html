@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=icon href="data:,"><title>New Way Kubota · Hay Days</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel=icon href="data:,"><title>New Way Kubota · Hay Days</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#afd8ee;color:white;font:15px system-ui;overflow:hidden}aside,footer,section,nav,#toast{position:absolute;background:#112c2ef2;padding:15px 19px;border-radius:16px;box-shadow:0 5px 24px #1233}aside{top:18px;left:18px;border-left:5px solid #ff7033;line-height:1.65}b{letter-spacing:1.7px;color:#ffac77;font-size:11px}#stats{font-size:18px;font-weight:700}footer,#toast{bottom:16px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:14px}#toast{bottom:78px;background:#fff6d9;color:#173635;font-weight:600}button{border:none;border-radius:10px;background:#ff783e;color:#17272a;font:bold 14px system-ui;padding:10px 14px;cursor:pointer}button:hover,button:focus-visible{filter:brightness(1.16);outline:2px solid white}header{position:absolute;right:18px;top:18px}section,nav{right:18px;top:66px;width:330px;max-height:calc(100vh - 148px);overflow:auto;border:5px solid #172124;border-radius:25px;line-height:1.55}h2,p{margin:4px 0 9px}section button,nav button{background:#8adad0;margin:3px 0;padding:9px}nav button{width:100%;text-align:left}nav button.active{background:#ffac77}#map{width:100%;border-radius:12px}small{color:#bed6cd}a{color:#9de8ef}#info{font-size:13px}#tools{color:#ffe5ac}input{vertical-align:middle}#guide{max-width:315px;font-size:13px;color:#cfe5db} @media(max-width:900px){footer{white-space:normal;width:95%;text-align:center}aside{max-width:42%}header{right:6px}}
 
@@ -72,7 +72,77 @@ body.onstage>:not(canvas):not(#concert){display:none!important}
 #bill{position:absolute;bottom:8%;width:100%;text-shadow:0 2px 6px #09041c,0 0 28px #591222}
 #bill span{font:750 clamp(12px,1.2vw,20px) system-ui;color:#ffce74;letter-spacing:.19em}
 #bill strong{display:block;font:italic bold clamp(30px,5vw,80px)/1.2 Georgia,serif}
+/* Touch play keeps a clear view between two independent thumb zones. */
+body.touchMode>canvas{position:fixed;inset:0;width:100%!important;height:100%!important}
+body.touchMode{--l:max(12px,env(safe-area-inset-left));--r:max(12px,env(safe-area-inset-right));--t:max(9px,env(safe-area-inset-top));--b:max(13px,env(safe-area-inset-bottom));--stick:clamp(118px,34vh,160px);--tap:clamp(43px,12vh,54px);overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.touchMode :is(header,aside,footer,#unit,#monitor,#demo,#digPanel,#prompt,#radar){display:none!important}
+body.touchMode.filming #prompt{display:block!important}
+body.touchMode.touchRadar:not(.touchSheet,.filming) #radar{display:block!important;transform:none;bottom:auto;top:calc(var(--t) + 56px);left:var(--l);width:123px;pointer-events:none}
+body.touchMode #dash{display:none}
+.touchMode #toast{position:fixed;bottom:auto;top:calc(var(--t) + 55px);font-size:12px;max-width:min(60vw,360px);padding:7px 11px;line-height:1.25;z-index:3}
+.touchMode.touchSheet #toast{display:none}
+#touchPad{position:fixed;inset:0;z-index:14;pointer-events:none;text-shadow:none;touch-action:none}
+#touchPad button,#thumbstick{pointer-events:auto;touch-action:none;outline:none;filter:none;-webkit-tap-highlight-color:transparent}
+#touchTop{position:absolute;top:var(--t);left:var(--l);right:var(--r);display:flex;gap:5px;align-items:center;justify-content:flex-end}
+#touchReadout,#touchPad button,#thumbstick{border:1px solid #ffffff47;box-shadow:0 2px 8px #10231f30;background:#0b2628d9;color:#fff}
+#touchReadout{margin-right:auto;min-width:0;border-radius:12px;padding:7px 11px;border-left:3px solid #ff7539;line-height:1.2}
+#touchReadout>*{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:38vw}
+#touchTitle{font-size:13px}#touchDetail{color:#d1e8e4;font-size:11px;margin-top:2px}
+#touchPad button{font:650 13px system-ui;border-radius:14px;min-height:43px;padding:0 13px}
+#touchPad :is(.main,#touchClose,#touchFleet){color:#192d25;background:#ff914e;border-color:#ffc096}
+#thumbstick{position:absolute;bottom:var(--b);left:var(--l);width:var(--stick);height:var(--stick);border-radius:50%;background:#112d325c;display:grid;place-items:center}
+#thumbstick i{position:absolute;width:8px;height:8px;border:solid #fffe;border-width:2px 2px 0 0;transform:rotate(-45deg);top:10%}
+#thumbstick i:nth-child(2){top:84%;transform:rotate(135deg)}
+#thumbstick i:nth-child(3){top:47%;left:10%;transform:rotate(-135deg)}
+#thumbstick i:nth-child(4){top:47%;right:10%;transform:rotate(45deg)}
+#thumbKnob{width:42%;height:42%;border-radius:100%;background:#123437f0;border:2px solid #fff9;box-shadow:inset 0 0 0 6px #ffffff12,0 3px 6px #0003}
+#thumbstick.pushed #thumbKnob{background:#ee7029}
+#thumbActions{position:absolute;bottom:var(--b);right:var(--r);display:grid;grid-template-columns:repeat(2,clamp(70px,11vw,92px));gap:5px}
+#thumbActions button{padding:0 2px;min-height:var(--tap);font-size:13px}
+#thumbActions button.pushed,#touchTop button:active{background:#c3f2c8;color:#132820;transform:scale(.96)}
+#thumbActions .exit{background:#142c30a8}
+#touchPad.locked>:not(#touchTop),#touchPad.locked #touchTop>:not(#touchClose),.touchSheet #touchPad>:not(#touchTop),.touchSheet #touchTop>:not(#touchClose){display:none}
+.touchMode :is(section,nav){position:fixed;top:calc(var(--t) + 48px);right:var(--r);width:min(415px,calc(100vw - var(--r) - var(--l)));max-height:calc(100% - var(--t) - var(--b) - 48px);z-index:12;padding:13px 15px;touch-action:pan-y;overscroll-behavior:contain;background:#102927f7}
+.touchMode :is(section,nav) button,.touchMode #watchBar button{min-height:42px;touch-action:manipulation}
+#touchMenu p{font-size:13px;line-height:1.38;margin:6px 0 12px;color:#cae3db}
+#touchMenu div:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:7px 0;border-top:1px solid #fff2}
+#touchMenu button{margin:0;background:#244541;color:#f6fffc;border:1px solid #bdffde1a;font:600 13px system-ui;text-align:center}
+#touchMenu #touchJobs{background:#ff914e;color:#142c23}
+.touchMode #watchBar{max-height:64vh;overflow:auto}
+.touchMode #chatter{top:calc(var(--t) + 60px);font-size:11px;padding:6px}
+.touchMode #ruckus{top:calc(var(--t) + 60px);font-size:12px}
+@media(max-width:480px){#touchPad #touchTop button{padding:0 9px}.touchMode #toast{max-width:87vw}#touchReadout{padding-inline:7px}#touchReadout>*{max-width:41vw}}
+@media(max-height:359px){body.touchMode{--tap:39px;--b:max(6px,env(safe-area-inset-bottom))}#thumbActions{gap:3px}}
 </style>
+<div id="touchPad" hidden>
+ <div id="touchTop">
+  <div id="touchReadout"><strong id="touchTitle"></strong><span id="touchDetail"></span></div>
+  <button id="touchFleet">Fleet</button><button id="touchCam">View</button><button id="touchMore">Menu</button><button id="touchClose" hidden>Done</button>
+ </div>
+ <div id="thumbstick" role="group" aria-label="Movement stick"><i></i><i></i><i></i><i></i><div id="thumbKnob"></div></div>
+ <div id="thumbActions"></div>
+</div>
+<nav id="touchMenu" hidden aria-label="Touch controls">
+ <b>HAY DAYS　 /　 CONTROLS</b>
+ <p>Drag the left stick to move. Swipe the scenery to look around. Hold a tool button to keep working.</p>
+ <div id="landOptions">
+  <button id="touchJobs" data-click="jobs">Jobs</button><button data-click="phone">FieldNET</button>
+  <button data-key="Digit0">Demo yard</button><button data-key="Digit3" data-shift="1">Flying car</button>
+  <button data-key="Digit0" data-shift="1">Log duel</button><button data-key="Digit3">Bale wrapper</button>
+  <button data-key="KeyR">Return to yard</button><button data-key="KeyY">Repair yard</button>
+  <button data-click="watchStart">Watch staff</button><button data-click="toSong">Lisa live</button>
+  <button data-key="KeyF">Talk / Borrow</button><button data-key="F8">Snowfall</button>
+ </div>
+ <div id="flightOptions" hidden>
+  <button data-key="KeyL">Roof approach</button><button data-key="KeyI">Drone pass</button>
+  <button data-key="KeyX">Crash</button><button data-key="KeyR">Recover</button>
+ </div>
+ <div>
+  <button id="touchAudio" data-click="sound">Sound</button><button id="touchRadio" data-click="radio">Radio</button>
+  <button id="touchMap">Show radar</button><button id="touchCenter">Centre view</button>
+  <button id="touchQuality" data-key="KeyG">Graphics</button><button id="touchFull">Full screen</button>
+ </div>
+</nav>
 <dialog id="resetDialog" aria-labelledby="resetTitle" aria-describedby="resetWarning">
 <h2 id="resetTitle">Hard Reset?</h2>
 <p id="resetWarning">Start over on day one? This permanently erases your farm on this device, including jobs, money, inventory, machine hours, damage, snow tracks and snowbanks.</p>
@@ -4515,13 +4585,15 @@ function initDrive(){
  el('monitor').onclick=()=>{onkeydown({code:'Space',preventDefault(){}});keys.Space=false}
  el('goal').onclick=()=>{if(rewarded.length<jobs.length)startJob(selected);else el('jobs').click()}
  const canvas=R.domElement
- let last=null
+ let last=null,lookId=null
  canvas.onpointerdown=e=>{
+  if(lookId!=null)return
+  lookId=e.pointerId
   last={x:e.clientX,y:e.clientY}
   canvas.setPointerCapture(e.pointerId)
  }
  canvas.onpointermove=e=>{
-  if(!last)return
+  if(!last||e.pointerId!==lookId)return
   const dx=e.clientX-last.x,dy=e.clientY-last.y
   last.x=e.clientX;last.y=e.clientY
   if(walking){
@@ -4532,7 +4604,7 @@ function initDrive(){
    if(cabView&&dy)adjustCabPitch(-dy*.005)
   }
  }
- canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=()=>last=null
+ canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{if(!e||e.pointerId===lookId)last=lookId=null}
  canvas.ondblclick=resetLook
  canvas.oncontextmenu=e=>e.preventDefault()
  el('cam').addEventListener('click',resetLook)
@@ -6263,8 +6335,9 @@ function walk(dt){
  const axis=(a,b)=>Number(!!keys[a])-Number(!!keys[b])
  player.rotation.y+=dt*2.1*axis('ArrowLeft','ArrowRight')
  lookHeight=THREE.MathUtils.clamp(lookHeight+dt*axis('ArrowUp','ArrowDown'),-.6,1.2)
- const f=axis('KeyW','KeyS'),r=axis('KeyD','KeyA'),a=player.rotation.y
+ const f=thumb.y||axis('KeyW','KeyS'),r=thumb.x||axis('KeyD','KeyA'),a=player.rotation.y
  speed=f||r?(keys.ShiftLeft||keys.ShiftRight?11:5.4):0
+ if(thumb.x||thumb.y)speed=10*Math.min(1,Math.hypot(f,r))
  const d=dt*speed/(Math.hypot(f,r)||1)
  // Keep each stride short enough to climb the van steps even at a sprint.
  const steps=Math.max(1,Math.ceil(dt*speed/.18))
@@ -14051,16 +14124,39 @@ function pivotCrane(){
  const ink=0x202932,zinc=0xaebac1,amber=0xffaf24,red=0xac2435
  g.name='New Way Irrigation · Heavy recovery'
  highwayCab(g,0xe3ebef,'Irrigation crane cab')
+ const paint=0xe3ebef
  for(const s of [-1,1]){
   for(const z of [-2.155,3.96,5.34])roadWheel(g,s*1.026,.557,z,.557,.441,z<0,zinc)
-  for(const z of [.95,2.02]){
-   B(white,s*1.119,1.295,z,.423,.766,1.021,g)
-   B(ink,s*1.34,1.36,z,.037,.103,.194,g)
+  // Stacked fleet graphics and mirror brackets on both day-cab doors.
+  B(paint,s*1.248,1.72,-.49,.043,1.04,1.66,g)
+  B(zinc,s*1.281,2.11,.164,.035,.06,.221,g)
+  dealerLogo(g,'nw',.79,s*1.278,1.873,-.513,s*Math.PI/2).name='New Way Irrigation'
+  dealerLogo(g,'zimmatic',.91,s*1.278,1.486,-.513,s*Math.PI/2).name='ZIMMATIC by Lindsay'
+  B(ink,s*1.269,.802,-.369,.204,.089,1.541,g)
+  B(zinc,s*1.335,.643,-.369,.228,.063,1.541,g)
+  for(let i=0;i<3;i++)B(ink,s*.817,1.938-i*.077,-1.984,.032,.043,.781,g)
+  B(ink,s*.982,3.506,-.303,.25,.068,.264,g)
+  part(round,amber,s*.982,3.623,-.303,.198,.194,.198,g)
+  // Full-height locker with recessed latches and a small lower step.
+  B(zinc,s*.973,1.604,1.732,.727,1.84,1.576,g)
+  for(let i=0;i<3;i++){
+   const y=1.012+.593*i
+   B(paint,s*1.347,y,1.732,.036,.57,1.514,g)
+   B(ink,s*1.374,y,1.732,.023,.138,.212,g)
+   B(zinc,s*1.392,y+.02,1.732,.028,.055,.15,g)
+   for(const k of [-1,1])B(zinc,s*1.371,y-.244,1.732+.592*k,.044,.071,.143,g)
   }
-  badge(g,'NEW WAY IRRIGATION',s*1.251,1.836,-.42,1.74).rotation.y=s*Math.PI/2
+  B(red,s*1.375,2.302,2.281,.021,.142,.142,g).rotation.x=.785
+  B(zinc,s*.96,.938,2.864,.721,.556,.631,g)
   B(ink,s*1.082,1.238,4.66,.533,.164,3.13,g)
   for(let i=0;i<16;i++)B(i%2?white:red,s*1.364,1.245,3.24+.184*i,.034,.065,.179,g)
   B(red,s*.91,.705,6.223,.372,.151,.052,g)
+  // Hydraulic pack, hose reels and mud flaps on the rear deck.
+  B(ink,s*.95,1.735,3.568,.551,.8,1.536,g)
+  for(let i=0;i<7;i++)B(0x42515b,s*1.234,1.477+i*.091,3.568,.026,.028,1.244,g)
+  for(let i=0;i<4;i++)wheel(s*(.648+.13*i),1.87,4.956,1.015,.112,g,ink)
+  wheel(s*1.146,1.87,4.956,.522,.192,g,steel)
+  B(ink,s*1.036,.645,6.01,.513,.955,.074,g)
  }
  B(ink,0,.785,4.63,2.121,.37,3.19,g)
  B(zinc,0,1.086,3.444,2.385,.218,5.51,g)
@@ -14070,12 +14166,21 @@ function pivotCrane(){
  B(ink,0,-.157,.143,.83,1.019,.94,base)
  B(red,0,-.133,.712,.933,.865,.413,base)
  part(round,zinc,0,.013,0,.35,1.04,.35,base).rotation.z=Math.PI/2
+ // A folding first link lifts the nested sections clear of the deck.
+ const knuckle=group(base),reach=1.78
+ B(ink,0,0,-reach/2,.67,.59,reach,knuckle)
+ for(const s of [-1,1]){
+  beam(knuckle,0x394754,s*.39,-.33,-.05,s*.39,-.33,-1.19,.128)
+  beam(knuckle,zinc,s*.39,-.33,-1.19,s*.39,-.33,-1.76,.071)
+ }
+ wheel(0,0,-reach,.654,.866,knuckle,ink)
+ wheel(0,0,-reach,.253,.91,knuckle,zinc)
  const sleeves=[]
  for(let i=0;i<4;i++){
   const d=.687-i*.114
   const sleeve=group(boom)
-  B(i===2?0x394a57:ink,0,0,-2.08,d,d,4.16,sleeve)
-  B(i===3?amber:zinc,0,0,-4.085,d+.056,d+.056,.14,sleeve)
+  B(i===2?0x394a57:ink,0,0,-1.69,d,d,3.38,sleeve)
+  B(i===3?amber:zinc,0,0,-3.31,d+.056,d+.056,.14,sleeve)
   sleeves.push(sleeve)
  }
  for(const s of [-1,1]){
@@ -14083,7 +14188,7 @@ function pivotCrane(){
   badge(boom,'NEW WAY',s*.349,.028,-1.84,1.593).rotation.y=s*Math.PI/2
  }
  const legs=[]
- for(const s of [-1,1])for(const z of [1.04,5.97]){
+ for(const s of [-1,1])for(const z of [2.733,5.97]){
   const leg=group(g);leg.position.z=z
   B(ink,-s*.611,1.033,0,1.456,.201,.223,leg)
   part(round,amber,0,1.163,0,.244,.707,.244,leg)
@@ -14105,10 +14210,16 @@ function pivotCrane(){
   }
   if(point)g.worldToLocal(target.copy(point))
   const x=target.x,z=target.z-base.position.z
-  const length=Math.hypot(x,z,9.8)
-  base.rotation.y=point?Math.atan2(-x,-z)*u:0
-  boom.rotation.x=.36+(Math.atan2(9.8,Math.hypot(x,z))-.36)*u
-  for(let i=1;i<4;i++)sleeves[i].position.z=-i*(.49+(length-5.63)/3*u)
+  const radial=Math.hypot(x,z),unfold=T.MathUtils.smoothstep(u,0,.39)
+  const slew=T.MathUtils.smoothstep(u,.27,.96)
+  base.rotation.y=Math.PI+(point?Math.atan2(x,z):0)*slew
+  knuckle.rotation.x=1.23-.31*u
+  const elbow=reach*Math.cos(knuckle.rotation.x),rise=reach*Math.sin(knuckle.rotation.x)
+  boom.position.set(0,rise,-elbow)
+  const elevation=Math.atan2(9.8-rise,radial-elbow)
+  boom.rotation.x=-.48+(elevation+.48)*unfold
+  const length=Math.hypot(radial-elbow,9.8-rise)
+  for(let i=1;i<4;i++)sleeves[i].position.z=-i*(.063+(length-3.569)/3*slew)
   rig.visible=u===1&&!!point
   if(!rig.visible)return
   block.position.copy(target)
@@ -14141,7 +14252,7 @@ function dispatchService(){
  function placard(truck){
   truck.visible=true;S.add(truck)
   // The irrigation crew shares the dealer wrap and carries a roof placard.
-  const high=truck===utility?2.404:1.994
+  const high=2.404
   B(black,0,high,.91,1.65,.33,.16,truck)
   for(const [s,txt] of [[1,'ZIMMATIC by Lindsay'],[-1,'New Way Irrigation']]){
    const sign=badge(truck,txt,0,high,.91+s*.083,1.6)
@@ -14150,7 +14261,7 @@ function dispatchService(){
   truck.traverse(m=>{if(m.isMesh)m.castShadow=true})
  }
  utility.name='Irrigation service';placard(utility)
- placard(crane.g)
+ crane.g.traverse(m=>{if(m.isMesh)m.castShadow=true})
  const base=[-20,-71],bay=[-34.5,-79.65]
  const techs=[
   ['Adrien',adrienOffice,'Let’s look at a new Zimmatic together.', 'Surveying the site.','Adrien'],
@@ -22765,8 +22876,209 @@ function tractorScrap(){
 }
 
 </script><script>
-const T=THREE,S=new T.Scene,C=new T.PerspectiveCamera(58,innerWidth/innerHeight,.15,900),R=new T.WebGLRenderer({antialias:true})
-let highQuality=true,cabView=false,cabPitch=null,inspection=null
+// Opt in automatically on phones/tablets. The URL switch also works on a hybrid laptop.
+const useTouch=(()=>{
+ const choice=new URLSearchParams(location.search).get('touch')
+ return !testing&&(choice!==null?choice==='1':!!window.navigator?.maxTouchPoints&&
+  (window.matchMedia?.('(pointer: coarse)').matches||window.navigator.maxTouchPoints>1))
+})()
+const thumb={x:0,y:0}
+function touchControls(){
+ const root=el('touchPad'),stick=el('thumbstick'),knob=el('thumbKnob'),tray=el('thumbActions')
+ const sheet=el('touchMenu'),close=el('touchClose'),title=el('touchTitle'),detail=el('touchDetail')
+ const panels=[sheet,el('garage'),el('board'),el('panel')]
+ const pointers=new Map(),directions=['KeyA','KeyD','KeyW','KeyS']
+ let stickId=null,mode='',bank=0,previous='',radar=false
+ document.body.classList.add('touchMode')
+ root.hidden=false
+ const up=code=>onkeyup({code})
+ const down=(code,shiftKey=false)=>onkeydown({code,shiftKey,preventDefault(){}})
+ function tap(code,shift=false){down(code,shift);up(code)}
+ function release(id){
+  if(id===stickId){
+   stickId=null;thumb.x=thumb.y=0
+   directions.forEach(up);knob.style.transform=''
+   stick.classList.remove('pushed')
+  }
+  const b=pointers.get(id)
+  if(!b)return
+  pointers.delete(id)
+  if(![...pointers.values()].includes(b)){up(b.dataset.code);b.classList.remove('pushed')}
+ }
+ function clear(){
+  if(stickId!=null)release(stickId)
+  for(const id of pointers.keys())release(id)
+ }
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])
+  root.addEventListener(ev,e=>release(e.pointerId))
+ for(const ev of ['blur','pagehide','resize'])window.addEventListener(ev,clear)
+ document.addEventListener('visibilitychange',clear)
+ root.oncontextmenu=e=>e.preventDefault()
+ function move(e){
+  if(e.pointerId!==stickId)return
+  const rect=stick.getBoundingClientRect(),dx=e.clientX-rect.left-rect.width/2,dy=e.clientY-rect.top-rect.height/2
+  const distance=Math.hypot(dx,dy),max=rect.width*.34
+  const scale=Math.min(max,distance)/Math.max(1,distance)
+  knob.style.transform='translate('+dx*scale+'px,'+dy*scale+'px)'
+  const force=Math.min(1,Math.max(0,(distance/max-.12)/.88))
+  const x=force*dx/Math.max(1,distance),y=-force*dy/Math.max(1,distance)
+  thumb.x=Math.abs(x)<.12?0:x;thumb.y=Math.abs(y)<.12?0:y
+  const held=[thumb.x<0,thumb.x>0,thumb.y>0,thumb.y<0]
+  directions.forEach((code,i)=>{
+   if(held[i]&&!keys[code])down(code)
+   else if(!held[i]&&keys[code])up(code)
+  })
+ }
+ stick.onpointerdown=e=>{
+  if(stickId!=null)return
+  e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(stickId)
+  stick.classList.add('pushed');move(e)
+ }
+ stick.onpointermove=move
+ tray.onpointerdown=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  e.preventDefault()
+  if(b.dataset.code==='page'){bank=1-bank;build();return}
+  b.setPointerCapture(e.pointerId)
+  pointers.set(e.pointerId,b);b.classList.add('pushed')
+  if(b.dataset.code==='hitch')tap('KeyQ',true)
+  else down(b.dataset.code)
+ }
+ function button(label,code,special=''){
+  const b=document.createElement('button')
+  b.dataset.code=code;b.className=special;b.textContent=label
+  tray.append(b)
+ }
+ function build(){
+  for(const id of pointers.keys())release(id)
+  tray.replaceChildren()
+  const pair=(a,b,c,d)=>{button(a,b);button(c,d)}
+  let primary='Use',action='Space',exit='Exit'
+  if(mode==='walk'){
+   primary='Jump';exit=nearestUnit()?'Drive':'Interact'
+  }else if(mode==='cellar'){
+   primary='Take';action='KeyE';exit='Leave'
+  }else if(mode==='armed'){
+   primary='Fire';exit='Finish';pair('Tell','KeyF','Return','KeyR')
+  }else if(mode==='air'||mode==='plane'){
+   pair('Rise','ArrowUp','Lower','ArrowDown')
+   if(mode==='air'){pair('Home','KeyH','Retry','KeyR');primary='Slow'}
+   else{primary='Drone';action='KeyI'}
+  }else if(mode==='dig'){
+   const n=body?.linkage.nox
+   if(bank){
+    pair('Spin L','KeyB','Spin R','Period')
+    pair('Tilt L','KeyN','Tilt R','Comma')
+    pair('Curl','KeyO','Dump','KeyM')
+   }else{
+    pair('Raise','KeyI','Lower','KeyK')
+    pair('Reach','KeyL','Pull in','KeyU')
+    pair('Swing L','KeyZ','Swing R','KeyX')
+   }
+   pair(bank?'Arm':'Wrist','page',n?'Tool':'Curl',n?'KeyT':'KeyO')
+   primary=duel.active()?'Rematch':n?.index===3?(n.held?'Drop':'Grip'):n?.index?'Work':'Dig'
+   if(duel.active())action='KeyR'
+  }else if(idx===25){
+   pair('Raise','KeyI','Lower','KeyK');pair('Tilt','KeyT','Line up','KeyR')
+   primary=active?'Stop':'Power'
+  }else{
+   if(frontControls()){
+    pair('Raise','KeyI','Lower','KeyK');pair('Curl','KeyO','Dump','KeyM')
+   }
+   if(kind==='rtv'&&!drivingAngel){primary='Bed';action='KeyB';if(tool)pair('Plow','Space','Yard','KeyR')}
+   else if(body?.freight)primary='Unload'
+   else if(kind==='truck'||kind==='rtv'){primary='View';action='KeyC'}
+   else if(name==='Bucket')primary=carrying?'Dump':active?'Off':'Scoop'
+   else if(lifting.includes(name))primary=carrying?'Drop':'Grab'
+   else if(!tool||tool.mobile){primary='Tool';action=cyclesLoaderTools()?'KeyQ':'KeyT'}
+   else primary=active?'Stop':'Start'
+   if(kits[kind]?.length>1&&action==='Space')pair('Tool',cyclesLoaderTools()?'KeyQ':'KeyT','Hitch',cyclesLoaderTools()?'hitch':'KeyQ')
+  }
+  button(exit,mode==='cellar'?'Escape':'KeyE','exit')
+  button(primary,action,'main')
+ }
+ function hide(){
+  clear();panels.forEach(p=>p.hidden=true)
+  document.body.classList.remove('touchSheet')
+  close.hidden=true
+ }
+ function open(panel){
+  hide();panel.hidden=false;panel.scrollTop=0
+  document.body.classList.add('touchSheet')
+ }
+ function menu(){
+  const airborne=highway.pilot
+  el('landOptions').hidden=airborne||cellar.busy()
+  el('flightOptions').hidden=!highway.air.pilot
+  el('touchAudio').textContent=el('sound').textContent
+  el('touchRadio').textContent=el('radio').textContent
+  el('touchQuality').textContent=highQuality?'Graphics · High':'Graphics · Low'
+  el('touchMap').textContent=radar?'Hide radar':'Show radar'
+  el('touchJobs').textContent='Jobs · $'+cash.toLocaleString()
+  el('touchFull').hidden=!document.fullscreenEnabled
+  el('touchFull').textContent=document.fullscreenElement?'Window':'Full screen'
+  open(sheet)
+ }
+ const top=el('touchTop')
+ top.onpointerdown=e=>{e.preventDefault();handleTop(e)}
+ top.onclick=e=>{if(e.detail===0)handleTop(e)}
+ function handleTop(e){
+  const id=e.target.closest('button')?.id
+  if(id==='touchMore')menu()
+  if(id==='touchFleet'){if(highway.pilot||cellar.busy())return;open(el('garage'))}
+  if(id==='touchCam'){tap('KeyC');resetLook()}
+  if(id==='touchClose'){hide();if(inspection)endInspection();projects.south.stop()}
+ }
+ sheet.onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  if(b.id==='touchFull'){
+   if(document.fullscreenElement)document.exitFullscreen()
+   else document.documentElement.requestFullscreen().catch(()=>say('Full screen unavailable'))
+   hide();return
+  }
+  hide()
+  if(b.id==='touchQuality'){toggleGraphics();return}
+  if(b.id==='touchMap'){radar=!radar;document.body.classList.toggle('touchRadar',radar)}
+  if(b.dataset.click)el(b.dataset.click).click()
+  if(b.dataset.key)tap(b.dataset.key,!!b.dataset.shift)
+  if(b.id==='touchCenter')resetLook()
+ }
+ function update(){
+  const shown=panels.some(p=>!p.hidden),watch=inspection||projects.south.watching()
+  const locked=shown||watch||officeTV.active||ballad.active||resetDialog.open||
+   document.body.classList.contains('filming')
+  if(locked)clear()
+  root.classList.toggle('locked',!!locked)
+  document.body.classList.toggle('touchSheet',shown)
+  close.hidden=!(shown||watch)
+  el('touchFleet').hidden=highway.pilot||cellar.busy()
+  el('touchCam').hidden=cellar.busy()||highway.pilot&&!highway.air.pilot
+  if(locked)return
+  const next=cellar.busy()?(cellar.inside()?'cellar':'armed'):highway.pilot?(highway.air.pilot?'air':'plane'):walking?'walk':kind==='excavator'?'dig':'drive'
+  if(mode!==next){clear();mode=next;bank=0;previous=''}
+  const near=mode==='walk'?nearestUnit():null
+  const signature=[mode,idx,name,!!near,!!body?.freight,!!body?.linkage?.nox?.held,body?.linkage?.nox?.index,duel.active(),carrying,active].join('/')
+  if(signature!==previous){
+   // Keep held actions captured while a grapple is closing or a load changes.
+   if(!pointers.size){previous=signature;build()}
+  }
+  const person=mode==='walk'&&!near&&nearbyStaff()
+  const heading=highway.pilot?(highway.air.pilot?'KX-8':'Crop duster'):near?unitTitle(near).replace(/^Kubota Kubota /,'Kubota '):walking?person?.title||'On foot':machines[idx][0]
+  const attachment=body?.linkage?.nox?noxHeads[body.linkage.nox.index]:name||'Free drive'
+  const current=kind==='excavator'&&body?.linkage?Math.round(body.linkage.load/24*100)+'%':Math.round(Math.abs(speed)*3.6)+' km/h'
+  const status=highway.pilot?el('dash').textContent:walking?(near?'Tap Drive to board':person?'Tap Interact to talk':'Drag to look around'):
+   current+' · '+attachment
+  if(title.textContent!==heading)title.textContent=heading
+  if(detail.textContent!==status)detail.textContent=status
+ }
+ return update
+}
+
+</script><script>
+const T=THREE,S=new T.Scene,C=new T.PerspectiveCamera(58,innerWidth/innerHeight,.15,900),R=new T.WebGLRenderer({antialias:!useTouch})
+let highQuality=!useTouch,cabView=false,cabPitch=null,inspection=null
 R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1
 document.body.append(R.domElement)
 onresize=()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setPixelRatio(highQuality?Math.min(devicePixelRatio,1.5):.75);R.setSize(innerWidth,innerHeight)}
@@ -23063,7 +23375,10 @@ const hours=machines.map((_,i)=>{
  try{return Number(localStorage.getItem('hayHours'+i))||0}catch{return 0}
 })
 let idx=0,body,tool,kind,name,active=false,speed=0,keys={},time=0,cash=0,bales=0,fill=0,notice=0
-function say(s){el('toast').textContent=s;notice=time+3}
+function say(s){
+ if(useTouch&&typeof s==='string')s=s.replace('E to board','Tap Drive').replace('T changes tools','Tap Tool to change').replace('Hold ↑ to lift off','Hold Rise to lift off').replace('Double-click to recenter','Menu to centre view').replace('Space powers','Start powers')
+ el('toast').textContent=s;notice=time+3
+}
 const vineTool='Vineyard trimmer'
 let vineVertical=true,vineHeight=1.55
 function implement(k){
@@ -23351,6 +23666,9 @@ function engineCamera(){
  el('prompt').textContent=machines[idx][0]+' · Kubota diesel · U close · E walk around'
  return true
 }
+function toggleGraphics(){
+  highQuality=!highQuality;R.shadowMap.enabled=highQuality;onresize();say('Graphics · '+(highQuality?'High':'Low'))
+}
 onkeydown=e=>{
  if(resetDialog.open)return
  if(cellar.busy()&&cellar.key(e))return
@@ -23398,9 +23716,7 @@ onkeydown=e=>{
  if(!['ShiftLeft','ShiftRight','KeyG','KeyH'].includes(e.code))staffCamera=-1
  if(e.code==='Space'||e.code==='Enter')e.preventDefault()
  audioStart();shortcuts(e.code)
- if(e.code==='KeyG'){
-  highQuality=!highQuality;R.shadowMap.enabled=highQuality;onresize();say('Graphics · '+(highQuality?'High':'Low'))
- }
+ if(e.code==='KeyG')toggleGraphics()
  if(e.code.startsWith('Arrow')||cabView&&['PageUp','PageDown','Home'].includes(e.code))e.preventDefault()
  if(cabView&&e.code==='Home')resetLook()
  keys[e.code]=true
@@ -23568,13 +23884,13 @@ function advance(dt){
  if(walking)walk(dt)
  else{
  if(queued&&(keys.KeyW||keys.ArrowUp||keys.KeyS||keys.ArrowDown)){queued=false;active=true}
- const throttle=axis('KeyW','ArrowUp')-axis('KeyS','ArrowDown'),truck=truckSpeeds[idx]
+ const throttle=thumb.y||(axis('KeyW','ArrowUp')-axis('KeyS','ArrowDown')),truck=truckSpeeds[idx]
  const maxSpeed=idx===25&&active?5:truck?(throttle<0?truck.reverse:truck.forward):
   kind==='excavator'&&keys.Space?2:active&&name==='Bucket'&&selected!==11?5.4:active?10:kind==='tractor'?21:14
  speed+=(throttle*maxSpeed-speed)*dt*5
  // Keep yard manoeuvres tight and reduce steering lock at road speed.
  const lock=truck?10/Math.max(10,Math.abs(speed)):1
- const steer=(axis('KeyA','ArrowLeft')-axis('KeyD','ArrowRight'))*lock,turn=steer*dt*(kind==='zero'?2.5:1.65)
+ const steer=(-thumb.x||axis('KeyA','ArrowLeft')-axis('KeyD','ArrowRight'))*lock,turn=steer*dt*(kind==='zero'?2.5:1.65)
  const oldX=p.x,oldZ=p.z,oldYaw=player.rotation.y
  let a=oldYaw+turn,s=Math.sin(a),c=Math.cos(a),x=p.x-s*speed*dt,z=p.z-c*speed*dt
  if(pivotSystem.blocks(x,z,a)||projects.blocks(x,z)||vineyard.blocks(x,z,a)||west.blocks(x,z)||impacts.displayBlocks(x,z,a)){speed=0;return}
@@ -23662,6 +23978,7 @@ function frame(){
  document.body.classList.toggle('harvesting',!preview&&(ballad.active||!!inspection||projects.south.watching()))
  updateSalesRows()
  updateExcavatorGuide()
+ updateTouch?.()
  const focus=cellar.busy()||ballad.active||filmingView||projects.south.watching()?C.position:p
  sun.position.set(focus.x+32,focus.y+52,focus.z-29);sun.target.position.copy(focus);R.render(S,C);requestAnimationFrame(frame)
 }
@@ -24258,7 +24575,7 @@ const grid=powerGrid()
 // Keep the final power pole between the fence and the crossing shoulder.
 grid.poles.at(-1).g.position.z=116.25
 grid.update(new Map(),true)
-R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap
+R.shadowMap.enabled=highQuality;R.shadowMap.type=T.PCFSoftShadowMap
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-23,right:23,bottom:-23,top:23,near:1,far:125});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.025;sun.shadow.bias=-.00045;sun.shadow.radius=2.2;S.add(sun.target)
 for(let m of S.children)if(m.isMesh&&m.scale.x>50)m.receiveShadow=true
 Object.assign(materials[orange]??=new T.MeshStandardMaterial({color:orange}),{roughness:.31,metalness:.16})
@@ -24337,6 +24654,7 @@ if(!testing&&!preset&&location.hash==='#on-foot'){
  leaveSeat()
 }
 if(preset)openView(preset)
+const updateTouch=useTouch?touchControls():null
 if(testing)scriptedTour()
 frame()
 
