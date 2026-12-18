@@ -289,7 +289,7 @@ function scriptedTour(){
  const forward=spin.rotation.x<angle&&front.rotation.y>0
  rollVehicle(body,-1)
  check('wheelTravel',forward&&Math.abs(spin.rotation.x-angle)<1e-6)
- check('serviceTeam',['Jared','Quentin','Frasier','Alan','Miguel'].every(t=>staff.some(n=>n.title===t)))
+ check('serviceTeam',['Jared','Quentin','Frasier','Alan','Miguel','Greg'].every(t=>staff.some(n=>n.title===t)))
  check('truckSigns',models.get(13).getObjectsByProperty('name','NEW WAY KUBOTA SERVICE').length===2&&
   models.get(14).getObjectsByProperty('name','MATCO TOOLS').length===5)
  check('rtvRange',[11,15,16,17].every(i=>models.get(i)?.getObjectByName('cargo bed')))
@@ -701,7 +701,14 @@ function scriptedTour(){
  for(let i=0;i<180&&!service.progress.visible;i++)serviceSteps(.5)
  serviceSteps(3)
  check('bayWork',service.progress.visible&&service.shop?.age>2&&queue[0].g.position.z< -76&&queue[1].inService&&queue[1].g.position.z<0&&service.stations[1].job?.v===queue[1])
+ const mentor=staff.find(n=>n.title==='Greg')
+ const beforeChat=p.clone()
+ p.set(mentor.x,0,mentor.z+1.6);updateStaff()
+ check('bayMentor',mentor.g.position.x<mentor.x&&mentor.line().includes('Jared'))
  serviceSteps(420)
+ updateStaff()
+ check('gregGreeting',mentor.g.position.x===mentor.x&&nearbyStaff()===mentor&&talkNearby()&&el('toast').textContent.includes('Greg')&&mentor.line().includes('good ear'))
+ p.copy(beforeChat)
  check('repairQueue',!service.shop&&queue.every(v=>!impacts.broken(v)&&v.g.position.equals(impacts.home(v))&&!v.inService))
  hit(queue[0]);impacts.update(2);serviceSteps(5)
  const called=queue[0].inService
@@ -5757,6 +5764,48 @@ function buildInteriors(){
  miguel.bubble=caption(miguel,'¡Otra vez este tractor!',3,4.8)
  beam(miguel.userData.arms[1],steel,0,-.55,0,0,-.55,.52,.065)
  coworker('Frasier',-34.5,-85,'Moving this one to the wash pad.',0x254454)
+ shopMentor()
+}
+function shopMentor(){
+ const homeX=-31.5,homeZ=-81.5
+ let visit=0,near=false,wave=-10
+ const stories=[
+  'Well, hello there! I’m Greg. Pull up a stool. What’s your tractor doing?',
+  'My favourite tool? A good ear. The farmer knows every sound that tractor makes.',
+  'Jared once found a rattle I’d chased all morning. My coffee spoon was still in the cup!',
+  'Bring Natasha the model and serial number. She’ll have the right parts lined up for us.',
+  'Come back anytime. I’ve been at this for years and I still learn something every Friday.'
+ ]
+ const g=coworker('Greg',homeX,homeZ,()=>{
+  const {job,worker}=service.stations[0]
+  if(job?.phase==='repair')return worker.title+' and I have your '+machines[job.v.g.userData.unit][0]+' here. Stay a minute and I’ll show you what we found.'
+  if(job?.phase==='recover')return 'Here comes '+worker.title+' with the next one. Want to watch us work?'
+  if(job?.phase==='return')return 'There she goes! Listen to that engine. Good work, '+worker.title+'.'
+  return stories[visit++%stories.length]
+ })
+ const [tool,hand]=g.userData.arms
+ B(steel,0,-.54,-.07,.046,.025,.38,tool)
+ part(new T.TorusGeometry(.058,.015,6,14),steel,0,-.54,-.265,1,1,1,tool).rotation.x=Math.PI/2
+ const hello=caption(g,'Good to see you!',2.96,3.66)
+ hello.visible=false
+ g.mentor=tag=>{
+  const station=service.stations[0],job=station.job
+  const close=tag.visible&&walking&&p.distanceTo(g.position)<4
+  if(close&&!near)wave=time
+  near=close
+  const fixing=job?.phase==='repair'
+  // Meet Jared on the opposite side, then step clear before he drives out.
+  const u=fixing?T.MathUtils.smoothstep(Math.min(job.age,4.5-job.age),0,1.15):0
+  g.position.set(homeX+(station.spot[0]+1.73-homeX)*u,.13,homeZ+(station.spot[1]-homeZ)*u)
+  animatePerson(g,u>0&&u<1?.47*Math.sin(time*10):0)
+  const yaw=close?Math.atan2(p.x-homeX,p.z-homeZ):0
+  g.rotation.y=Math.PI+(Math.PI/-2)*u+(1-u)*yaw
+  g.head.rotation.x=u===1?-.31:close?.065*Math.sin(4*time):0
+  g.userData.torso.rotation.x=-.19*u
+  hello.visible=close&&!fixing&&time-wave<2.2
+  if(hello.visible)hand.rotation.x=2.54+.29*Math.sin((time-wave)*9)
+  if(u===1){tool.rotation.x=1.42+.26*Math.sin(9*time);hand.rotation.x=1.24}
+ }
 }
 // A rotating, in-game appointment book. Keep the phone clear during a dispatch.
 function serviceReception(g){
@@ -5819,6 +5868,7 @@ function updateStaff(){
  for(const {g,x,z,tag,title} of staff){
   tag.visible=!preview&&!inRecords()&&p.distanceTo(g.position)<(z>0?5:15)&&(z<=0||clearPartition(g.position))
   if(g.reception){g.reception();continue}
+  if(g.mentor){g.mentor(tag);continue}
   if(g.onCall||g.breakTime)continue
   animatePerson(g,0)
   if(title==='Alan'){
@@ -5963,6 +6013,7 @@ function uniformPatch(parent,label,x,y,z,w,l,bg,ink,seam){
 
 // First-name uniforms and heads share the same joints on and off duty.
 const shopTeam={
+ Greg:[0xe6a484,0x30363c,0xbeb8ae],
  Jared:[0xe5a179,0x475b76,0x68412e],
  Frasier:[0xf0b18c,0x434754,0xad5927],
  Alan:[0xd9a182,0x475249,0xb9b6ab],
@@ -5996,6 +6047,44 @@ function technicianHead(torso,head,name){
  const shape=(color,x,y,z,w,h,d,r=0)=>{
   const mesh=part(oval,color,x,y,z,w,h,d,head)
   mesh.rotation.z=r;return mesh
+ }
+ if(name==='Greg'){
+  // Charcoal shop fleece with a raised collar, brass zip and service pin.
+  B(shirt,0,.305,0,.51,.6,.32,torso)
+  B(skin,0,.603,0,.192,.15,.18,torso)
+  B(0x171e28,0,.535,-.159,.18,.125,.012,torso)
+  B(0x161c22,0,.239,-.164,.018,.456,.015,torso)
+  B(0xc89752,0,.434,-.18,.022,.054,.017,torso)
+  for(const s of [-1,1]){
+   B(0x4a5052,s*.081,.544,-.165,.067,.212,.038,torso).rotation.z=-s*.56
+   B(0x20252b,s*.145,.26,-.164,.139,.015,.017,torso)
+  }
+  uniformPatch(torso,'Greg',.145,.365,-.168,.161,.059,'#eee7d8','#16212b','#847465')
+  uniformPatch(torso,'NW',-.147,.35,-.168,.099,.044,'#ae2824','#ffffff')
+  part(round,0xd2a865,-.15,.418,-.169,.046,.016,.046,torso).rotation.x=Math.PI/2
+  // Short silver side part, warm cheeks and a smile.
+  shape(skin,0,0,0,.193,.236,.182)
+  shape(skin,0,-.11,-.033,.161,.12,.134)
+  shape(hair,0,.076,.074,.196,.173,.14)
+  shape(0xccc5bb,0,.177,.003,.183,.077,.15)
+  shape(0xddd6cb,.037,.19,-.077,.132,.049,.081,.13)
+  shape(hair,-.113,.163,-.07,.067,.05,.063,.4)
+  for(const s of [-1,1]){
+   shape(skin,s*.19,-.02,.004,.036,.058,.032)
+   shape(hair,s*.171,.086,.008,.03,.097,.104,-s*.24)
+   shape(0xe49a7d,s*.099,-.05,-.131,.059,.046,.033)
+   shape(0xffecdc,s*.081,.011,-.164,.039,.019,.013)
+   shape(0x465458,s*.08,.01,-.175,.017,.016,.009)
+   shape(black,s*.079,.011,-.182,.009,.011,.004)
+   shape(white,s*.075,.017,-.186,.004,.004,.003)
+   shape(0x82746a,s*.082,.054,-.163,.054,.012,.012,-s*.1)
+   shape(0xb5775c,s*.083,-.017,-.168,.032,.003,.004,s*.05)
+   shape(0x8f493a,s*.065,-.096,-.161,.024,.007,.009,s*.46)
+  }
+  shape(skin,0,-.02,-.175,.035,.048,.038)
+  shape(0x74382c,0,-.108,-.163,.068,.022,.016)
+  shape(0xfff3dd,0,-.102,-.177,.057,.01,.005)
+  return
  }
  const width=j?.211:f?.202:a?.187:.179
  const navy=0x193859,hi=0xc7ec35
@@ -6675,7 +6764,7 @@ function person(shirt=0xac3926,farmer=false){
    B(skin,0,-.34,0,.145,.28,.18,arm)
   }else{
    B(shirt,0,-.22,0,.16,.51,.24,arm)
-   if(tech){
+   if(tech&&look!==shopTeam.Greg){
     B(0xc7ec35,0,-.208,0,.166,.088,.246,arm)
     B(0xd0d7ce,0,-.208,0,.17,.032,.25,arm)
    }
@@ -22390,7 +22479,7 @@ function lisaConcert(solo){
   const mouth=part(oval,0x59172b,0,-.091,-.165,.046,.021,.008,lisa.head)
   const pencil=B(gold,.194,.12,-.01,.021,.329,.021,lisa.head);pencil.rotation.x=.54
   const mic=microphone(lisa)
-  const lineup=['Jen','Amy','Greta','Karen','Natasha','Tanya','Cody','Duane','Cory','Brian','Rob','Jason','Reid','Jared','Frasier','Miguel','Quentin','Alan','Travis','Adrien','Danton','Glen']
+  const lineup=['Jen','Amy','Greta','Karen','Natasha','Tanya','Cody','Duane','Cory','Brian','Rob','Jason','Reid','Jared','Frasier','Miguel','Quentin','Alan','Travis','Adrien','Danton','Glen','Greg']
   const cast=lineup.map((name,i)=>{
    const actor=performer(root,staff.find(s=>s.title.split(' ')[0]===name))
    const color=plus[i%6]
@@ -23825,6 +23914,7 @@ const views=new Map([
  ['yard',[[1,6.2,50],[7,.21,41],[1,50],64]],
  ['natasha',[[-17.78,1.81,-84.68],[-18,1.605,-86],[-18,-83.71],42]],
  ['hoist',[[-24.4,3.83,-87.57],[-33,2.28,-93.36],null,66]],
+ ['greg',[[-31.85,1.76,-79.77],[-31.5,1.51,-81.5],null,36]],
  ['workshop',[[-23.12,4.31,-79.19],[-35,2.02,-89],null,64]],
  ['welding',[[-39.17,2.29,-89.25],[-43.2,1.95,-94.63],null,68]],
  ['partsbench',[[-15,2.49,-86.94],[-18.5,1.78,-92.83],null,65]],
