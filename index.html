@@ -3338,7 +3338,7 @@ function buildYard() {
    if(i<5)v.g.getObjectByName('loader frame').visible=loader
    if(v.g.userData.attachment){
      const tool=implement(v.g.userData.attachment),scale=i<5?v.g.children[0].scale.x:1
-     tool.scale.setScalar(scale);tool.position.z=i<5?-3.35*scale:i>=9?-.24:-2.35
+     tool.scale.setScalar(scale);if(i>=9)tool.position.y=.07;tool.position.z=i<5?-3.35*scale:i>=9?-.24:-2.35
      v.g.add(tool);v.tool=tool
    }
  }
@@ -5627,10 +5627,10 @@ function buildInteriors(){
   if(i<5)v.g.getObjectByName('loader frame').visible=false
   return v
  }
- const mower=outside(10,-10.3,25.5,[1.07,1.32],[[-25.98,25.08],[-21,16.7]])
+ const mower=outside(10,-8.55,25.5,[1.07,1.32],[[-25.98,25.08],[-21,16.7],[-10.3,25.5]])
  mower.g.name='Yard zero-turn'
  mower.g.userData.attachment='Mower deck'
- mower.tool=implement('Mower deck');mower.tool.position.set(0,.22,-.24);mower.g.add(mower.tool)
+ mower.tool=implement('Mower deck');mower.tool.position.set(0,.07,-.24);mower.g.add(mower.tool)
  outside(4,-11.4,29.25,[.92,1.33],[[-29.2,25.3],[-17,18.6]])
  outside(7,-11.4,32.75,[1.15,2.02],[[-32.55,25.35],[-28.95,16.6],[-29.7,15.1]])
  outside(0,-11.4,36.95,[1.61,2.32],[[-36.55,25.25],[-31,21]])
@@ -6628,7 +6628,7 @@ function showDriver(){
  }
  player.add(driver);driver.visible=true
  const [x,y,z,k]=walking?[0,.09,0,1]:idx<5?[0,1.37,.79,.81].map(n=>n*[1,1.13,.93,.89,.57][idx]):
- kind==='zero'?[0,.2,.12,.78]:kind==='excavator'?[.53,1.45,.06,.8]:
+ kind==='zero'?[0,.2*body.scale.y,.12*body.scale.z,.78]:kind==='excavator'?[.53,1.45,.06,.8]:
  kind==='loader'?[0,1.16,.94,.75]:idx===14?[.45,1.64,-3.18,.71]:idx===13?[-.49,.91,-.77,.79]:kind==='truck'?[.45,.88,-.42,.61]:kind==='rtv'?[-.339,.416,-.109,.731]:[0,1,-.26,.64]
  if(!walking&&body.linkage)body.linkage.house.add(driver)
  if(!walking&&body.rearFrame)body.rearFrame.add(driver)
@@ -6694,6 +6694,15 @@ function rollVehicle(root,distance,steer=0,turn=0){
   const travel=dir*distance/scale+turn*m.position.x
   if(belt&&m.userData.corner){moveRtvBelt(m,travel+turn*m.userData.corner);continue}
   if(belt){moveBelt(m,travel);continue}
+  if(m.userData.caster){
+   // Swivel into the local direction of travel, including an in-place spin.
+   const lateral=-turn*m.position.z
+   if(Math.abs(travel)+Math.abs(lateral)>1e-6){
+    m.rotation.y=Math.atan2(lateral,travel)
+    m.children[0].rotation.x-=Math.hypot(travel,lateral)/radius
+   }
+   continue
+  }
   if(front)m.rotation.y=steer*.46
   m.children[0].rotation.x-=travel/radius
  }
@@ -22833,6 +22842,65 @@ const farmRoad=buildFarmRoad()
 const kits={loader:['Bucket','Pallet forks','Grapple'],rtv:[],excavator:[],truck:[],tractor:['DMC disc mower','RA rotary rake','BV round baler','Bucket','Snow blade','Grapple',towWrapper],garden:['Flower planter','Finish mower'],zero:['Mower deck'],track:['Mulcher','Bucket','Pallet forks','Bale spear','Grapple','Auger','Snow blade','Brush cutter','Trencher','Snow blower','Brush mower','Land leveler','Dozer blade']}
 kits.wheel=kits.track
 function cyclesLoaderTools(){return kits[kind]===kits.track||kind==='loader'}
+function zeroTurn(t,i){
+ const pro=i===10,trim=0x383f43
+ if(pro)t.scale.setScalar(1.16)
+ B(black,0,.34,.28,.86,.17,1.57,t)
+ B(orange,0,.55,.27,.86,.27,1.05,t)
+ B(trim,0,.39,-.47,.69,.055,.68,t)
+ for(let k=0;k<6;k++)B(black,0,.424,-.32-k*.08,.6,.014,.03,t)
+ // Contoured seat, lap bars and rear engine behind the operator.
+ B(black,0,.72,.085,.60,.12,.56,t)
+ B(black,0,1.02,.366,.59,.67,.124,t).rotation.x=.13
+ for(let k=0;k<5;k++)B(trim,0,.89+.079*k,.27+k*.01,.38,.062,.043,t)
+ B(black,0,.61,.848,.65,.41,.43,t)
+ part(round,trim,0,.84,.85,.395,.12,.395,t)
+ part(round,black,0,.91,.85,.35,.028,.35,t)
+ for(let k=-3;k<=3;k++)B(steel,k*.041,.927,.85,.011,.009,.19,t)
+ for(let j=0;j<5;j++)B(trim,0,.5+.055*j,1.073,.59,.018,.027,t)
+ B(orange,0,.415,1.098,.92,.105,.09,t)
+ badge(t,'Kubota',0,.786,1.069,.48)
+ for(const j of [-1,1]){
+  roadWheel(t,j*.6,.36,.52,.36,.32,false,orange)
+  const fork=roadWheel(t,j*.52,.15,-.88,.15,.118,true,orange).parent
+  fork.userData.caster=true
+  for(const side of [-1,1])beam(fork,black,side*.101,0,0,side*.101,.224,-.05,.038)
+  B(black,0,.22,-.05,.245,.049,.089,fork)
+  part(round,orange,j*.52,.42,-.88,.116,.18,.116,t)
+  beam(t,orange,j*.315,.34,-.4,j*.52,.433,-.88,.087)
+  B(orange,j*.53,.765,.305,.377,.10,.835,t)
+  B(orange,j*.53,.688,-.143,.373,.105,.217,t).rotation.x=-.72
+  B(black,j*.493,.82,.246,.177,.035,.49,t)
+  part(round,j===1?0xffc21f:black,j*.49,.863,.056,.077,.059,.077,t)
+  badge(t,pro?'Z724X':'Z232',j*.721,.766,.239,.45).rotation.y=j*Math.PI/2
+  beam(t,black,j*.36,.55,-.055,j*.358,1.015,-.262,.043)
+  beam(t,trim,j*.358,1.015,-.262,j*.082,1.04,-.27,.052)
+  if(pro){
+   B(black,j*.342,.964,.154,.104,.068,.363,t)
+   B(black,j*.342,.891,.284,.055,.162,.059,t)
+  }
+  B(black,j*.438,1.316,.622,.062,1.352,.077,t)
+  beam(t,black,j*.438,1.964,.622,j*.333,2.067,.622,.063)
+  wheel(j*.44,1.38,.62,.11,.092,t,steel)
+ }
+ B(black,0,2.067,.622,.694,.063,.077,t)
+}
+function mowerDeck(a){
+ // The curved spindle housings sit between the drive tyres and caster forks.
+ B(orange,0,.145,0,1.13,.152,.635,a)
+ for(const j of [-1,1]){
+  part(round,orange,j*.505,.145,0,.659,.152,.659,a)
+  part(round,black,j*.505,.23,0,.261,.034,.261,a)
+  part(round,steel,j*.505,.255,0,.092,.029,.092,a)
+  B(orange,j*.39,.143,-.332,.083,.113,.127,a)
+  wheel(j*.39,.084,-.386,.114,.119,a)
+ }
+ B(black,0,.096,-.321,1.096,.048,.028,a)
+ B(black,.87,.156,0,.32,.058,.424,a).rotation.z=-.31
+ badge(a,'Kubota',0,.163,-.321,.416).rotation.y=Math.PI
+ batchDetails(a)
+ return a
+}
 function vehicle(i,vintage=false){
  if(i===0){const m=m7174();S.add(m);return m}
  let kind=machines[i][5],t=group()
@@ -22852,11 +22920,7 @@ function vehicle(i,vintage=false){
  B(white,j*.55,2.99,1.68,.28,.13,.08,a)}
  if(i!==4){B(black,.72,2.16,-.66,.14,1.6,.14,a);B(0xffac18,.72,3.3,1,.17,.24,.17,a)}
  }else if(kind==='zero'){
- B(orange,0,.45,.24,1.16,.4,1.75,t);B(black,0,.87,.42,.77,.88,.22,t);B(black,0,.7,.08,.76,.12,.64,t)
- for(let j of [-1,1]){
- roadWheel(t,j*.6,.36,.52,.36,.32,false,orange);roadWheel(t,j*.53,.14,-.78,.14,.13,true,steel)
- B(black,j*.48,1.28,.7,.07,1.6,.08,t);B(black,j*.38,.89,-.23,.05,.54,.05,t)}
- B(black,0,2.05,.7,1,.08,.08,t);if(i===10)t.scale.setScalar(1.16)
+ zeroTurn(t,i)
  }else if(kind==='track'){
  svlLoader(t,machines[i][0])
  }else{
@@ -23005,6 +23069,7 @@ let vineVertical=true,vineHeight=1.55
 function implement(k){
  if(k===towWrapper)return mobileWrapper()
  let a=group()
+ if(k==='Mower deck')return mowerDeck(a)
  if(k===vineTool)return buildVineTrimmer(a)
  if(loaderModel(k,a))return a
  if(k.startsWith('RA')){
@@ -23075,8 +23140,8 @@ function mount(k,obj){
  queued=false;active=false;name=k;tool=k?(obj||(idx===23&&k==='Snow blade'?rtvPlow():idx===0&&k==='Grapple'?m7Grapple():implement(k))):null
  if(tool){player.add(tool);tool.traverse(m=>{if(m.isMesh)m.castShadow=true});tool.rotation.y=0
   tool.rotation.set(0,0,0)
-  tool.scale.setScalar(loader?body.children[0].scale.x:kind==='rtv'?.8:1)
-  tool.position.set(0,k===vineTool||tool.mobile?0:.22,tool.mobile?5.43:kind==='rtv'?-2.05:loader?-3.35*tool.scale.x:kind==='tractor'?3.4:kind==='garden'?1.72:kind==='zero'?-.24:-2.35)}
+  tool.scale.setScalar(kind==='zero'?body.scale.x:loader?body.children[0].scale.x:kind==='rtv'?.8:1)
+  tool.position.set(0,k===vineTool||tool.mobile?0:kind==='zero'?.07:.22,tool.mobile?5.43:kind==='rtv'?-2.05:loader?-3.35*tool.scale.x:kind==='tractor'?3.4:kind==='garden'?1.72:kind==='zero'?-.24*tool.scale.x:-2.35)}
 }
 function choose(i){
  if(inspection)endInspection()
@@ -23548,7 +23613,9 @@ function advance(dt){
  }else if(frontControls()){
   p.y=projects.floorHeight(p.x,p.z)
   loaderStep(dt,a)
- }else if(tool){tool.position.y=active?0:.25
+ }else if(tool){
+ if(kind==='zero')tool.position.y=T.MathUtils.damp(tool.position.y,active?0:.07,14,dt)
+ else tool.position.y=active?0:.25
  if(active){let q=tool.getWorldPosition(new T.Vector3());work(q.x,q.z,a,travel>.001*dt?dt:0)
  if(name==='Mulcher')tool.getObjectByName('Forestry drum').rotation.x-=dt*39
  if(name.startsWith('RA'))tool.children.forEach(g=>{if(g.name==="rotor")g.rotation.y+=Math.sign(g.position.x)*dt*4})}}
@@ -24002,14 +24069,15 @@ const standardShade={geometry:shade.geometry,material:shade.material}
 // One soft ambient contact patch per vehicle, with denser ground contact
 // under the track runs or the four tires. Sun shadows still follow the light.
 function fitVehicleShade(i){
- const m7=i===0,track=i>=5&&i<=7
- if(!m7&&!track){
+ const m7=i===0,track=i>=5&&i<=7,mower=i===9||i===10
+ if(!m7&&!track&&!mower){
   Object.assign(shade,standardShade)
   shade.scale.set(3.4,.025,5.3);shade.position.y=.21;shade.rotation.x=0
   return
  }
  const width=4.5,depth=6,cache=fitVehicleShade.cache??=new Map()
- if(!cache.has(m7)){
+ const footprint=mower?'mower':m7?'tractor':'track'
+ if(!cache.has(footprint)){
   const a=document.createElement('canvas')
   a.width=144;a.height=192
   const ctx=a.getContext('2d')
@@ -24020,17 +24088,21 @@ function fitVehicleShade(i){
    gradient.addColorStop(1,'rgba(17,15,12,0)')
    ctx.fillStyle=gradient;ctx.fillRect(-1,-1,2,2);ctx.restore()
   }
-  patch(0,0,1.82,m7?2.91:2.26,.49)
+  if(mower)patch(0,0,1.09,1.36,.64)
+  else patch(0,0,1.82,m7?2.91:2.26,.49)
   for(const side of [-1,1]){
-   if(m7){
+   if(mower){
+    patch(.6*side,.52,.28,.48,.84)
+    patch(.52*side,-.88,.16,.24,.78)
+   }else if(m7){
     patch(1.1*side,1.1,.705,.94,.84)
     patch(1.02*side,-1.5,.6,.745,.78)
    }else patch(.88*side,0,.51,1.74,.85)
   }
-  cache.set(m7,new T.MeshBasicMaterial({map:new T.CanvasTexture(a),transparent:true,depthWrite:false}))
+  cache.set(footprint,new T.MeshBasicMaterial({map:new T.CanvasTexture(a),transparent:true,depthWrite:false}))
  }
  shade.geometry=fitVehicleShade.plane??=new T.PlaneGeometry(width,depth)
- shade.material=cache.get(m7);shade.rotation.x=-Math.PI/2
+ shade.material=cache.get(footprint);shade.rotation.x=-Math.PI/2
  shade.scale.setScalar(body.scale.x);shade.position.y=.126
 }
 let sky=new T.Mesh(new T.SphereGeometry(650,48,24),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 v;float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y);}float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n2(p);p=p*2.03+vec2(11.7,5.3);a*=.5;}return s;}void main(){vec3 d=normalize(v);float h=clamp(d.y,0.,1.);vec3 c=mix(vec3(.99,.88,.67),vec3(.115,.42,.81),smoothstep(-.1,.46,d.y));float a=max(dot(d,normalize(vec3(80.,100.,40.))),0.);vec2 uv=d.xz/(d.y+.30);float cl=fbm(vec2(uv.x*.8+1.7,uv.y*3.2+9.2));float cn=fbm(uv*6.0+vec2(4.1,2.3));cl=smoothstep(.58,.74,cl)*smoothstep(.42,.7,cn)*smoothstep(.05,.22,d.y);c=mix(c,vec3(1.,.97,.92),cl*.32);c+=vec3(1.,.8,.44)*(.3*pow(a,30.)+pow(a,1800.));gl_FragColor=vec4(c,1.);}' }))
