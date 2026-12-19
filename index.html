@@ -135,6 +135,11 @@ body.rabbitRun>:not(canvas,#rabbitHud,#touchPad),.rabbitRun #touchPad>:not(#thum
 #rabbitJob{margin:6px 0;width:100%}
 @media(max-width:620px){#rabbitHud #rabbitLeave{top:auto;bottom:max(20px,env(safe-area-inset-bottom))}#rabbitStrip{padding:9px 12px}#rabbitBest{font-size:11px}#rabbitHint{font-size:12px}}
 @media(max-height:500px){#rabbitStrip{padding:5px 12px;top:5px}#rabbitTrack{margin:3px 0}#rabbitResult{padding:6px 12px;bottom:5px}#rabbitScore{margin:1px 0 4px}}
+#rabbitFilm{position:absolute;bottom:max(6%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#102e2eef;border:1px solid #ffffff40;border-radius:14px;padding:10px 16px;white-space:nowrap}
+#rabbitFilm b{font-size:12px;letter-spacing:1.1px;color:#ffb692;margin-right:10px}
+#rabbitFilm b:before{content:'●';color:#ff524c;margin-right:6px}
+#rabbitHud:has(#rabbitFilm:not([hidden])) #rabbitStrip,body:has(#rabbitFilm:not([hidden])) #thumbstick{visibility:hidden}
+@media(max-width:620px){#rabbitFilm{top:max(12px,env(safe-area-inset-top));bottom:auto;font-size:13px}#rabbitFilm b{display:block;margin:0 0 4px}}
 </style>
 <div id="rabbitHud" hidden>
  <button id="rabbitLeave" title="Return to farm (Esc)">Exit</button>
@@ -142,6 +147,7 @@ body.rabbitRun>:not(canvas,#rabbitHud,#touchPad),.rabbitRun #touchPad>:not(#thum
   <div><strong>Cottontail Run</strong><span id="rabbitBest"></span><b id="rabbitTime"></b></div>
   <div id="rabbitTrack"><div id="rabbitFill"></div></div><span id="rabbitHint"></span>
  </div>
+ <div id="rabbitFilm" hidden><b>CODY MC</b><span id="rabbitLine"></span></div>
  <div id="rabbitResult" role="status" hidden>
   <strong id="rabbitOutcome"></strong><div id="rabbitScore"></div>
   <button id="rabbitAgain">Try again</button><button id="rabbitReturn">Back to farm</button>
@@ -20614,6 +20620,32 @@ function lotFilms(){
  },state:()=>({phase,job,drone,rotors,g,duck,pop,phone,stick,pickup,pending,clock})}
 }
 
+// Copy the rig and shared meshes only. Phones, repair tools, name tags,
+// route controllers and seated poses stay with their owners in the game.
+function filmingDouble(parent,person){
+ const g=group(parent),src=person.g,rig=src.userData
+ g.name=person.title
+ function joint(from,parent){
+  const j=group(parent);j.position.copy(from.position)
+  for(const m of from.children)if(m.isMesh)j.add(m.clone(false))
+  return j
+ }
+ const torso=joint(rig.torso,g),head=joint(src.head,torso)
+ const arms=rig.arms.map(a=>joint(a,torso)),legs=rig.legs.map(a=>joint(a,g))
+ return {g,head,torso,arms,legs,name:person.title.split(' ')[0]}
+}
+function cameraDrone(root,name){
+ const source=filming.state(),drone=group(root),blades=[]
+ drone.name=name
+ for(const child of source.drone.children){
+  if(!child.isMesh)continue
+  const copy=child.clone(false)
+  drone.add(copy)
+  if(source.rotors.includes(child))blades.push(copy)
+ }
+ return {drone,blades}
+}
+
 </script><script>
 // A separate exhibition ring. Match scores and the two long logs stay here.
 function timberDuel(){
@@ -23585,20 +23617,6 @@ function lisaConcert(solo){
   mesh.material=bulbs.get(color)
   return mesh
  }
- // Copy the rig and shared meshes only. Phones, repair tools, name tags,
- // route controllers and seated poses stay with their owners in the game.
- function performer(parent,person){
-  const g=group(parent),src=person.g,rig=src.userData
-  g.name=person.title
-  function joint(from,parent){
-   const j=group(parent);j.position.copy(from.position)
-   for(const m of from.children)if(m.isMesh)j.add(m.clone(false))
-   return j
-  }
-  const torso=joint(rig.torso,g),head=joint(src.head,torso)
-  const arms=rig.arms.map(a=>joint(a,torso)),legs=rig.legs.map(a=>joint(a,g))
-  return {g,head,torso,arms,legs,name:person.title.split(' ')[0]}
- }
  function wardrobe(actor,color){
   const {torso,arms,name}=actor
   const band=name==='Jen'?0x97213e:color
@@ -23671,14 +23689,14 @@ function lisaConcert(solo){
  function makeShow(){
   const root=group(),sign=marquee(root)
   root.name='Lisa Knows Every Part · Company'
-  const lisa=performer(root,record)
+  const lisa=filmingDouble(root,record)
   wardrobe(lisa,amber)
   const mouth=part(oval,0x59172b,0,-.091,-.165,.046,.021,.008,lisa.head)
   const pencil=B(gold,.194,.12,-.01,.021,.329,.021,lisa.head);pencil.rotation.x=.54
   const mic=microphone(lisa)
   const lineup=['Jen','Amy','Greta','Karen','Natasha','Tanya','Cody','Duane','Cory','Brian','Rob','Jason','Reid','Jared','Frasier','Miguel','Quentin','Alan','Travis','Adrien','Danton','Glen','Greg']
   const cast=lineup.map((name,i)=>{
-   const actor=performer(root,staff.find(s=>s.title.split(' ')[0]===name))
+   const actor=filmingDouble(root,staff.find(s=>s.title.split(' ')[0]===name))
    const color=plus[i%6]
    if(i<6)wardrobe(actor,color)
    if(!i)actor.axe=guitar(actor.torso)
@@ -23694,11 +23712,7 @@ function lisaConcert(solo){
    return actor
   })
   // Keep the field camera, props and any in-progress film job untouched.
-  const source=filming.state(),drone=group(root)
-  drone.name='Cody’s concert drone'
-  const rotors=source.rotors.map(m=>source.drone.children.indexOf(m))
-  for(const child of source.drone.children)if(child.isMesh)drone.add(child.clone(false))
-  const blades=rotors.map(i=>drone.children[i])
+  const {drone,blades}=cameraDrone(root,'Cody’s concert drone')
   // Lit cones have a soft, transparent foot and a bright narrow source.
   const cones=[]
   for(let i=0;i<6;i++){
@@ -24901,10 +24915,11 @@ function lotRabbit(){
  const panel=el('rabbitHud'),record='hayDays.rabbit.best.v1'
  const rig=new T.Group(),a=rig.position,b=hare.position,bed=new T.Vector3(),jumpFrom=new T.Vector3(),eye=new T.Vector3()
  const xMin=-7,xMax=7,zMin=66,zMax=96,limit=35
- let arena,ring,marker,mode='',previous,elapsed,age,progress,hop,vx,vz,dx,dz,turn,rounds=0,best=0
+ let arena,ring,marker,film,mode='',previous,elapsed,age,progress,hop,vx,vz,dx,dz,turn,rounds=0,best=0
  try{best=Number(localStorage.getItem(record))||0}catch{}
  function setup(){
   arena=group();arena.name='Cottontail Run';arena.add(rig)
+  film=rabbitFilm(arena,hare,shadow)
   const cab=vehicle(11),rider=person(undefined,true)
   rig.add(cab,rider);rider.position.set(-.339,.416,-.109);rider.scale.setScalar(.731)
   for(const limb of [...rider.userData.legs,...rider.userData.arms])limb.rotation.x=1.12
@@ -24944,6 +24959,7 @@ function lotRabbit(){
    document.body.classList.toggle('rabbitRun',true)
   }
   document.activeElement?.blur()
+  film.reset()
   clearInput();arena.visible=ring.visible=true
   panel.hidden=false;el('rabbitLeave').hidden=false;el('rabbitResult').hidden=true;el('rabbitStrip').hidden=false
   mode='ready';elapsed=age=progress=hop=vx=vz=turn=0
@@ -24956,6 +24972,7 @@ function lotRabbit(){
  function exit(){
   if(!mode)return
   mode='';clearInput();arena.visible=false;panel.hidden=true
+  film.restore()
   player.visible=previous.player;contractor.g.visible=previous.plow
   lens(previous.fov);hare.scale.setScalar(1);idle(time)
   document.body.classList.toggle('rabbitRun',false)
@@ -25034,15 +25051,23 @@ function lotRabbit(){
   const axis=(k,arrow)=>Number(!!(keys['Key'+k]||keys['Arrow'+arrow]))
   const x=thumb.x||axis('D','Right')-axis('A','Left'),z=-thumb.y||axis('S','Down')-axis('W','Up')
   if(mode==='ready'&&(x||z))mode='run'
-  if(mode==='run')drive(dt,x,z)
+  if(mode==='run'){
+   if(!film.playing())drive(dt,x,z)
+   film.update(dt,elapsed,a)
+  }
   const win=mode==='caught',done=win||mode==='miss'
   if(done)el('rabbitResult').hidden=age<(win?.85:0)
   el('rabbitTime').textContent=(limit-elapsed).toFixed(1)+' s'
   el('rabbitFill').style.width=(progress*100)+'%'
-  marker.visible=!done
+  marker.visible=!done&&!film.playing()
   marker.position.set(b.x,2.19+.12*Math.sin(age*5),b.z)
   marker.rotation.x=-.68
   motor?.(mode==='run'?Math.hypot(vx,vz):0)
+  if(film.playing()){
+   pose(Math.max(0,Math.sin(age*7))*.26,age)
+   film.camera()
+   return
+  }
   pose(mode==='run'?Math.abs(Math.sin(hop)):0,age)
   // Screen-relative steering. Fit both targets even on a narrow phone.
   const dist=Math.max(11,Math.abs(a.z-b.z)*1.48+6,(Math.abs(a.x-b.x)+6)*1.41/C.aspect)
@@ -25062,6 +25087,131 @@ function lotRabbit(){
  }
  idle(0)
  return {start,exit,key,idle,draw,active:()=>!!mode}
+}
+
+// Film the chase with the same models as the concert. The dealership crew
+// can be mid-flight or in the Maverick when the player opens the minigame.
+function rabbitFilm(arena,hare,shadow){
+ const source=filming.state(),root=group(arena)
+ const {g,head,torso,arms,legs}=filmingDouble(root,staff.find(n=>n.g===source.g))
+ const phone=source.phone.clone()
+ arms[0].add(phone);phone.visible=true
+ const {drone,blades}=cameraDrone(root,'Cody’s rabbit drone')
+ const q=g.position,b=hare.position,d=drone.position
+ const floor=group(root),dust=group(root),badge=caption(g,'● REC   CODY MC',2.5,3.2,'#a5221c')
+ const note=el('rabbitFilm'),line=el('rabbitLine')
+ const pi=Math.PI,fade=T.MathUtils.smoothstep,clamp=T.MathUtils.clamp
+ const launch=1.5,hit=.95,duration=2.05
+ const close=new T.Vector3(),landing=new T.Vector3(),takeoff=new T.Vector3()
+ const puff=new T.IcosahedronGeometry(1,0)
+ const dirt=new T.MeshBasicMaterial({color:0xd7b48b,transparent:true,depthWrite:false})
+ for(let i=0;i<14;i++){
+  const part=new T.Mesh(puff,dirt)
+  dust.add(part)
+ }
+ g.name='Cody Mc · rabbit shoot'
+ shadow(g,.42,.32);shadow(floor,.38,.29)
+ drone.scale.setScalar(1.18)
+ root.traverse(m=>{if(m.isMesh&&!m.material.transparent)m.castShadow=true})
+ let clip,heading,rolling,visibility
+ function reset(){
+  if(!visibility)visibility={cody:source.g.visible,drone:source.drone.visible}
+  source.g.visible=source.drone.visible=false
+  clip=-1;rolling=false
+  root.visible=drone.visible=floor.visible=dust.visible=false
+  note.hidden=true
+  q.set(-8.1,.09,81)
+ }
+ function restore(){
+  source.g.visible=visibility.cody;source.drone.visible=visibility.drone
+  visibility=null;note.hidden=true
+ }
+ function run(dt,t,car){
+  // Run in from the west row, then keep the phone trained on the rabbit.
+  const toX=clamp(b.x-2.3,-7.8,6),toZ=b.z+1.8
+  const dx=toX-q.x,dz=toZ-q.z,len=Math.hypot(dx,dz)
+  const step=Math.min(len,dt*12)
+  if(len>0){q.x+=step*dx/len;q.z+=step*dz/len}
+  const gap=Math.hypot(q.x-car.x,q.z-car.z)
+  if(gap<2.6)q.x=car.x+(q.x<car.x?-1:1)*Math.sqrt(2.6**2-(q.z-car.z)**2)
+  const stride=Math.min(1,step/Math.max(.001,dt*6))*Math.sin(t*18)
+  legs[0].rotation.x=.81*stride;legs[1].rotation.x=-.81*stride
+  torso.position.y=.85+.068*Math.abs(stride)
+  g.rotation.y=Math.atan2(q.x-b.x,q.z-b.z)
+  head.rotation.x=-.15;torso.rotation.x=-.085
+  arms[0].rotation.x=1.78*fade(t,.1,.58)
+  arms[1].rotation.z=.08;arms[1].rotation.x=.61*stride
+ }
+ function update(dt,t,car){
+  if(!t)return
+  root.visible=true
+  badge.visible=clip<0
+  const fly=t>=.48
+  drone.visible=floor.visible=fly
+  if(clip<0){
+   run(dt,t,car)
+   const u=fade(t,.48,launch)
+   d.set(q.x+(b.x+.44-q.x)*u,1.55+Math.sin(u*pi)*1.52+.26*u,q.z+(b.z-1.52-q.z)*u)
+   drone.rotation.set(-.18,Math.atan2(d.x-b.x,d.z-b.z),.09,'YXZ')
+   if(t>=launch){
+    clip=0;takeoff.copy(d);heading=hare.rotation.y
+    landing.set(b.x+.14,.217,b.z-1.3)
+    badge.visible=false
+    line.textContent='Just a little closer…'
+    note.hidden=false
+   }
+  }else if(clip<duration){
+   // Close-up from the field side. Hold the chase clock and controls while
+   // the drone dips for the whiskers, clips the ground and bounces away.
+   const old=clip
+   clip=Math.min(duration,clip+dt)
+   const u=clamp(clip/hit,0,1),fall=fade(clip,.55,hit),after=Math.max(0,clip-hit)
+   const flip=fade(clip,.78,1.34),reaction=fade(clip,hit,1.26)
+   d.lerpVectors(takeoff,landing,u)
+   d.y=landing.y+(takeoff.y-landing.y)*(1-u*u)+.22*Math.sin(pi*flip)+.34*Math.abs(Math.sin(after*9))*Math.exp(-after*3.4)
+   d.z+=.56*Math.sin(u*pi)-.38*reaction
+   drone.rotation.set(-.16-.71*fall+(pi+.87)*flip,pi+.65*flip,-.17*fall+.64*Math.sin(flip*pi),'YXZ')
+   if(old<hit&&clip>=hit){
+    motor?.effect('clang',.4)
+    line.textContent='Got the whiskers. Lost the drone.'
+    dust.position.copy(landing)
+   }
+   if(old<1.3&&clip>=1.3)motor?.effect('thud',.2)
+   dust.visible=after>0&&after<.55
+   if(dust.visible){
+    dirt.opacity=.82*(1-after/.55)
+    dust.children.forEach((m,i)=>{
+     const r=after*(1.2+i%4*.52)
+     m.position.set(Math.cos(i*2.4)*r,Math.max(0,after*(2+i%3)-7*after**2),r*Math.sin(i*2.4))
+     m.scale.setScalar(.045+after*.18)
+    })
+   }
+   legs[0].rotation.x=legs[1].rotation.x=0;torso.position.y=.85
+   arms[1].rotation.set(2.55*reaction,0,.5*reaction)
+   arms[0].rotation.x=1.69-.22*reaction
+   head.rotation.x=-.18-.12*reaction
+   hare.rotation.y=-1.04-.6*reaction
+   if(clip>=duration){hare.rotation.y=heading;note.hidden=true}
+  }else{
+   run(dt,t,car)
+  }
+  if(fly){
+   if(clip<hit){
+    const spin=t-.48+Math.max(0,clip)
+    blades.forEach((m,i)=>m.rotation.y=(i%2?1:-1)*spin*49)
+   }
+   floor.position.set(d.x,0,d.z)
+  }
+  rolling=clip>=0&&clip<duration
+ }
+ function camera(){
+  const distance=Math.max(4.05,5.26/C.aspect)+.58*(1-fade(clip,0,.87))
+  lens(49)
+  close.set(b.x-.22,1.02,b.z-.08)
+  C.position.set(b.x+distance,1.26+.085*distance,b.z+.14)
+  C.lookAt(close)
+ }
+ return {reset,restore,update,camera,playing:()=>rolling}
 }
 
 </script><script>
