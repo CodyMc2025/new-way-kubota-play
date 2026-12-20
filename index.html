@@ -169,6 +169,7 @@ body.rabbitRun>:not(canvas,#rabbitHud,#touchPad),.rabbitRun #touchPad>:not(#thum
   <button id="touchJobs" data-click="jobs">Jobs</button><button data-click="phone">FieldNET</button>
   <button data-key="Digit0">Demo yard</button><button data-key="Digit3" data-shift="1">Flying car</button>
   <button data-key="Digit0" data-shift="1">Log duel</button><button data-key="Digit3">Bale wrapper</button>
+  <button data-key="BracketLeft">Square baler</button><button data-key="BracketRight">Riding centre</button>
   <button data-key="KeyR">Return to yard</button><button data-key="KeyY">Repair yard</button>
   <button data-click="watchStart">Watch staff</button><button data-click="toSong">Lisa live</button>
   <button data-key="KeyF">Talk / Borrow</button><button data-key="F8">Snowfall</button>
@@ -3886,13 +3887,13 @@ function buildYard() {
  parked(3,-13.6,45,3.08,true)
  for(let j=0;j<4;j++)parked(4,-43,53+j*3.48,1.69,true,'Bucket',j===0)
  for(let j=0;j<8;j++)parked(9+j%2,-39.2+j*2.9,44+Math.abs(3.5-j)*.95,pi+(j-3.5)*.16)
- parked(5,-46.4,98.4,2.39);parked(6,-52.8,78.2,1.86);parked(7,-52.4,73.5,1.78);parked(8,-52.5,68.6,2.04)
- parked(5,-3.5,-28.7,1.4);parked(5,-8.65,-77.96,.57)
- parked(2,-30.46,-47,3.05,true);parked(3,-26.21,-47,3.06,true);parked(7,-22.46,-47,3.08)
+ parked(5,-46.4,98.4,2.39,false,'Dozer blade');parked(6,-52.8,78.2,1.86,false,'Brush cutter');parked(8,-52.5,68.6,2.04,false,'Brush mower')
+ parked(5,-3.5,-28.7,1.4,false,'Snow blower')
+ parked(2,-30.46,-47,3.05,true);parked(3,-26.21,-47,3.06,true)
  // Bake a single static copy of each stock configuration. Each display keeps
  // its own transform for impacts and service. Boarding builds the moving model.
  const stockUpdates=[]
- function stockRow(id,x,z,count,spacing,yaw,attachment,first=0){
+ function stockRow(id,x,z,count,spacing,yaw,attachment,first=0,bayX=x){
    const sample=vehicle(id)
    if(attachment){
      const head=implement(attachment)
@@ -3932,7 +3933,7 @@ function buildYard() {
    for(let i=0;i<count;i++){
      const g=inventory(group(),id)
      units.push(g)
-     g.userData.dealerBay=[id,first?12:x,z,i+first].join('/')
+     g.userData.dealerBay=[id,bayX,z,i+first].join('/')
      g.userData.stockScale=sample.scale.x
      g.userData.attachment=attachment
      g.userData.hitBox=id<5?[1.54,attachment?4.55:2.4]:[1.23,2.95]
@@ -3955,14 +3956,18 @@ function buildYard() {
    }
    sync();stockUpdates.push(sync)
  }
- stockRow(5,-49,109,11,3.65,0,'Bucket')
- stockRow(7,-30,97,5,3.6,pi,'Pallet forks')
+ // Retain original bay keys for sales and saves, with open lanes between demos.
+ for(const [bay,head] of [[0,'Mulcher'],[2,'Auger'],[4,'Trencher'],[6,'Land leveler'],[10,'Bucket']])
+  stockRow(5,-49+bay*3.65,109,1,0,0,head,bay,-49)
+ stockRow(7,-30,97,1,0,pi,'Snow blade')
+ stockRow(7,-15.6,97,1,0,pi,'Pallet forks',4,-30)
  stockRow(6,12,85,1,3.9,pi,'Grapple')
  stockRow(6,254,-65,5,3.9,pi,'Grapple')
- stockRow(0,12,97,5,4.65,0,'BV round baler')
+ stockRow(0,12,97,2,4.65,0,'BV round baler')
  stockRow(2,12,110,2,4.65,0,'RA rotary rake')
- stockRow(2,21.3,110,1,4.65,0,'DMC disc mower',2)
- stockRow(2,25.95,110,2,4.65,0,null,3)
+ stockRow(2,21.3,110,1,4.65,0,'DMC disc mower',2,12)
+ stockRow(2,25.95,110,1,4.65,0,null,3,12)
+
  function excavator(x,z,a){
    const v=display(12,x,z,a+pi)
    v.g.position.y=0;v.g.userData.hitBox=[1.205,2.3]
@@ -4943,7 +4948,7 @@ function cropCircle(cx,cz,radius,green){
 </script><script>
 function autoReady(){
  active=false
- queued=!!name&&(/mower|mower deck|^RA |^BV /i.test(name))
+ queued=!!name&&(name===squareTool||/mower|mower deck|^RA |^BV /i.test(name))
 }
 function restoreYard(){
  unload();impacts.reset();west.shed.load();save();say('Yard restored · Pivot repaired')
@@ -4967,12 +4972,13 @@ function refreshDrive(){
  if(lifting.includes(name))hint='Space lift · Release near pickup bed or wrapper'
  if(kind==='excavator')hint='Space dig · M dump'
  if(working)hint=working==='Cutting'?'Fresh cut':'Windrow formed'
- if(active&&name?.startsWith('BV'))hint='Follow windrows'
+ if(active&&(name===squareTool||name?.startsWith('BV')))hint='Follow windrows'
  readout.classList.toggle('live',!!working||active)
  el('monitorTitle').textContent=body?.linkage?'Bucket · '+Math.round(body.linkage.load/24*100)+'%':name||'No attachment'
  el('monitorStatus').textContent=state.toUpperCase()
  el('monitorHelp').textContent=hint
  el('monitorUnits').textContent=mowing?Math.round(harvest*4).toLocaleString()+' m² cut':name?.startsWith('RA')?Math.round(raked*4).toLocaleString()+' m² raked':name?.startsWith('BV')?(baleSeconds*fill/baleCapacity).toFixed(1)+' / 4.0 s  ·  '+Math.floor(fill/baleCapacity*100)+'% full':name==='Mulcher'?trees+' trees':/Snow|Bucket|V-plow/.test(name)?winter.percent()+'% cleared':''
+ if(!walking&&name===squareTool)squareMonitor(tool)
  if(!walking&&tool?.mobile)visitors.readout()
  if(!walking&&frontControls()){
   const fill=Math.round((tool.userData.fill||0)/12*100)
@@ -5091,8 +5097,18 @@ function unitCard(v){
  if(!v||lastUnit===v)return
  lastUnit=v
  const [model,hp,,,,category]=machines[v.g.userData.unit]
+ if(v.g.userData.unit===guestTractor){
+  card.innerHTML='<b>DENNIS DIRTWORX　/　TRIBUTE</b><h2>John Deere 690 P-Tier</h2><div>Guest excavator · 69,300 kg</div><p>347 kW · 13.88 m max reach</p><small>T changes tools · H for help</small>'
+  return
+ }
  if(v.g.userData.unit===13){
   card.innerHTML='<b>NEW WAY KUBOTA　/　FIELD SERVICE</b><h2>Mobile service truck</h2><div>Lethbridge　'+serviceNumbers.lethbridge+'</div><p>Brooks　'+serviceNumbers.brooks+'</p><small>Shift+I follows Reid on field calls.</small>'
+  return
+ }
+ if(v.g.userData.unit===euroTracked||v.g.userData.unit===euroWheeled){
+  const l=(v.body||v.g).linkage
+  const spec=v.g.userData.unit===euroTracked?'Tracked · 14,640 kg · 78.5 kW':'Wheeled · 11–12.8 t · 80 kW'
+  card.innerHTML='<b>KUBOTA　/　EUROPE</b><h2>'+l.model+'</h2><div>'+spec+'</div><p>NOX · '+noxHeads[l.nox.index]+'</p><small>T to switch tools · H for controls</small>'
   return
  }
  if(v.g.userData.unit===22){
@@ -5126,67 +5142,58 @@ const lifting=['Pallet forks','Bale spear','Grapple']
 let cargo=null,lastMark=null
 function loaderModel(k,g){
  if(k==='Snow blower'||k==='Snow pusher')return winterHead(k,g)
- if(k==='Dozer blade'){
-  for(let i=0;i<5;i++){
-   const a=(i-2)*.24
-   B(orange,0,.63+Math.sin(a),Math.cos(a)-1,3.18,.26,.12,g).rotation.x=-a
-  }
-  for(const s of [-1,1]){
-   B(black,s*1.55,.6,-.13,.11,1.13,.4,g)
-   beam(g,steel,s*1.35,.84,0,s*.65,.38,.73,.12)
-  }
-  B(steel,0,.13,-.17,3.26,.19,.15,g)
-  for(let j=-5;j<=5;j++)B(black,j*.29,.15,-.26,.058,.058,.03,g)
-  batchDetails(g)
- }else if(k==='Land leveler'){
-  for(const s of [-1,1]){
-   B(orange,0,.27,s*.61,3.36,.4,.13,g)
-   B(black,s*1.6,.24,0,.13,.45,1.32,g)
-   beam(g,steel,s*1.5,.31,-.6,0,.61,.6,.12)
-  }
- }else if(k==='Pallet forks'){
-  // Open load guard, sliding heels and thin worn tips. Keep the original reach.
-  for(const y of [.24,.81,1.38])B(black,0,y,.21,1.95,y>1?.065:.14,.14,g)
-  for(let j=-4;j<=4;j++)B(black,j*.232,1.09,.21,Math.abs(j)===4?.09:.035,.6,.075,g)
-  for(const s of [-1,1]){
-   B(black,s*.92,.52,.21,.11,.62,.14,g)
-   B(black,s*.59,.48,.09,.14,.87,.13,g)
-   B(black,s*.59,.89,.17,.17,.09,.26,g)
-   B(black,s*.59,.09,-.62,.14,.085,1.44,g)
-   B(0x535b60,s*.59,.072,-1.46,.14,.045,.25,g).rotation.x=-.14
-  }
-  batchDetails(g)
- }else if(k==='Grapple'){
-  buildClaw(g)
- }else if(k==='Bale spear'){
-  B(black,0,.57,.21,1.95,1,.14,g)
-  B(steel,0,.78,-.65,.13,.13,1.86,g)
- }else if(k==='Auger'){
-  B(orange,0,1.34,.1,.63,.55,.59,g)
-  part(round,black,0,.66,0,.15,1.31,.15,g)
-  for(let j=0;j<25;j++)B(steel,0,j*.045,0,.62,.06,.12,g).rotation.y=j*.42
- }else if(k==='Trencher'){
-  B(orange,0,.63,0,.58,.7,.73,g)
-  B(black,0,.35,-.84,.37,.38,2,g).rotation.x=-.39
-  for(let j=0;j<9;j++)B(steel,0,j*.081,-1.68+j*.2,.52,.52,.1,g).rotation.x=-.39
- }else if(k==='Snow blade'){
-  B(orange,0,.55,0,3.25,1.02,.22,g).rotation.y=.26
-  B(steel,0,.1,0,3.3,.15,.32,g).rotation.y=.26
- }else return false
+ if(k==='Dozer blade'||k==='Land leveler')buildGradingHead(g,k==='Land leveler')
+ else if(k==='Pallet forks')palletCarriage(g)
+ else if(k==='Grapple')buildClaw(g)
+ else if(k==='Bale spear')haySpear(g)
+ else if(k==='Auger')buildPostAuger(g)
+ else if(k==='Trencher')buildTrencher(g)
+ else if(k==='Snow blade')snowTripBlade(g)
+ else return false
  return true
+}
+// Measure the load in world space so lift, curl and travel all contribute
+// to its velocity. Ignore discontinuities from warps and machine changes.
+let heldMotion
+function measureLoad(dt){
+ const h=heldMotion
+ if(h?.load!==cargo||!dt)return
+ cargo.getWorldPosition(h.point)
+ if(h.point.distanceTo(h.last)<1.5)h.velocity.subVectors(h.point,h.last).divideScalar(dt).clampLength(0,9)
+ else h.velocity.set(0,0,0)
+ h.last.copy(h.point)
 }
 function unload(){
  if(!cargo)return
  S.attach(cargo)
- if(projects.logs.includes(cargo))projects.placeLog(cargo,cargo.position.x,cargo.position.z,player.rotation.y,true)
- else cargo.position.y=projects.floorHeight(cargo.position.x,cargo.position.z)
- cargo=null
+ const v=heldMotion?.load===cargo?heldMotion.velocity:new T.Vector3()
+ const q=cargo.position,floor=projects.floorHeight(q.x,q.z)
+ const axis=new T.Vector3(1,0,0).applyQuaternion(cargo.quaternion)
+ cargo.rotation.set(0,Math.atan2(-axis.z,axis.x),0)
+ if(cargo.motion){
+  q.y=Math.max(floor,q.y)
+  Object.assign(cargo.motion,{vx:v.x,vy:v.y,vz:v.z})
+ }else if(q.y>floor+.17||v.length()>1)projects.throwLoad(cargo,v)
+ else projects.placeLog(cargo,q.x,q.z,player.rotation.y,true)
+ heldMotion=cargo=null
 }
 function lift(){
- if(cargo){if(!projects.logs.includes(cargo)&&wrapper.transfer())return;say('Load released');return unload()}
- const q=tool.getWorldPosition(new T.Vector3())
- const loads=stock.concat(name==='Grapple'||name==='Pallet forks'?projects.logs:[],name==='Bale spear'?[]:props.filter(v=>v.type==='pallet'&&v.g.visible).map(v=>v.g))
- cargo=loads.find(g=>g.parent===S&&g.position.distanceTo(q)<2.45)
+ if(cargo){
+  if(cargo.motion&&!cargo.motion.square&&wrapper.transfer()){heldMotion=null;return}
+  say('Load released');return unload()
+ }
+ const spear=name==='Bale spear',local=new T.Vector3()
+ const loads=spear?stock:stock.concat(projects.logs,playerSquares,props.filter(v=>v.type==='pallet'&&v.g.visible&&!impacts.broken(v)).map(v=>v.g))
+ // Take the best aligned load between the tines, never one behind the cab.
+ let best=Infinity
+ for(const g of loads){
+  if(g.parent!==S||!g.visible)continue
+  tool.worldToLocal(local.copy(g.position))
+  const reach=g.motion?.radius??.68
+  if(Math.abs(local.x)>(spear?.84:1.16)||local.z>.19||local.z< -1.55-reach||Math.abs(local.y)>1.05)continue
+  const score=Math.hypot(local.x,local.z+.89,local.y)
+  if(score<best){cargo=g;best=score}
+ }
  if(!cargo&&tool.gripPose){
   tool.userData.toggleJaw=!tool.userData.toggleJaw
   return say('Grapple · Space near a log, bale or pallet to grab')
@@ -5196,12 +5203,46 @@ function lift(){
   const b=cargo.motion
   b.vx=b.vz=b.vy=b.spin=b.tilt=b.hub.rotation.z=0;b.hub.position.y=b.radius
  }
- tool.add(cargo);projects.stackLogs();cargo.position.set(0,.37,-.95);cargo.rotation.set(0,0,0)
- if(tool.gripPose)seatGrappleLoad(tool,cargo)
+ tool.add(cargo);projects.stackLogs();cargo.rotation.set(0,0,0)
+ const b=cargo.motion
+ if(tool.gripPose){
+  if(b?.square)cargo.position.set(0,.15,-.7)
+  else seatGrappleLoad(tool,cargo)
+ }else if(spear){
+  cargo.rotation.y=Math.PI/2
+  cargo.position.set(0,Math.max(.01,.83-b.radius),-.12-b.half)
+ }else{
+  const pallet=!b&&!projects.logs.includes(cargo)
+  tool.spread(b?.square?.225:pallet?.32:.474)
+  cargo.position.set(0,pallet?-.065:.09,b&&!b.square?-.091-b.radius:-.73)
+ }
+ heldMotion={load:cargo,last:cargo.getWorldPosition(new T.Vector3()),point:new T.Vector3(),velocity:new T.Vector3()}
  say('Load secured · Space to release')
 }
+// Use the actual tip height as the cut limit. Transfer only the material
+// removed from the mesh, and never spill onto protected equipment.
+function cutWithLoader(q,a,width,limit,amount,auger,leaveMark=true){
+ const x=q.x,z=q.z
+ if(q.y>projects.height(x,z)+.035)return
+ if(!projects.editable(x,z)){
+  if(leaveMark&&!inDemo(x,z)&&!(x>160&&x<260&&z>130&&z<205))earthwork(x,z,a)
+  return
+ }
+ const c=Math.cos(a),s=Math.sin(a)
+ let side=auger?2:2.34
+ if(!projects.editable(x+side*c,z-side*s))side=-side
+ const X=x+side*c,Z=z-side*s
+ if(!projects.editable(X,Z)||projects.height(X,Z)>2.12)return
+ const moved=projects.scrape(x,z,a,width,Math.max(-limit,q.y),amount)
+ if(moved<=0)return
+ const placed=projects.spill(X,Z,moved)
+ if(moved-placed>.00001)projects.spill(x,z,moved-placed)
+ const u=tool.userData
+ const dirt=cutWithLoader.dirt??=new T.Vector3()
+ dirt.set(X,projects.height(X,Z)+.42,Z)
+ u.clods=fallingSoil(dirt,u.clods||0,moved*.17)
+}
 function earthwork(x,z,a){
- if(name==='Auger')tool.rotation.y=time*5
  if(lastMark&&lastMark.position.distanceTo(new T.Vector3(x,0,z))<.46)return
  const g=group()
  g.position.set(x,0,z);g.rotation.y=a
@@ -5620,8 +5661,7 @@ function roundCount(){
  for(const g of stock)if(!g.starter)n++
  return n
 }
-function balePass(model,load,x,z,a,dt){
- if(!(dt>0)||roundCount()>=haulers.capacity)return load
+function collectWindrow(x,z,a){
  const s=Math.sin(a),c=Math.cos(a)
  let feeding=false
  // A windrow mesh represents a short strip. Keep feeding between its centre
@@ -5634,7 +5674,11 @@ function balePass(model,load,x,z,a,dt){
   if(r.qty>0)feeding=true
   if(along>=.56){r.m.removeFromParent();rows.splice(j,1)}
  }
- if(!feeding)return load
+ return feeding
+}
+function balePass(model,load,x,z,a,dt){
+ if(!(dt>0)||roundCount()>=haulers.capacity||!collectWindrow(x,z,a))return load
+ const s=Math.sin(a),c=Math.cos(a)
  load+=dt*baleCapacity/baleSeconds
  const gate=model.gate
  if(!openGates.has(gate))gate.rotation.x=-1.54*T.MathUtils.smoothstep(load/baleCapacity,.9,1)
@@ -6154,7 +6198,9 @@ function buildInteriors(){
  mower.g.userData.attachment='Mower deck'
  mower.tool=implement('Mower deck');mower.tool.position.set(0,.07,-.24);mower.g.add(mower.tool)
  outside(4,-11.4,29.25,[.92,1.33],[[-29.2,25.3],[-17,18.6]])
- outside(7,-11.4,32.75,[1.15,2.02],[[-32.55,25.35],[-28.95,16.6],[-29.7,15.1]])
+ const pusher=outside(7,-11.4,32.75,[1.15,2.02],[[-32.55,25.35],[-28.95,16.6],[-29.7,15.1]])
+ pusher.g.userData.attachment='Snow pusher'
+ pusher.tool=implement('Snow pusher');pusher.tool.position.set(0,.22,-2.35);pusher.g.add(pusher.tool)
  outside(0,-11.4,36.95,[1.61,2.32],[[-36.55,25.25],[-31,21]])
  buildShowroomOffices()
  buildRecordsRoom()
@@ -6694,6 +6740,8 @@ function inventory(g,i,reverse=false){
  return g
 }
 function specialVehicle(i,t,original=models.get(i)){
+ if(i===euroTracked||i===euroWheeled)return euroDigger(t,i)
+ if(i===guestTractor)return buildGuestTractor(t)
  if(i===12||i===22){
   const machine=digger(t,true)
   if(i===12)machine.scale.setScalar(.88)
@@ -6739,7 +6787,7 @@ function nearestUnit(){
 function blocked(x,z,r=.34){
  if(cellar.inside())return cellar.blocked(x,z)
  if(inRecords())return recordsBlocked(x,z,r)
- return x< -292||x>275||Math.abs(z)>210||walls.some(([l,h,b,t,v])=>x>l-r&&x<h+r&&z>b-r&&z<t+r&&(!v||v.g.visible&&!impacts.broken(v)))
+ return x< -292||x>275||z>210||z< -270||ridingCentre.blocks(x,z,r)||walls.some(([l,h,b,t,v])=>x>l-r&&x<h+r&&z>b-r&&z<t+r&&(!v||v.g.visible&&!impacts.broken(v)))
 }
 let verticalSpeed=0,padPressed=false
 // The yard shell faces +Z. A player-parked truck wraps it in a reversed group.
@@ -6965,7 +7013,7 @@ function unitTitle(v){
  if(v.g.userData.vintage||v.body?.userData.vintage)return vintageTitle
  const i=v.g.userData.unit
  if(v===angel)return 'Kubota Angel RTV'
- return (machines[i][5]==='truck'?'':'Kubota ')+machines[i][0]
+ return (i===guestTractor||machines[i][5]==='truck'?'':'Kubota ')+machines[i][0]
 }
 let duaneFabric
 function checkedShirt(parent,top,bottom,depth,height,y){
@@ -7259,7 +7307,7 @@ function showDriver(){
  }
  player.add(driver);driver.visible=true
  const [x,y,z,k]=walking?[0,.09,0,1]:idx<5?[0,1.37,.79,.81].map(n=>n*[1,1.13,.93,.89,.57][idx]):
- kind==='compact'?[0,.422,.51,.82]:kind==='zero'?[0,.2*body.scale.y,.12*body.scale.z,.78]:kind==='excavator'?[.53,1.45,.06,.8]:
+ idx===guestTractor?[1.08,2.04,-1.17,.84]:kind==='compact'?[0,.422,.51,.82]:kind==='zero'?[0,.2*body.scale.y,.12*body.scale.z,.78]:kind==='excavator'?[.53,1.45,.06,.8]:
  kind==='loader'?[0,1.16,.94,.75]:idx===14?[.45,1.64,-3.18,.71]:idx===13?[-.49,.91,-.77,.79]:kind==='truck'?[.45,.88,-.42,.61]:kind==='rtv'?[-.339,.416,-.109,.731]:[0,1,-.26,.64]
  if(!walking&&body.linkage)body.linkage.house.add(driver)
  if(!walking&&body.rearFrame)body.rearFrame.add(driver)
@@ -7459,7 +7507,7 @@ function moveRtvBelt(m,d){
 // Kubota KX080-5. The house faces -Z, the thumb curls about X at the wrist,
 // the NOX motor tilts about Z, then its lower coupler turns about local Y.
 const noxHeads=['Digging bucket','Grading bucket','Sweep','Grapple']
-function buildNox(l,base){
+function buildNox(l,base,carrier){
  const {house,boom,arm,scoop,head,tip,soil}=l
  const paint=0xf14c0c,red=0xd63b0b,carbon=0x171d22,iron=0x323a40,alloy=0xc2c7c9,hazard=0xffb522
  function plate(g,c,x,w,points){
@@ -7495,7 +7543,7 @@ function buildNox(l,base){
   sleeve.name='Hydraulic ram';rod.name='Piston rod'
   pin(moving,...eyePin,radius*1.1,radius*1.45)
   cylinders.push(()=>{
-   axis.copy(eye).applyQuaternion(moving.quaternion).add(moving.position).sub(base)
+   axis.copy(eye).multiply(moving.scale).applyQuaternion(moving.quaternion).add(moving.position).sub(base)
    const distance=axis.length(),barrel=Math.min(length,distance*.93)
    axis.normalize()
    sleeve.position.copy(base).addScaledVector(axis,barrel/2)
@@ -7504,77 +7552,82 @@ function buildNox(l,base){
    rod.quaternion.copy(sleeve.quaternion);rod.scale.y=distance-barrel+.022
   })
  }
- // The undercarriage has a reversed basis for the moving track pads.
- B(iron,0,.61,0,1.48,.45,2.17,base)
- for(const s of [-1,1]){
-  beam(base,iron,s*.53,.54,.83,s*.53,.32,2.02,.16)
-  pin(base,s*.53,.53,.98,.23,.21)
-  beam(base,carbon,s*.37,.68,.95,s*.37,.61,1.69,.11)
-  beam(base,alloy,s*.37,.61,1.69,s*.37,.52,2,.066)
+ // Alternate carriers share the pinned boom, curl linkage and work tools.
+ if(carrier)carrier(l,base,{cylinder,pin,plate,lettering})
+ else{
+  // The undercarriage has a reversed basis for the moving track pads.
+  B(iron,0,.61,0,1.48,.45,2.17,base)
+  for(const s of [-1,1]){
+   beam(base,iron,s*.53,.54,.83,s*.53,.32,2.02,.16)
+   pin(base,s*.53,.53,.98,.23,.21)
+   beam(base,carbon,s*.37,.68,.95,s*.37,.61,1.69,.11)
+   beam(base,alloy,s*.37,.61,1.69,s*.37,.52,2,.066)
+  }
+  plate(base,iron,0,2.42,[[1.96,.69],[2.11,.7],[2.09,.47],[2.18,.14],[2.06,.15],[1.95,.42]])
+  B(steel,0,.17,2.17,2.44,.105,.068,base)
+  for(let i=-6;i<=6;i++)B(carbon,i*.18,.17,2.21,.025,.025,.018,base)
+  // Rounded rear counterweight, dark motor cowl and an open sight line below the windscreen.
+  part(round,carbon,0,.99,0,1.76,.32,1.76,house)
+  B(paint,0,1.23,0,2.33,.31,2.72,house)
+  part(round,iron,0,1.37,1,2.32,.52,1.29,house)
+  part(round,paint,0,1.76,.98,2.29,.64,1.22,house)
+  B(paint,-.65,1.62,.37,1.02,.68,1.29,house)
+  B(iron,-.65,2.01,.41,.99,.18,1.27,house)
+  B(iron,.01,2.08,1.04,2.03,.15,.47,house)
+  for(let i=0;i<8;i++)B(carbon,-1.171,1.48+i*.064,.48,.025,.031,.81,house)
+  badge(house,'Kubota',0,1.79,1.59,1.17)
+  lettering(house,'KX080-5',1.17,1.23,-.56,.88,Math.PI/2)
+  B(iron,-.684,1.402,-.89,.83,.06,.807,house)
+  for(let j=0;j<13;j++)B(steel,-1.024+j*.052,1.435,-.895,.021,.012,.63,house)
+  for(const side of [-1,1]){
+   const x=-.38+side*.258
+   plate(house,carbon,x,.082,[[-1.072,1.413],[-.93,1.733],[-.582,1.791],[-.239,1.406]])
+   pin(house,x,1.493,-.512,.16,.15)
+   cylinder(house,boom,[x,1.493,-.512],[side*.258,1.875,-1.39],.151,1.42)
+   B(iron,.519+side*.185,1.53,-.58,.168,.11,.35,house)
+   for(let i=0;i<7;i++)B(steel,.519+side*.185,1.596,-.72+i*.047,.154,.016,.016,house)
+   beam(house,carbon,.53+side*.18,1.58,-.56,.53+side*.18,1.946,-.465,.023)
+   B(black,.53+side*.18,1.954,-.465,.056,.111,.058,house)
+  }
+  B(carbon,-1.024,1.234,-1.37,.227,.111,.047,house)
+  B(white,-1.024,1.234,-1.397,.171,.071,.022,house)
+  cab(B(steel,.55,2.31,-.107,1.21,1.83,1.89,house))
+  B(carbon,.55,3.23,-.11,1.33,.142,2.08,house)
+  B(iron,.55,3.31,-.11,1.14,.052,1.88,house)
+  B(carbon,.55,1.45,-.11,1.27,.16,2,house)
+  B(iron,.55,1.89,.4,.68,.98,.14,house)
+  for(const s of [-1,1]){
+   const x=.55+s*.602
+   for(const z of [-1.047,.19,.82])B(carbon,x,2.33,z,.086,1.89,.09,house)
+   B(carbon,x,1.93,-.11,.068,.06,1.87,house)
+   B(carbon,.55+s*.47,3.15,-1.17,.231,.144,.09,house)
+   B(white,.55+s*.47,3.15,-1.223,.18,.088,.016,house)
+   B(black,.55+s*.35,1.95,0,.083,.37,.11,house)
+   B(white,s*.96,1.34,1.37,.15,.079,.04,house)
+  }
+  B(carbon,.55,1.78,-1.054,1.22,.051,.059,house)
+  beam(house,carbon,1.09,1.78,-1.09,.98,2.87,-1.09,.027)
+  beam(house,iron,1.14,3.12,-.83,1.5,3.09,-.93,.038)
+  B(carbon,1.51,2.95,-.93,.16,.33,.08,house)
+  B(alloy,1.51,2.95,-.881,.126,.29,.02,house)
+  B(steel,1.215,2.13,.08,.053,.23,.047,house)
  }
- plate(base,iron,0,2.42,[[1.96,.69],[2.11,.7],[2.09,.47],[2.18,.14],[2.06,.15],[1.95,.42]])
- B(steel,0,.17,2.17,2.44,.105,.068,base)
- for(let i=-6;i<=6;i++)B(carbon,i*.18,.17,2.21,.025,.025,.018,base)
- // Rounded rear counterweight, dark motor cowl and an open sight line below the windscreen.
- part(round,carbon,0,.99,0,1.76,.32,1.76,house)
- B(paint,0,1.23,0,2.33,.31,2.72,house)
- part(round,iron,0,1.37,1,2.32,.52,1.29,house)
- part(round,paint,0,1.76,.98,2.29,.64,1.22,house)
- B(paint,-.65,1.62,.37,1.02,.68,1.29,house)
- B(iron,-.65,2.01,.41,.99,.18,1.27,house)
- B(iron,.01,2.08,1.04,2.03,.15,.47,house)
- for(let i=0;i<8;i++)B(carbon,-1.171,1.48+i*.064,.48,.025,.031,.81,house)
- badge(house,'Kubota',0,1.79,1.59,1.17)
- lettering(house,'KX080-5',1.17,1.23,-.56,.88,Math.PI/2)
- B(iron,-.684,1.402,-.89,.83,.06,.807,house)
- for(let j=0;j<13;j++)B(steel,-1.024+j*.052,1.435,-.895,.021,.012,.63,house)
- for(const side of [-1,1]){
-  const x=-.38+side*.258
-  plate(house,carbon,x,.082,[[-1.072,1.413],[-.93,1.733],[-.582,1.791],[-.239,1.406]])
-  pin(house,x,1.493,-.512,.16,.15)
-  cylinder(house,boom,[x,1.493,-.512],[side*.258,1.875,-1.39],.151,1.42)
-  B(iron,.519+side*.185,1.53,-.58,.168,.11,.35,house)
-  for(let i=0;i<7;i++)B(steel,.519+side*.185,1.596,-.72+i*.047,.154,.016,.016,house)
-  beam(house,carbon,.53+side*.18,1.58,-.56,.53+side*.18,1.946,-.465,.023)
-  B(black,.53+side*.18,1.954,-.465,.056,.111,.058,house)
- }
- B(carbon,-1.024,1.234,-1.37,.227,.111,.047,house)
- B(white,-1.024,1.234,-1.397,.171,.071,.022,house)
- cab(B(steel,.55,2.31,-.107,1.21,1.83,1.89,house))
- B(carbon,.55,3.23,-.11,1.33,.142,2.08,house)
- B(iron,.55,3.31,-.11,1.14,.052,1.88,house)
- B(carbon,.55,1.45,-.11,1.27,.16,2,house)
- B(iron,.55,1.89,.4,.68,.98,.14,house)
- for(const s of [-1,1]){
-  const x=.55+s*.602
-  for(const z of [-1.047,.19,.82])B(carbon,x,2.33,z,.086,1.89,.09,house)
-  B(carbon,x,1.93,-.11,.068,.06,1.87,house)
-  B(carbon,.55+s*.47,3.15,-1.17,.231,.144,.09,house)
-  B(white,.55+s*.47,3.15,-1.223,.18,.088,.016,house)
-  B(black,.55+s*.35,1.95,0,.083,.37,.11,house)
-  B(white,s*.96,1.34,1.37,.15,.079,.04,house)
- }
- B(carbon,.55,1.78,-1.054,1.22,.051,.059,house)
- beam(house,carbon,1.09,1.78,-1.09,.98,2.87,-1.09,.027)
- beam(house,iron,1.14,3.12,-.83,1.5,3.09,-.93,.038)
- B(carbon,1.51,2.95,-.93,.16,.33,.08,house)
- B(alloy,1.51,2.95,-.881,.126,.29,.02,house)
- B(steel,1.215,2.13,.08,.053,.23,.047,house)
  // Shaped boom plates and pinned hydraulic rams.
- plate(boom,paint,0,.436,[[.22,-.03],[.17,.4],[-1.2,1.93],[-1.58,2.12],[-2.96,2.16],[-3.08,2.01],[-2.97,1.86],[-1.67,1.61],[-.12,-.14]])
- plate(arm,paint,0,.286,[[.23,.18],[-.22,.26],[-.35,-.06],[-.53,-2.32],[-.32,-2.44],[-.21,-2.3]])
+ const boomPaint=l.boomPaint??paint
+ plate(boom,boomPaint,0,.436,[[.22,-.03],[.17,.4],[-1.2,1.93],[-1.58,2.12],[-2.96,2.16],[-3.08,2.01],[-2.97,1.86],[-1.67,1.61],[-.12,-.14]])
+ plate(arm,boomPaint,0,.286,[[.23,.18],[-.22,.26],[-.35,-.06],[-.53,-2.32],[-.32,-2.44],[-.21,-2.3]])
  for(const s of [-1,1]){
-  lettering(boom,'Kubota',s*.229,1.964,-2.18,1.085,s*Math.PI/2)
+  lettering(boom,l.brand||'Kubota',s*.229,1.964,-2.18,1.085,s*Math.PI/2)
   hose(boom,[[s*.16,.08,.28],[s*.16,.61,-.3],[s*.17,2.09,-1.43],[s*.17,2.25,-2.72],[s*.17,1.89,-2.93]],.026)
   hose(arm,[[s*.11,.033,-.01],[s*.17,.15,-.4],[s*.18,-1.29,-.54],[s*.17,-2.24,-.68],[s*.16,-2.38,-.46]])
   B(iron,s*.17,-1.03,-.51,.083,.105,.081,arm)
   B(alloy,s*.18,-1.19,-.53,.059,.185,.055,arm)
-  beam(arm,red,s*.176,-1.94,-.39,s*.176,-2.14,.051,.083)
-  beam(arm,paint,s*.176,-2.14,.051,s*.176,-2.36,-.192,.083)
+  beam(arm,l.boomPaint??red,s*.176,-1.94,-.39,s*.176,-2.14,.051,.083)
+  beam(arm,boomPaint,s*.176,-2.14,.051,s*.176,-2.36,-.192,.083)
  }
  cylinder(boom,arm,[0,2.169,-1.208],[0,.272,.035],.169,1.13)
  cylinder(arm,scoop,[0,.12,.169],[0,.167,.362],.151,1.46)
- beam(scoop,paint,0,.167,.362,0,-.026,.174,.131)
+ beam(scoop,boomPaint,0,.167,.362,0,-.026,.174,.131)
  l.hydraulics=()=>{for(const update of cylinders)update()}
  l.hydraulics()
  B(iron,.24,1.68,-1.75,.16,.15,.11,boom)
@@ -7815,7 +7868,10 @@ function noxYard(floorHeight,level){
   }else if(info.bit){
    const bit=info.bit
    bit.rest=false;bit[1]=v.x;bit[2]=v.y;bit[3]=v.z;loose.push(bit)
-  }else flight.set(g,{v,spin:clamp(v.x*.24-v.z*.16,-2,2),bounces:0})
+  }else throwLoad(g,v)
+ }
+ function throwLoad(g,v){
+  flight.set(g,{v,spin:clamp(v.x*.24-v.z*.16,-2,2),bounces:0})
  }
  function fall(dt){
   for(const [g,f] of flight){
@@ -7933,7 +7989,7 @@ function noxYard(floorHeight,level){
   el('prompt').textContent=!canGrade?'J · Connect new pivot for editable soil':!contact?'K · Lower the grading bucket':'Grade · Hold Space to level · N / , to shape the slope'
   return true
  }
- return {fall,logs,place,stack,cycleNox,noxMonitor,releaseNox,saveBlocks,loadBlocks,workNox}
+ return {fall,logs,place,stack,throwLoad,cycleNox,noxMonitor,releaseNox,saveBlocks,loadBlocks,workNox}
 }
 
 </script><script>
@@ -8825,14 +8881,14 @@ function southOverhang(section){
 }
 
 </script><script>
-// Both excavators use the same linkage. The tip frame follows the final tool.
+// Excavators share the same linkage. The tip frame follows the final tool.
 function dumpCommand(){
  return keys.KeyM||keys.Space&&(keys.ShiftLeft||keys.ShiftRight)
 }
-function digger(root,tilt){
+function digger(root,tilt,carrier){
  const base=group(root),t=group(root)
  root.userData.hitBox=[1.25,1.8]
- for(const s of [-1,1])trackBelt(base,s,true)
+ if(!carrier)for(const s of [-1,1])trackBelt(base,s,true)
  base.rotation.y=Math.PI
  const boom=group(t),arm=group(boom),head=group(arm),scoop=group(head),tip=group(scoop)
  boom.position.set(-.38,1.63,-.65)
@@ -8852,7 +8908,7 @@ function digger(root,tilt){
  if(tilt){
   arm.add(scoop);scoop.add(head);head.add(tip)
   scoop.position.set(0,-2.32,-.4);head.position.y=-.63
-  buildNox(root.linkage,base)
+  buildNox(root.linkage,base,carrier)
   return root
  }
  for(const s of [-1,1]){
@@ -9458,7 +9514,7 @@ function construction(){
   }
   const loader=!walking&&kits[kind]===kits.track
   const a=player.rotation.y,x=p.x-2.35*Math.sin(a),z=p.z-2.35*Math.cos(a)
-  if(!built&&loader&&active&&name==='Land leveler'){
+  if(!built&&loader&&active&&name==='Land leveler'&&tool.position.y<.32){
    for(const cell of pad)if(cell.h&&Math.hypot(cell.x-x,cell.z-z)<1.78)grade(cell,0)
    el('prompt').textContent='Blue low · Red high · Green within 4 cm · Sweep the pad'
   }
@@ -9555,7 +9611,7 @@ function construction(){
   }
   update(0)
  }
- return {south,southCamera:()=>south.camera(running,fallen),logs:yard.logs,placeLog:yard.place,stackLogs:yard.stack,scrape,spill,level,irrigating:()=>!fallen&&!south.changing(),cycleNox:yard.cycleNox,noxMonitor:yard.noxMonitor,releaseNox:yard.releaseNox,cut,blocks,damage:()=>fallen,hoist:south.line.hoist,repair,update,guide,connect,start,load,brush,span,ground,height,floorHeight,
+ return {south,southCamera:()=>south.camera(running,fallen),logs:yard.logs,placeLog:yard.place,stackLogs:yard.stack,throwLoad:yard.throwLoad,editable,scrape,spill,level,irrigating:()=>!fallen&&!south.changing(),cycleNox:yard.cycleNox,noxMonitor:yard.noxMonitor,releaseNox:yard.releaseNox,cut,blocks,damage:()=>fallen,hoist:south.line.hoist,repair,update,guide,connect,start,load,brush,span,ground,height,floorHeight,
   counts:()=>[flat,brush.filter(v=>v.chipped).length,trench+seated+Number(running)],
   save:()=>({bucket:(walking?parked?.body:body)?.linkage?.load||0,noxBlocks:yard.saveBlocks(),soil:[...changes].filter(([i])=>i<offset),apron:[...changes].filter(([i])=>i>=offset),pad:pad.map(c=>c.h),built,running,fallen,south:south.save(),green:1,pipes:pipes.map(m=>m.position.z),angle:span.rotation.y})}
 }
@@ -9657,6 +9713,8 @@ function flightDemo(){
  // the North Road barns. The last two values are rise per metre away
  // from the ridge along X or Z. Highest surface wins on overlapping roofs.
  const roofs=[
+  ['Riding arena',70,-231,46.22,15.64,10.36,0,3.15/15.24],
+  ['Stables',42,-195,18.8,6.5,6.97,0,2.16/6.1],
   ['Showroom',-26,14,13.2,14.2,10.26,1.22/13,0],
   ['Service shop',-30,-86,17.2,10.2,9.99,0,.135],
   ['Office',-47,26,6.2,10.2,5.28,0,0],
@@ -9975,7 +10033,7 @@ function flightDemo(){
    if(!approach)velocity=clear?T.MathUtils.damp(velocity,axis('KeyW','KeyS')*(keys.Space?5:36),keys.Space?10:3,dt):0
    const lastX=q.x,lastZ=q.z
    q.x=clamp(q.x-Math.sin(r.y)*velocity*dt,-290,273)
-   q.z=clamp(q.z-Math.cos(r.y)*velocity*dt,-208,208)
+   q.z=clamp(q.z-Math.cos(r.y)*velocity*dt,-268,208)
    const nextFloor=.1+surface(q.x,q.z)
    if(q.y<=nextFloor){
     // An approach through a wall must not teleport the craft on top.
@@ -13880,7 +13938,7 @@ function strikeBale(g,nx,nz,depth,velocity){
  if(closing<=0)return
  const impulse=closing*1.08
  b.vx+=nx*impulse;b.vz+=nz*impulse
- b.spin-=impulse*.45*(nx*Math.cos(g.rotation.y)-nz*Math.sin(g.rotation.y))
+ if(!b.square)b.spin-=impulse*.45*(nx*Math.cos(g.rotation.y)-nz*Math.sin(g.rotation.y))
  if(closing>5)b.vy=Math.min(2,closing*.13)
 }
 // Closest point on the vehicle footprint, including the case where the
@@ -13892,7 +13950,7 @@ function pushBale(g){
  const x=dx*c-dz*s,z=dx*s+dz*c
  let u=x-T.MathUtils.clamp(x,-w,w),v=z-T.MathUtils.clamp(z,-d,d)
  let dist=Math.hypot(u,v)
- const reach=g.motion.radius===1?1.1:.75
+ const reach=g.motion.square?.54:g.motion.radius===1?1.1:.75
  if(dist>=reach)return
  if(!dist){
   if(w-Math.abs(x)<d-Math.abs(z)){u=Math.sign(x)||1;dist=Math.abs(x)-w}
@@ -13903,18 +13961,20 @@ function pushBale(g){
  strikeBale(g,nx,nz,reach-dist,approach)
  // A roughly 400 kg bale takes more momentum out of a utility vehicle.
  const mass=kind==='rtv'||kind==='zero'?900:kind==='tractor'?6500:3200
- if(approach>0&&closing>0)speed+=Math.min(approach,closing)*v*400/(400+mass)
+ const weight=g.motion.square?25:400
+ if(approach>0&&closing>0)speed+=Math.min(approach,closing)*v*weight/(weight+mass)
 }
 function updateBales(dt){
- if(!stock.length)return
+ if(!stock.length&&!playerSquares.length)return
+ const loose=playerSquares.length?stock.concat(playerSquares):stock
  const bins=new Map()
- for(const g of stock){
+ for(const g of loose){
   if(g.parent!==S)continue
   const q=g.position,b=g.motion,s=Math.sin(g.rotation.y),c=Math.cos(g.rotation.y)
   const roll=b.vx*s+b.vz*c,slide=b.vx*c-b.vz*s
-  b.drum.rotation.x+=roll*dt/b.radius
+  if(!b.square)b.drum.rotation.x+=roll*dt/b.radius
   q.x+=b.vx*dt;q.z+=b.vz*dt
-  const r=roll*Math.exp(-1.35*dt),f=slide*Math.exp(-4*dt)
+  const r=roll*Math.exp((b.square?-4:-1.35)*dt),f=slide*Math.exp(-4*dt)
   b.vx=r*s+f*c;b.vz=r*c-f*s
   // Once the centre of mass crosses the rim, settle on the flat end.
   const end=Math.PI/2,rest=Math.abs(b.tilt)>.84?Math.sign(b.tilt)*end:0
@@ -13927,9 +13987,10 @@ function updateBales(dt){
   const ground=projects.floorHeight(q.x,q.z)
   if(q.y<=ground){q.y=ground;b.vy=b.vy< -2?-b.vy*.18:0}
   if(!walking)pushBale(g)
-  else if(p.y<q.y+1.8){
+  else if(p.y<q.y+(b.square?.54:1.8)){
    const dx=q.x-p.x,dz=q.z-p.z,distance=Math.hypot(dx,dz)
-   if(distance<1.3&&distance>0)strikeBale(g,dx/distance,dz/distance,1.3-distance,0)
+   const reach=b.square?.75:1.3
+   if(distance<reach&&distance>0)strikeBale(g,dx/distance,dz/distance,reach-distance,0)
   }
   const X=Math.floor(q.x/3),Z=Math.floor(q.z/3)
   for(let i=X-1;i<=X+1;i++)for(let j=Z-1;j<=Z+1;j++){
@@ -13950,7 +14011,7 @@ function updateBales(dt){
   bins.get(key).push(g)
  }
  // Keep a pile-up from squeezing the nearest bale through the chassis.
- if(!walking)for(const g of stock)if(g.parent===S)pushBale(g)
+ if(!walking)for(const g of loose)if(g.parent===S)pushBale(g)
 }
 
 // A bale stays in stock for saving, but only loose roots participate in physics.
@@ -14063,7 +14124,7 @@ function baleStation(){
  function seedBales(){for(const [x,z] of starts)makeBale(x,z,0,false,true).starter=true}
  function wrap(g){return stations.some(station=>station.wrap(g))}
  function transfer(){
-  if(!cargo?.motion)return false
+  if(!cargo?.motion||cargo.motion.square)return false
   const q=cargo.getWorldPosition(new T.Vector3())
   if(wrap(cargo)){cargo=null;return true}
   for(const v of props){
@@ -15823,7 +15884,8 @@ function dispatchService(){
    if(team.every(t=>!t.g.visible)){job.phase='back';job.route=job.path.slice().reverse()}
   }else{
    for(const {g,bubble} of team){g.visible=false;bubble.visible=false}
-   if(follow(truck,job.route,dt,job.survey&&point.x>0?16:25,true)){
+   // The yard utility faces +Z, the highway crane cab faces -Z.
+   if(follow(truck,job.route,dt,job.survey&&point.x>0?16:25,!!truck.userData.reverse)){
     if(phase==='back')parkTruck(job.survey)
     else{
      job.phase='work'
@@ -18144,7 +18206,22 @@ function dealershipSales(ray){
   haulier.pivotOrder.restore(data.pivotOrder)
   turn=data.turn===1?1:0
   for(const i of [0,1])totals[i]=data.totals[i]
-  for(const key of data.shipments||[])if(inventory.has(key))receive(inventory.get(key))
+  // Older games may have already delivered machines from the retired bays.
+  // Recreate only those owned by a farm, never refill the new display lanes.
+  for(const [key,dock] of data.placed){
+   if(inventory.has(key)||!Number.isInteger(dock)||dock<0||dock>=16)continue
+   const [id,x,z,bay]=key.split('/').map(Number)
+   const retired={'0/12/97':[4,'BV round baler'],'2/12/110':[4,null],
+    '5/-49/109':[10,'Bucket'],'7/-30/97':[4,'Pallet forks']}[[id,x,z].join('/')]
+   if(!retired||!Number.isInteger(bay)||bay<0||bay>retired[0])continue
+   const v=display(id,x,z,0),g=v.g,head=retired[1]
+   g.userData.dealerBay=key;g.userData.attachment=head
+   if(head){
+    g.head=implement(head);g.add(g.head);g.head.position.set(0,.2,id<5?3.4:-2.35)
+   }
+   inventory.set(key,{key,v,id,home:g.position.clone(),yaw:0,dock:-1,replacement:true})
+  }
+  for(const key of data.shipments||[])if(inventory.has(key)&&!inventory.get(key).replacement)receive(inventory.get(key))
   for(const [key,dock,role] of data.placed){
    const a=inventory.get(key)
    if(a&&Number.isInteger(dock)&&dock<16){
@@ -18855,7 +18932,7 @@ const excavatorGuide=(()=>{
   if(!shown)return
   if(l!==last){
    expanded=true;last=l
-   text(ui.model,l.nox?(idx===12?'COMPACT  /  NOX':'KX080-5  /  NOX'):'EXCAVATOR')
+   text(ui.model,l.nox?(idx===12?'COMPACT  /  NOX':(l.model||'KX080-5')+'  /  NOX'):'EXCAVATOR')
    for(const row of [ui.turn,ui.tilt,ui.swap])row.line.hidden=!l.nox
   }
   if(ui.rows.hidden===expanded||!ui.handle.textContent){
@@ -19635,7 +19712,7 @@ function inDemo(x,z,margin=0){
  return x> -32+margin&&x<8-margin&&z>136+margin&&z<176-margin
 }
 function frontControls(){
- return tool&&['Bucket','Grapple','Pallet forks','Trencher','Land leveler','Dozer blade','Auger'].includes(name)
+ return tool&&['Bucket','Grapple','Pallet forks','Bale spear','Trencher','Land leveler','Dozer blade','Auger'].includes(name)
 }
 function bucketContents(amount){
  const u=tool.userData
@@ -19653,6 +19730,17 @@ function loaderStep(dt,a){
  const u=tool.userData,clamp=T.MathUtils.clamp
  const axis=(up,down)=>Number(!!keys[up])-Number(!!keys[down])
  const lift=axis('KeyI','KeyK'),curl=axis('KeyO','KeyM')
+ // Lower to a working pass on engagement. Manual linkage input always
+ // wins, including when lifting a spinning bit clear of the ground.
+ if(tool.earthStep){
+  if(active&&!u.powered)u.manualPass=false
+  u.powered=active
+  if(lift||curl)u.manualPass=true
+  if(!u.manualPass){
+   u.arm=T.MathUtils.damp(u.arm??.08,active?0:.08,8,dt)
+   if(name==='Trencher')u.curl=T.MathUtils.damp(u.curl||0,active?-.62:0,6,dt)
+  }
+ }
  const angle=u.arm=clamp((u.arm??.08)+lift*dt*.59,-.014,.96)
  u.curl=clamp((u.curl||0)+curl*dt*1.27,-1.19,.66)
  // The quick-attach plate only pivots about the bucket pins.
@@ -19670,6 +19758,8 @@ function loaderStep(dt,a){
  tool.position.set(0,(pivotY*(1-c)+(reach+pivotZ)*s)*scale,(pivotZ-pivotY*s-(reach+pivotZ)*c)*scale)
  tool.rotation.set(u.curl,0,0)
  tool.gripPose?.(cargo,dt)
+ if(cargo)measureLoad(dt)
+ if(tool.earthStep)return tool.earthStep(dt,a,active)
  const q=tool.localToWorld(new T.Vector3(0,.04,-.59))
  const yaw=a
  if(name==='Bucket'){
@@ -19692,16 +19782,7 @@ function loaderStep(dt,a){
    if(u.fill>=11.999){active=false;say('Full · I lift · M dump')}
    if(!carrying&&q.y<.4)work(q.x,q.z,yaw)
   }
-  return
  }
- if(!active)return
- if(inDemo(q.x,q.z,1)&&q.y<projects.height(q.x,q.z)+.5){
-  if(name==='Trencher'||name==='Auger'){
-   const dug=projects.scrape(q.x,q.z,yaw,.32,-1.12,dt*9)
-   if(dug)projects.spill(q.x+1.92*Math.cos(yaw),q.z-1.92*Math.sin(yaw),dug)
-   if(name==='Auger')tool.rotation.y+=time*5
-  }else projects.level(q.x,q.z,Math.sin(yaw),Math.cos(yaw),0,dt,true)
- }else if(!inDemo(q.x,q.z))work(q.x,q.z,yaw)
 }
 function demoTimber(blocks){
  for(let i=0;i<4;i++){
@@ -20934,7 +21015,7 @@ function grappleLinkage(g,jaw,bucket){
  g.gripPose=(load,dt)=>{
   const radius=load?.motion?.radius
   // Fit the curved inside of the rake to the two sizes of round bale.
-  const target=radius?(bucket?.63+.88*(radius-.75):1.19+1.77*(radius-.75)):
+  const target=load?.motion?.square?(bucket?0:.08):radius?(bucket?.63+.88*(radius-.75):1.19+1.77*(radius-.75)):
     load?(bucket?0:load.name==='Spruce log'?.04:.23):g.userData.toggleJaw?(bucket?.69:0):empty
   const a=jaw.rotation.x=T.MathUtils.damp(jaw.rotation.x,target,10,dt)
   const c=Math.cos(a),s=Math.sin(a)
@@ -21016,6 +21097,320 @@ function buildClaw(g){
  emblem.rotation.x=-Math.PI/2
  emblem.rotation.z=Math.PI
  grappleLinkage(g,jaw,false)
+}
+
+// The carrier stays with the quick attach. Moving tools have their own
+// bearings, so running a hydraulic motor never rotates the loader plate.
+function skidCarrier(g,model){
+ g.add(loaderSteel('Skid quick attach',(m,plate,rod)=>{
+  for(const y of [.26,.69])B(0x222a30,0,y,.21,1.58,.13,.19,m)
+  for(const side of [-1,1]){
+   const x=side*.68
+   plate(0x323c43,x,.21,[[.07,.145],[.36,.145],[.35,.645],[.29,.787],[.071,.787]])
+   rod(steel,x,.28,.15,x,.28,.045,.08)
+   B(0xffbd27,x,.607,.064,.14,.091,.016,m)
+   for(let j=0;j<3;j++)B(white,x,.52-j*.022,.064,.117,.009,.016,m)
+  }
+ }))
+ badge(g,model,0,.69,.109,.51).rotation.y=Math.PI
+}
+
+function haySpear(g){
+ skidCarrier(g,'Kubota')
+ g.add(loaderSteel('BS40 spear and stabilizers',(m,plate,rod)=>{
+  B(black,0,.52,.064,.18,.74,.126,m)
+  B(0x343f47,0,.255,.06,1.54,.115,.12,m)
+  for(const s of [-1,1])beam(m,0x46525a,s*.63,.28,.064,s*.08,.708,.065,.069)
+  // One long forged spear and two short anti-roll spikes.
+  for(const side of [-1,0,1]){
+   const x=.42*side,y=side?.255:.81,d=side?.047:.073,l=side?.48:1.24
+   rod(0x242d32,x,y,.237,x,y,-.089,d*2.1)
+   rod(steel,x,y,-.066,x,y,-.098,d*1.68)
+   rod(0xbd3d13,x,y,-.09,x,y,-l*.68,d)
+   part(new T.ConeGeometry(d/2,l*.32,10),0xbfc6c9,x,y,-l*.84,1,1,1,m).rotation.x=-Math.PI/2
+   rod(steel,x-.084,y,.006,x+.084,y,.006,.026)
+  }
+ }))
+}
+
+function palletCarriage(g){
+ skidCarrier(g,'Kubota')
+ g.add(loaderSteel('PFL56 load guard',(m,plate,rod)=>{
+  for(const y of [.175,.76])B(0x343e46,0,y,.077,1.62,.094,.115,m)
+  for(let j=-7;j<=7;j++)B(steel,j*.097,.806,.038,.047,.014,.057,m)
+  B(black,0,1.24,.153,1.52,.069,.079,m)
+  for(const s of [-1,1]){
+   const x=.764*s
+   B(black,x,.658,.142,.082,1.156,.127,m)
+   beam(m,black,x,1.173,.143,s*.67,1.239,.143,.081)
+   for(let j=0;j<4;j++)B(black,s*(.274+j*.125),1.006,.145,.032,.45,.068,m)
+   B(0x404b50,s*.837,.241,.16,.204,.08,.29,m)
+   for(let j=0;j<5;j++)B(steel,s*.837,.289,.042+j*.06,.18,.017,.017,m)
+  }
+ }))
+ const heels=[-1,1].map(side=>{
+  const fork=loaderSteel('PFL56 sliding tine',(m,plate,rod)=>{
+   plate(0x323941,0,.12,[[.031,.844],[.031,.024],[-1.544,.024],[-1.55,.048],[-1.226,.089],[-.116,.089],[-.061,.144],[-.061,.844]])
+   plate(0x879399,0,.121,[[-1.552,.023],[-1.552,.051],[-1.212,.092],[-1.256,.062]])
+   for(const y of [.173,.802])B(black,0,y+.043,.065,.141,.081,.18,m)
+   rod(steel,0,.791,.091,0,.919,.091,.029)
+   rod(orange,0,.919,.091,.091,.919,.091,.04)
+  })
+  fork.position.x=side*.34;g.add(fork);return fork
+ })
+ // Slide inboard for the pallet runners and outboard to support logs.
+ g.spread=width=>heels.forEach((m,i)=>m.position.x=(i?1:-1)*width)
+}
+
+// Solid helical flighting. The four edges of each cross section are
+// stitched separately to keep the face and the bright outer bevel distinct.
+function screwFlight(m,radius,length,turns,shaft,offset,sideways=false){
+ const points=[],end=Math.ceil(28*turns)
+ function section(j){
+  const u=j/end,a=u*turns*Math.PI*2,c=Math.cos(a),s=Math.sin(a)
+  return [[shaft,-.009],[radius,-.009],[radius,.009],[shaft,.009]].map(([r,h])=>[c*r,length*u+h,s*r])
+ }
+ let prev=section(0)
+ for(let i=1;i<=end;i++){
+  const next=section(i)
+  for(let k=0;k<4;k++){
+   const n=(k+1)%4
+   points.push(...prev[k],...prev[n],...next[k],...prev[n],...next[n],...next[k])
+  }
+  prev=next
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ geo.computeVertexNormals()
+ const blade=part(geo,0x556168,0,offset,0,1,1,1,m)
+ if(sideways){blade.position.set(offset,0,0);blade.rotation.z=-Math.PI/2}
+}
+
+function buildPostAuger(g){
+ skidCarrier(g,'SA35')
+ g.add(loaderSteel('Auger mast',(m,plate,rod)=>{
+  for(const s of [-1,1]){
+   B(black,s*.177,1.147,.021,.115,1.88,.132,m)
+   B(steel,s*.177,1.45,-.053,.072,1.226,.023,m)
+   beam(m,black,s*.666,.367,.056,s*.186,1.16,.021,.108)
+   rod(0x191f26,s*.14,.784,.115,s*.14,2.121,.116,.043)
+  }
+  B(0x38444b,0,2.079,.02,.519,.114,.165,m)
+ }))
+ const feed=group(g),motor=group(feed)
+ feed.position.y=1.98;motor.position.z=-.784
+ feed.add(loaderSteel('Auger yoke',(m,plate,rod)=>{
+  B(0x3e474f,0,-.07,-.127,.536,.29,.151,m)
+  for(const s of [-1,1]){
+   plate(black,s*.126,.062,[[-.088,-.202],[-.153,.064],[-.81,.07],[-.879,.011],[-.85,-.085],[-.376,-.088]])
+   rod(steel,s*.17,0,-.784,s*.202,0,-.784,.1)
+   const path=[[.17,.013,-.12],[.18,.218,-.4],[.232,.134,-.76],[.166,-.187,-.721]].map(([x,y,z])=>new T.Vector3(s*x,y,z))
+   part(new T.TubeGeometry(new T.CatmullRomCurve3(path),13,.019,6),0x181d23,0,0,0,1,1,1,m)
+  }
+  rod(0x495660,-.17,0,-.784,.17,0,-.784,.129)
+ }))
+ motor.add(loaderSteel('Planetary drive',(m,plate,rod)=>{
+  rod(black,0,0,0,0,-.644,0,.202)
+  rod(0x323a40,0,-.13,0,0,-.526,0,.328)
+  for(const y of [-.168,-.49])rod(black,0,y,0,0,y-.04,0,.36)
+  B(0xffb427,0,-.265,-.164,.11,.124,.019,m)
+  for(let j=0;j<8;j++){
+   const a=j*Math.PI/4,x=.142*Math.sin(a),z=.142*Math.cos(a)
+   rod(steel,x,-.13,z,x,-.116,z,.033)
+  }
+ }))
+ const bit=loaderSteel('SA35 dirt auger',(m,plate,rod)=>{
+  rod(0x28323b,0,.032,0,0,1.34,0,.104)
+  rod(steel,0,1.174,0,0,1.349,0,.141)
+  rod(black,-.093,1.24,0,.093,1.24,0,.04)
+  screwFlight(m,.305,1.01,3.55,.05,.122)
+  B(black,0,.128,0,.588,.053,.117,m)
+  for(let j=-4;j<=4;j++)if(j)B(steel,(j-Math.sign(j)*.5)*.076,.091,0,.067,.088,.087,m).rotation.x=Math.sign(j)*.51
+  part(new T.ConeGeometry(.061,.12,6),steel,0,.06,0,1,1,1,m).rotation.z=Math.PI
+ })
+ bit.position.y=-1.95;motor.add(bit)
+ const tip=new T.Vector3()
+ g.earthStep=(dt,a,power)=>{
+  motor.rotation.x=-g.rotation.x
+  const rate=power?.84:1.35
+  feed.position.y=T.MathUtils.clamp(feed.position.y+(power?-1:1)*rate*dt,.84,1.98)
+  if(!power)return
+  bit.getWorldPosition(tip)
+  bit.rotation.y-=dt*(tip.y<0?5.7:8.2)
+  cutWithLoader(tip,a,.32,1.12,dt*5,true)
+ }
+}
+
+function buildTrencher(g){
+ skidCarrier(g,'TR48')
+ const drive=group(g),span=1.454,r=.152
+ drive.position.set(0,.293,-.275)
+ drive.add(loaderSteel('TR48 chain bar',(m,plate,rod)=>{
+  plate(black,0,.156,[[.529,.296],[.061,.242],[-.146,.14],[-span,.12],[-span,-.12],[.107,-.118],[.472,-.035]])
+  for(const s of [-1,1]){
+   const x=s*.346
+   beam(m,0x35404a,x,.173,.46,s*.106,.029,0,.137)
+   rod(black,s*.097,0,0,s*.35,0,0,.32)
+   rod(steel,s*.299,0,0,s*.331,0,0,.345)
+   B(0x4d585d,s*.082,0,-.77,.023,.084,1.163,m)
+   for(const z of [0,-span]){
+    rod(0x3a4752,s*.076,0,z,s*.126,0,z,.27)
+    rod(steel,s*.126,0,z,s*.144,0,z,.099)
+   }
+  }
+  beam(m,black,0,.26,.11,0,.334,-1.753,.073)
+  beam(m,black,0,.301,-1.743,0,-.131,-1.84,.067)
+  B(steel,0,-.147,-1.82,.246,.066,.137,m)
+  B(orange,0,.339,-1.648,.08,.08,.101,m)
+  rod(black,-.322,0,0,-.57,0,0,.242)
+ }))
+ const spoil=loaderSteel('TR48 spoil auger',(m,plate,rod)=>{
+  rod(black,.314,0,0,.814,0,0,.09)
+  screwFlight(m,.197,.43,1.56,.044,.357,true)
+ })
+ drive.add(spoil)
+ // Links follow a pair of straight runs and constant-radius sprockets.
+ // One instanced draw per chain, alternating left and right cup teeth.
+ const link=loaderSteel('TR48 cup tooth',(m,plate,rod)=>{
+  B(0x333c43,0,0,0,.207,.057,.109,m)
+  B(0x828d92,.068,.05,0,.125,.094,.042,m).rotation.x=.42
+  rod(steel,-.124,0,-.033,.124,0,-.033,.027)
+ })
+ const chain=new T.InstancedMesh(link.geometry,link.material,36)
+ chain.name='Trencher chain';chain.castShadow=true;drive.add(chain)
+ const cursor=new T.Object3D(),loop=span*2+2*Math.PI*r
+ let phase=0
+ function spin(distance){
+  phase=(phase+distance)%loop
+  spoil.rotation.x-=distance/r
+  for(let j=0;j<chain.count;j++){
+   const d=(phase+j*loop/chain.count)%loop,h=d%(loop/2),side=d<loop/2?1:-1
+   const arc=Math.max(0,h-span)/r
+   cursor.position.set(0,side*r*Math.cos(arc),(side>0?0:-span)-side*(Math.min(h,span)+r*Math.sin(arc)))
+   cursor.rotation.set(-arc+(side<0?Math.PI:0),j%2?Math.PI:0,0)
+   cursor.updateMatrix();chain.setMatrixAt(j,cursor.matrix)
+  }
+  chain.instanceMatrix.needsUpdate=true
+ }
+ spin(0)
+ const q=new T.Vector3()
+ g.earthStep=(dt,a,power)=>{
+  if(!power)return
+  spin(1.68*dt)
+  for(let j=0;j<5;j++){
+   drive.localToWorld(q.set(0,-.225,-span*j/4))
+   cutWithLoader(q,a,.245,1.22,dt*2.3,false,j===4)
+  }
+ }
+}
+
+// SG2584 twin reversible edges and seven ripper shanks. The dozer uses
+// a continuous rolled moldboard with three replaceable cutting sections.
+function buildGradingHead(g,grader){
+ skidCarrier(g,grader?'SG2584':'DZ30')
+ if(grader)g.add(loaderSteel('SG2584 grader',(m,plate,rod)=>{
+  for(const s of [-1,1]){
+   const x=s*1.106
+   plate(black,x,.071,[[-1.04,.132],[-.94,.041],[.165,.041],[.285,.172],[.285,.429],[-1.04,.429]])
+   plate(steel,x,.14,[[-1.041,.117],[-.95,.019],[.18,.019],[.285,.136],[.15,.067],[-.936,.067]])
+   B(0x46505a,x,.425,-.368,.134,.033,1.334,m)
+   beam(m,black,s*.623,.696,.194,x,.348,-.52,.107)
+   for(let i=0;i<5;i++)rod(steel,x,.126,.047-i*.223,x+s*.051,.126,.047-i*.223,.042)
+  }
+  for(const z of [-.937,-.592,.032]){
+   B(0x343e46,0,.335,z,2.228,.17,.14,m)
+   if(z===-.937)continue
+   for(const s of [-1,1]){
+    B(0x67737b,0,.157,z+s*.078,2.136,.247,.052,m).rotation.x=-s*.373
+    for(let j=-5;j<=5;j++)rod(steel,j*.19,.166,z+s*.067,j*.19,.166,z+s*.129,.036)
+   }
+  }
+  for(let i=-3;i<=3;i++){
+   const x=i*.304
+   B(black,x,.331,-.991,.136,.179,.138,m)
+   plate(0x4a565e,x,.049,[[-1.048,.525],[-.94,.525],[-.949,.096],[-1.111,.011],[-1.021,.166]])
+   for(const y of [.452,.489])rod(steel,x-.04,y,-.986,x+.04,y,-.986,.022)
+   B(orange,x,.378,-1.064,.075,.043,.013,m)
+  }
+ }))
+ else g.add(loaderSteel('DZ30 moldboard',(m,plate,rod)=>{
+  const skin=[]
+  for(let j=-6;j<=6;j++){
+   const a=j*.109
+   skin.push([-.4+.704*(Math.cos(a)-1),.54+.704*Math.sin(a)])
+  }
+  plate(0x343f47,0,2.456,[...skin,...skin.slice().reverse().map(([z,y])=>[z+.046,y])])
+  for(let i=-3;i<=3;i++)plate(black,i*.386,.06,[...skin.map(([z,y])=>[z+.037,y]),[-.244,.812],[-.225,.277]])
+  B(steel,0,.978,-.523,2.46,.039,.092,m)
+  B(black,0,.517,-.25,2.32,.134,.132,m)
+  for(let i=-1;i<=1;i++){
+   B(0x6a767f,i*.822,.118,-.569,.817,.213,.067,m).rotation.x=.437
+   for(let j=-1;j<=1;j++)rod(0x242c32,i*.822+j*.281,.14,-.538,i*.822+j*.281,.14,-.614,.052)
+  }
+  for(const s of [-1,1]){
+   beam(m,black,s*.375,.323,.193,s*.099,.394,-.258,.143)
+   rod(black,s*.296,.577,.216,s*.807,.534,-.095,.124)
+   rod(steel,s*.807,.534,-.095,s*.989,.517,-.246,.082)
+   rod(steel,s*.989,.423,-.246,s*.989,.61,-.246,.079)
+   B(0xffb221,s*1.121,.78,-.419,.118,.078,.026,m)
+  }
+ }))
+ const edge=new T.Vector3()
+ g.earthStep=(dt,a,power)=>{
+  if(!power)return
+  const s=Math.sin(a),c=Math.cos(a)
+  function grade(z,pass){
+   g.localToWorld(edge.set(0,.024,z))
+   if(edge.y<=projects.height(edge.x,edge.z)+.25)projects.level(edge.x,edge.z,s,c,0,pass,true)
+  }
+  if(grader){grade(-.592,dt*.5);grade(.032,dt*.5)}
+  else grade(-.612,dt)
+ }
+}
+
+// A rolled trip blade with external springs and adjustable skid shoes.
+// Retain the original winter mask width and angle for the tractor and SVL.
+function snowTripBlade(g){
+ skidCarrier(g,'Kubota')
+ g.add(loaderSteel('Snow plow swivel',(m,plate,rod)=>{
+  for(const side of [-1,1]){
+   beam(m,black,side*.472,.36,.208,0,.32,-.28,.121)
+   rod(black,side*.62,.543,.2,side*.749,.514,-.087-side*.18,.122)
+   rod(steel,side*.749,.514,-.087-side*.18,side*.812,.495,-.211-side*.21,.071)
+  }
+  rod(steel,0,.186,-.248,0,.582,-.248,.18)
+ }))
+ const blade=loaderSteel('Spring trip moldboard',(m,plate,rod)=>{
+  const face=[]
+  for(let i=-6;i<=6;i++){
+   const a=.107*i
+   face.push([.777*(Math.cos(a)-1)-.057,.602+.777*Math.sin(a)])
+  }
+  plate(0x333e47,0,3.24,[...face,...face.slice().reverse().map(([z,y])=>[z+.043,y])])
+  for(let i=-4;i<=4;i++)plate(black,i*.38,.057,[...face.map(([z,y])=>[z+.037,y]),[.074,.926],[.118,.351]])
+  B(black,0,.494,.074,3.161,.128,.103,m)
+  B(0x45525d,0,1.077,-.17,3.26,.05,.122,m)
+  B(steel,0,.099,-.224,3.245,.186,.071,m).rotation.x=.363
+  rod(0x4a575e,-1.596,.203,-.087,1.596,.203,-.087,.089)
+  for(let j=-7;j<=7;j++)rod(black,j*.208,.126,-.183,j*.208,.126,-.27,.043)
+  for(const s of [-1,1]){
+   const x=s*1.555
+   rod(orange,x,1.057,-.158,x,1.538,-.158,.031)
+   rod(black,x,1.486,-.158,x,1.56,-.158,.042)
+   rod(steel,x*.878,.062,.091,x*.878,.445,.091,.054)
+   rod(black,x*.878,.016,.091,x*.878,.069,.091,.222)
+   for(const d of [.59,1.011]){
+    const path=[]
+    for(let j=0;j<=60;j++){
+     const a=j*Math.PI/3
+     path.push(new T.Vector3(s*d+.047*Math.cos(a),.218+.009*j,.121+.047*Math.sin(a)))
+    }
+    part(new T.TubeGeometry(new T.CatmullRomCurve3(path),60,.014,5),steel,0,0,0,1,1,1,m)
+    for(const y of [.21,.761])B(black,s*d,y,.044,.069,.074,.215,m)
+   }
+  }
+ })
+ blade.position.z=-.25;blade.rotation.y=.26;g.add(blade)
 }
 
 </script><script>
@@ -25215,6 +25610,790 @@ function rabbitFilm(arena,hare,shadow){
 }
 
 </script><script>
+// European demo fleet. Append to preserve all pre-existing save indices.
+// https://kuk.kubota-eu.com/constructionmachinery/products/u145/
+// https://kuk.kubota-eu.com/constructionmachinery/products/kw115/
+const euroTracked=machines.push(['U145 · Tracked',null,0,200,null,'excavator'])-1
+const euroWheeled=machines.push(['KW115 · Wheeled',null,0,null,null,'excavator'])-1
+
+function euroDigger(root,i){
+ const mobile=i===euroWheeled
+ digger(root,true,(l,base,parts)=>euroCarrier(l,base,parts,mobile))
+ root.name='Kubota '+root.linkage.model
+ root.userData.hitBox=mobile?[1.26,2.12]:[1.3,2.24]
+ return root
+}
+
+function euroCarrier(l,base,{cylinder,pin,plate,lettering},mobile){
+ const {house,boom,arm,scoop}=l
+ const paint=0xf34a0a,red=0xbc320c,iron=0x333c43,carbon=0x151c22,chrome=0xc4cfd2,amber=0xffa415
+ l.model=mobile?'KW115':'U145'
+ base.name=mobile?'KW115 wheeled carrier':'U145 crawler'
+ // Preserve the NOX working edge, grip frame and soil samples in metres.
+ // The boom and stick scale independently and their cylinders follow the pins.
+ const reach=mobile?1.15:1.34,stick=mobile?1:1.09
+ boom.scale.setScalar(reach)
+ arm.scale.setScalar(stick/reach)
+ scoop.scale.setScalar(1/stick)
+ boom.position.set(-.46,mobile?1.55:1.45,-.73)
+ boom.rotation.x=mobile?-.065:-.074
+
+ // Carrier faces +Z under the reversed base, the upper body faces -Z.
+ if(mobile){
+  B(iron,0,.71,0,1.36,.53,3.64,base)
+  for(const z of [-1.17,1.17]){
+   wheel(0,.545,z,.25,1.93,base,carbon)
+   wheel(0,.545,z,.49,.44,base,iron)
+   for(const s of [-1,1]){
+    roadWheel(base,s*1.005,.545,z,.525,.49,z>0,steel,true)
+    // Mudguards, road lamps and corner reflectors stay fixed to the frame.
+    B(carbon,s*.954,1.13,z,.56,.065,.84,base)
+    for(const end of [-1,1])B(carbon,s*.954,1.022,z+end*.517,.56,.068,.32,base).rotation.x=end*.76
+    const a=Math.sign(z)
+    B(black,s*.937,.91,a*1.755,.43,.18,.08,base)
+    B(a>0?white:0xd62814,s*.879,.91,a*1.805,.236,.098,.032,base)
+    B(amber,s*1.067,.91,a*1.805,.083,.098,.032,base)
+   }
+  }
+  for(const s of [-1,1]){
+   // Folded rear stabilisers, travel pins and serrated access steps.
+   B(iron,s*.64,.68,-1.843,1.17,.37,.258,base)
+   beam(base,steel,s*.34,.79,-1.977,s*1.02,.43,-1.977,.171)
+   beam(base,carbon,s*.33,.86,-2.06,s*.72,.74,-2.06,.118)
+   beam(base,chrome,s*.72,.74,-2.06,s*1.04,.614,-2.06,.07)
+   B(iron,s*1.017,.331,-1.966,.39,.145,.464,base).rotation.z=s*.31
+   B(black,s*1.017,.257,-1.966,.42,.055,.477,base).rotation.z=s*.31
+   for(let j=0;j<4;j++)B(j%2?white:0xcb220a,s*(.24+.151*j),.632,-1.985,.121,.181,.027,base).rotation.z=s*.32
+   B(iron,s*.89,.698,0,.46,.36,.856,base)
+   for(const y of [.34,.56,.78]){
+    B(carbon,s*1.057,y,0,.325,.055,.745,base)
+    for(let j=-4;j<=4;j++)B(steel,s*1.117,y+.03,j*.075,.2,.013,.033,base)
+   }
+  }
+ }else{
+  const tracks=group(base)
+  tracks.scale.setScalar(1.15)
+  for(const s of [-1,1]){
+   trackBelt(tracks,s,true)
+   B(iron,s*.883,.51,0,.519,.267,1.78,tracks)
+   for(let j=-2;j<=2;j++)wheel(s*1.135,.5,j*.326,.079,.028,tracks,steel)
+   for(let j=-1;j<=1;j++)wheel(s*.86,.707,j*.611,.29,.438,tracks,black)
+  }
+  batchDetails(tracks)
+  B(iron,0,.673,0,1.73,.468,2.65,base)
+  for(const z of [-1,1])B(black,0,.63,z*1.3,1.18,.205,.194,base)
+ }
+ // Reinforced blade with a replaceable cutting edge.
+ const blade=mobile?1.962:2.11,width=mobile?2.505:2.59
+ plate(base,iron,0,width,[[blade,.74],[blade+.151,.74],[blade+.128,.48],[blade+.239,.188],[blade+.106,.171],[blade,.414]])
+ B(steel,0,.203,blade+.237,width,.086,.065,base)
+ for(let i=-6;i<=6;i++)B(carbon,i*.192,.204,blade+.274,.025,.025,.012,base)
+ for(const s of [-1,1]){
+  beam(base,iron,s*.538,.486,.835,s*.538,.372,blade,.167)
+  beam(base,carbon,s*.34,.752,.947,s*.34,.653,blade-.314,.13)
+  beam(base,chrome,s*.34,.653,blade-.314,s*.34,.599,blade,.084)
+  pin(base,s*.538,.384,blade,.175,.251)
+ }
+
+ // Slew ring and upper works. The crawler has a round, short counterweight
+ // and a tall engine cover. The wheeled carrier has a longer tapered tail.
+ const half=mobile?1.183:1.257,tail=mobile?1.605:1.307,roof=mobile?3.02:2.99
+ part(round,carbon,0,1.061,0,1.65,.29,1.65,house)
+ part(round,steel,0,1.123,0,1.682,.055,1.682,house)
+ B(iron,0,1.268,-.429,2*half,.194,1.938,house)
+ B(paint,0,1.382,-.429,2*half,.073,1.938,house)
+ const depth=tail-.245
+ part(round,iron,0,1.391,tail-depth/2,half*2,.429,depth,house)
+ part(round,paint,0,1.723,tail-depth/2,half*2,.461,depth+.022,house)
+ part(round,carbon,0,1.975,tail-depth/2,half*1.884,.11,depth-.051,house)
+ B(paint,0,1.731,tail-.062,1.279,.403,.182,house)
+ lettering(house,'Kubota',0,1.741,tail+.04,1.169)
+ B(carbon,0,2.031,tail-.07,.221,.119,.17,house)
+ B(steel,0,2.029,tail+.024,.086,.075,.025,house)
+ const cover=mobile?2.049:2.249
+ plate(house,paint,-half+.514,1.007,[[-.573,1.415],[-.56,1.69],[-.45,cover-.105],[-.324,cover],[.741,cover],[tail-.27,1.872],[tail-.396,1.406]])
+ B(iron,-half+.531,cover+.029,.178,.921,.072,1.015,house)
+ for(let i=-4;i<=4;i++){
+  B(carbon,-half+.547,cover+.072,.178+i*.087,.662,.025,.047,house)
+  B(carbon,-half-.002,1.713+i*.049,.461,.024,.025,.416,house)
+ }
+ B(carbon,-half+.231,cover+.238,.726,.113,.581,.117,house)
+ beam(house,iron,-half+.231,cover+.504,.726,-half+.231,cover+.589,.873,.113)
+ lettering(house,l.model,-half-.01,1.722,-.109,.676,-Math.PI/2)
+ lettering(house,l.model,half+.009,1.29,-.841,.899,Math.PI/2)
+ // Service handrail with grab posts, safety markings and tail lights.
+ for(const z of [-.29,.29,.866])beam(house,iron,-half+.098,cover-.179,z,-half+.098,cover+.343,z,.043)
+ beam(house,iron,-half+.098,cover+.343,-.29,-half+.098,cover+.343,.866,.043)
+ for(const s of [-1,1]){
+  const x=s*.872
+  B(iron,x,1.424,tail-.222,.305,.163,.1,house)
+  B(0xe63219,x,1.424,tail-.165,.216,.07,.023,house)
+  B(amber,x+s*.137,1.424,tail-.165,.051,.07,.023,house)
+  const offset=s*.258*reach
+  plate(house,iron,boom.position.x+offset,.093,[[-1.28,1.412],[-1.021,1.616],[-.701,1.714],[-.465,1.417]])
+  pin(house,boom.position.x+offset,1.462,-1.089,.186,.149)
+  cylinder(house,boom,[boom.position.x+offset,1.462,-1.089],[s*.258,1.875,-1.39],.154,1.455*reach)
+ }
+ // Cab, curved front posts, wiper, mirrors and lights. Keep the same driver
+ // origin and camera eye as the smaller excavators.
+ const front=-1.317,rear=.416,top=roof-.092
+ cab(B(steel,.591,(top+1.405)/2,(front+rear)/2,1.146,top-1.405,rear-front,house))
+ B(carbon,.591,roof-.067,-.441,1.266,.131,1.93,house)
+ B(iron,.591,roof+.006,-.441,1.124,.035,1.688,house)
+ B(carbon,.591,1.426,-.463,1.231,.085,1.795,house)
+ for(const s of [-1,1]){
+  const x=.591+s*.569
+  for(const z of [rear,.083])B(carbon,x,2.186,z,.076,1.528,.061,house)
+  beam(house,carbon,x,1.433,front,x,2.578,front,.076)
+  beam(house,carbon,x,2.578,front,x,top,front+.074,.076)
+  B(carbon,x,1.786,-.445,.067,.06,1.74,house)
+  B(carbon,.591+s*.444,top-.02,front-.098,.313,.129,.103,house)
+  B(white,.591+s*.444,top-.02,front-.156,.24,.072,.024,house)
+  B(black,.53+s*.312,1.854,-.189,.115,.395,.363,house)
+  beam(house,iron,.53+s*.312,2.009,-.262,.53+s*.282,2.147,-.338,.047)
+  B(carbon,.53+s*.282,2.169,-.347,.079,.107,.086,house)
+  B(iron,.53+s*.163,1.505,-.845,.19,.054,.341,house)
+  for(let j=-2;j<=2;j++)B(steel,.53+s*.163,1.539,-.845+j*.056,.134,.019,.019,house)
+ }
+ B(iron,.531,1.983,.284,.584,.879,.152,house)
+ B(carbon,.531,1.727,.027,.599,.128,.47,house)
+ B(carbon,.591,1.715,front,1.16,.051,.061,house)
+ beam(house,carbon,1.083,1.724,front-.054,.864,2.642,front-.054,.024)
+ beam(house,iron,1.127,top-.078,-.985,1.448,top-.083,-1.102,.037)
+ B(carbon,1.45,top-.241,-1.102,.174,.316,.082,house)
+ B(chrome,1.45,top-.241,-1.052,.135,.27,.021,house)
+ B(chrome,1.219,2.063,.006,.043,.188,.034,house)
+ part(round,carbon,1.016,roof+.053,.251,.155,.089,.155,house)
+ part(round,amber,1.016,roof+.148,.251,.113,.119,.113,house)
+ if(!mobile){
+  for(let j=-4;j<=4;j++)B(carbon,.591+j*.111,roof+.07,-.612,.037,.042,1.283,house)
+  for(const z of [-1.213,-.014])B(iron,.591,roof+.044,z,1.116,.038,.067,house)
+ }else{
+  // Steering column and perforated wheel on the road-going machine.
+  beam(house,iron,.531,1.466,-.824,.531,1.963,-.681,.069)
+  part(new T.TorusGeometry(.195,.021,6,24),carbon,.531,1.97,-.681,1,1,1,house).rotation.x=1.089
+  B(iron,.531,1.97,-.681,.384,.039,.052,house)
+ }
+}
+
+</script><script>
+// The SSB shares its drawbar, pickup, knotter and two chutes with Ray's rig.
+// Keep square loads out of the round haulers' indexed stock and wrapper queue.
+const squareTool='SSB2014 square baler',playerSquares=[],squareLimit=64
+function squareBundle(){
+ const straw=squareBundle.model??=squareBale()
+ straw.children[0].castShadow=true
+ return straw.clone()
+}
+function playerSquareBaler(){
+ const {m,hitch,work,reel,spin}=smallSquareBaler()
+ B(black,0,.58,-hitch-.2,.19,.1,.57,m)
+ part(round,steel,0,.615,-hitch,.095,.16,.095,m)
+ const chutes=[squareBundle(),squareBundle()]
+ m.add(...chutes)
+ m.square={hitch,work,reel,spin,chutes,seconds:0,count:0,feeding:false,point:new T.Vector3()}
+ showSquareFeed(m)
+ return m
+}
+function poseSquare(m){
+ const a=m.rotation.y,d=m.square.hitch
+ m.position.set(d*Math.sin(a),0,2.38+d*Math.cos(a))
+}
+function parkSquareRig(x,z,yaw){
+ const v=display(0,x,z,yaw),g=v.g
+ g.position.y=0;g.rotation.order='YXZ'
+ g.userData.attachment=squareTool
+ v.head=playerSquareBaler()
+ poseSquare(v.head);g.add(v.head)
+ return v
+}
+// Slide the tied pair down the rollers over the last part of each cycle.
+// Match the same rails in both the parked implement and the moving one.
+function showSquareFeed(m){
+ const {seconds,chutes}=m.square
+ const u=T.MathUtils.clamp((seconds-baleSeconds+1.25)/1.25,0,1)
+ for(let j=0;j<2;j++){
+  const bale=chutes[j]
+  bale.visible=u>0
+  bale.position.set((j?1:-1)*(.585-.16*u),1.53-u*.99,2.02+u*2.71)
+  bale.rotation.x=.33
+ }
+}
+function makePlayerSquare(x,z,yaw){
+ const g=group(),hub=squareBundle()
+ g.add(hub);hub.position.y=.277
+ g.motion={square:true,radius:.277,half:.36,hub,vx:0,vz:0,vy:0,spin:0,tilt:0}
+ g.position.set(x,projects.floorHeight(x,z),z);g.rotation.y=yaw
+ playerSquares.push(g)
+ return g
+}
+function driveSquare(m,a,oldYaw,travel,dt){
+ const q=m.square,bend=m.rotation.y-(a-oldYaw)
+ m.rotation.y=T.MathUtils.clamp(bend-Math.sin(bend)*travel/q.hitch,-.88,.88)
+ poseSquare(m)
+ q.feeding=false
+ if(!active||!(dt>0)||travel<=.001*dt||playerSquares.length+2>squareLimit)return
+ q.spin(travel,true)
+ const yaw=a+m.rotation.y,point=m.localToWorld(q.point.set(0,0,-q.work))
+ if(!collectWindrow(point.x,point.z,yaw))return
+ q.feeding=true;q.seconds+=dt
+ if(q.seconds+1e-7>=baleSeconds){
+  for(const side of [-1,1]){
+   m.localToWorld(point.set(side*.425,.54,4.73))
+   const bale=makePlayerSquare(point.x,point.z,yaw)
+   bale.position.y+=.26
+   bale.motion.vx=2.4*Math.sin(yaw);bale.motion.vz=2.4*Math.cos(yaw)
+  }
+  q.seconds=Math.max(0,q.seconds-baleSeconds);q.count+=2
+  say('Two square bales · J to sell')
+ }
+ showSquareFeed(m)
+}
+function squareMonitor(m){
+ const q=m.square,full=playerSquares.length+2>squareLimit
+ if(active)el('monitorStatus').textContent=full?'FULL':q.feeding?'BALING':'ENGAGED'
+ el('monitorUnits').textContent=q.seconds.toFixed(1)+' / '+baleSeconds.toFixed(1)+' s · '+playerSquares.length+' square'
+ if(full)el('monitorHelp').textContent='J · Sell bales to resume'
+ else if(active)el('monitorHelp').textContent='Follow windrows · Space to stop'
+}
+function savedSquares(){
+ const progress=m=>m?.square?[m.square.seconds,m.square.count]:null
+ const point=new T.Vector3()
+ return {head:progress(walking?parked?.tool:tool),drops:drops.map(d=>progress(d.obj)),
+  loose:playerSquares.map(g=>{
+   g.getWorldPosition(point)
+   return [point.x,point.z,g===cargo?player.rotation.y:g.rotation.y]
+  })}
+}
+function clearPlayerSquares(){
+ if(cargo?.motion?.square)unload()
+ for(const g of playerSquares){
+  g.removeFromParent()
+  // Each clone owns its instance buffer, but shares geometry and material.
+  g.motion.hub.children[0].dispose()
+ }
+ playerSquares.length=0
+}
+function loadSquares(data){
+ if(!data)return
+ function restore(m,state){
+  if(!m?.square||!state)return
+  m.square.seconds=state[0];m.square.count=state[1]
+  showSquareFeed(m)
+ }
+ restore(tool,data.head)
+ drops.forEach((d,i)=>restore(d.obj,data.drops?.[i]))
+ clearPlayerSquares()
+ for(const pose of data.loose.slice(0,squareLimit))makePlayerSquare(...pose)
+}
+
+</script><script>
+// Dennis Dirtworx tribute. Fleet indices are persisted, so append this guest.
+// https://www.deere.ca/en-ca/products-and-solutions/construction-equipment/excavators/690-p-tier-large-excavator-mdrzmezg
+const guestTractor=machines.push(['John Deere 690 P-Tier',null,0,900,null,'excavator'])-1
+function buildGuestTractor(t){
+ digger(t,true,deere690Carrier)
+ t.name='John Deere 690 P-Tier'
+ t.userData.hitBox=[2.13,3.52]
+ return t
+}
+function deere690Carrier(l,base,{cylinder,pin,plate,lettering}){
+ const {house,boom,arm,scoop}=l
+ const yellow=0xffb70d,ochre=0xe69805,iron=0x343a3e,carbon=0x15191d,rim=0x54595b,alloy=0xc7ced2
+ l.model='690 P-Tier'
+ l.brand='JOHN DEERE'
+ l.boomPaint=0x262a2d
+ // Pin distances in metres. Keep the larger tool's own contact frame so
+ // all five ground samples follow its teeth as the tiltrotator moves.
+ const reach=7.8/Math.hypot(2.95,2),stick=4.2/Math.hypot(2.32,.4)
+ boom.scale.setScalar(reach)
+ arm.scale.setScalar(stick/reach)
+ scoop.scale.setScalar(1.7/stick)
+ boom.position.set(-.205,2.16,-.905)
+ boom.rotation.x=-.035
+ // The standard track animator works in its own units. A 900 mm shoe
+ // sets the scale of each belt, including differential travel in turns.
+ const shoe=.9/.53,bogie=group(base)
+ bogie.scale.setScalar(shoe)
+ base.name='690 P · crawler frame'
+ B(iron,0,1.015,0,2.88,.772,3.46,base)
+ for(const s of [-1,1]){
+  const x=s*1.616
+  const belt=new T.InstancedMesh(box,materials[iron],47)
+  belt.name='Steel track'
+  belt.userData={belt:true,reverse:true,length:4.35/shoe,phase:0}
+  belt.position.set(x/shoe,.473,0)
+  bogie.add(belt);moveBelt(belt,0)
+  belt.boundingSphere=new T.Sphere(new T.Vector3(),2)
+  B(iron,x,.784,0,.651,.522,4.38,base)
+  for(const z of [-2.175,2.175]){
+   const axle=group(base),hub=group(axle)
+   axle.position.set(x,.803,z)
+   axle.userData={radius:.739,reverse:true}
+   wheel(0,0,0,1.359,.707,hub,carbon)
+   wheel(s*.361,0,0,1.117,.082,hub,rim)
+   wheel(s*.404,0,0,.864,.071,hub,iron)
+   wheel(s*.449,0,0,.414,.072,hub,carbon)
+   for(let i=0;i<16;i++){
+    const a=i*Math.PI/8,c=Math.cos(a),d=Math.sin(a)
+    wheel(s*.449,c*.334,d*.334,.058,.041,hub,steel)
+    if(z<0)B(rim,s*.304,c*.658,d*.658,.126,.088,.149,hub).rotation.x=a
+   }
+   batchDetails(hub)
+  }
+  for(let j=0;j<8;j++){
+   const z=(j-3.5)*.399
+   wheel(x,.336,z,.406,.696,base,carbon)
+   wheel(x+s*.354,.336,z,.255,.083,base,rim)
+   wheel(x+s*.412,.336,z,.121,.051,base,carbon)
+  }
+  for(const z of [-1.12,0,1.12]){
+   wheel(x,1.244,z,.448,.582,base,carbon)
+   wheel(x+s*.316,1.244,z,.303,.081,base,rim)
+  }
+  B(iron,x+s*.342,.654,0,.153,.32,3.351,base)
+  for(let j=-5;j<=5;j++)wheel(x+s*.425,.657,j*.295,.074,.031,base,rim)
+  for(const z of [-1.13,1.13])B(steel,x+s*.42,.902,z,.158,.066,.752,base)
+ }
+ // Turntable, deck and wraparound counterweight.
+ part(round,carbon,0,1.43,0,2.97,.435,2.97,house)
+ part(round,rim,0,1.556,0,3.118,.114,3.118,house)
+ for(let i=0;i<30;i++){
+  const a=i*Math.PI/15
+  part(round,alloy,1.514*Math.sin(a),1.63,1.514*Math.cos(a),.057,.069,.057,house)
+ }
+ B(iron,0,1.797,.246,3.474,.333,5.437,house)
+ B(yellow,0,1.957,.246,3.507,.137,5.445,house)
+ B(yellow,0,2.594,1.418,3.416,1.244,2.874,house)
+ part(round,yellow,0,2.474,2.828,3.506,1.483,1.678,house)
+ B(yellow,0,2.47,3.493,2.36,1.42,.352,house)
+ B(carbon,0,2.456,3.681,2.228,.53,.037,house)
+ lettering(house,'DEERE',0,2.459,3.711,2.097)
+ B(iron,0,3.242,1.781,3.137,.132,2.651,house)
+ for(const s of [-1,1]){
+  // Cooling packs with separate louvres, catches and machine graphics.
+  const x=s*1.72
+  B(ochre,x,2.608,1.376,.051,1.169,2.65,house)
+  B(yellow,x+s*.033,2.611,.724,.047,1.108,1.299,house)
+  B(carbon,x+s*.034,2.624,2.054,.055,1.088,1.212,house)
+  for(let j=-5;j<=5;j++)B(rim,x+s*.076,2.62+j*.079,2.04,.051,.025,1.105,house).rotation.z=s*.32
+  B(carbon,x+s*.062,2.667,.709,.041,.581,1.299,house)
+  lettering(house,'690 P',x+s*.09,2.664,.705,1.193,s*Math.PI/2)
+  for(const z of [.221,1.197])B(iron,x+s*.081,2.196,z,.051,.082,.168,house)
+  B(iron,s*1.286,2.182,3.454,.323,.192,.137,house)
+  B(0xdf2e16,s*1.286,2.181,3.539,.232,.104,.046,house)
+  B(white,s*1.291,2.827,3.505,.211,.079,.039,house)
+  // Walkways, guard rails and engine access.
+  B(iron,s*1.792,2.011,1.359,.353,.082,2.668,house)
+  for(let j=0;j<14;j++)B(steel,s*1.817,2.061,.13+j*.188,.266,.023,.046,house)
+  for(const z of [.345,1.551,2.743])B(carbon,s*1.499,3.607,z,.053,.804,.053,house)
+  for(const y of [3.667,4.002])B(carbon,s*1.499,y,1.544,.054,.054,2.444,house)
+  B(iron,s*.717,3.383,1.819,1.239,.152,1.931,house)
+  for(let j=-6;j<=6;j++)B(carbon,s*.719,3.468,1.822+j*.124,1.007,.025,.069,house)
+ }
+ B(carbon,0,4.002,2.743,3.05,.056,.056,house)
+ B(iron,-1.104,3.632,.614,.284,.774,.288,house)
+ part(round,carbon,-1.105,4.015,.614,.192,.589,.192,house)
+ beam(house,carbon,-1.105,4.25,.614,-1.105,4.364,.845,.179)
+ B(iron,0,3.34,3.152,.324,.236,.191,house)
+ B(alloy,0,3.33,3.259,.102,.08,.027,house)
+ // A narrow service tank leaves room for the twin boom cylinders.
+ plate(house,yellow,-1.354,.703,[[-2.32,2.023],[-2.32,2.398],[-1.515,2.404],[-1.292,3.016],[-.876,3.176],[.025,3.176],[.025,2.023]])
+ B(iron,-1.37,3.205,-.473,.615,.051,.896,house)
+ part(round,carbon,-1.377,3.255,-.72,.195,.079,.195,house)
+ for(let j=0;j<8;j++)B(iron,-1.371,2.42,-2.249+j*.089,.634,.036,.051,house)
+ B(carbon,-1.351,2.207,-2.337,.477,.214,.073,house)
+ for(let j=-1;j<=1;j++)B(white,-1.351+j*.126,2.213,-2.385,.098,.111,.032,house)
+ for(const side of [-1,1]){
+  const x=boom.position.x+side*.258*reach
+  plate(house,carbon,x,.147,[[-1.658,1.979],[-1.417,2.27],[-.921,2.446],[-.658,2.345],[-.305,1.979]])
+  pin(house,x,2.111,-1.27,.303,.25)
+  cylinder(house,boom,[x,2.111,-1.27],[side*.258,1.875,-1.39],.236,2.656)
+  // Steel supply lines with clamps and a paired LED pack near the elbow.
+  beam(boom,rim,side*.23,.235,.028,side*.23,1.921,-1.501,.023)
+  for(let i=1;i<=3;i++)B(iron,side*.23,.235+i*.42,.028-i*.382,.057,.069,.047,boom)
+  B(carbon,side*.246,1.751,-1.72,.157,.098,.138,boom)
+  B(white,side*.246,1.751,-1.796,.12,.061,.02,boom)
+ }
+ // Raked glass cab. The driver and first-person eye ride the house and
+ // stay above the deck as it swings, independent of the track frame.
+ const cx=1.08
+ const glazing=[[-2.542,2.066],[-2.542,3.063],[-2.371,3.676],[-2.166,3.809],[-.692,3.809],[-.692,2.066]]
+ cab(plate(house,steel,cx,1.166,glazing))
+ B(carbon,cx,2.036,-1.578,1.324,.133,2.015,house)
+ B(carbon,cx,3.828,-1.521,1.323,.151,1.849,house)
+ B(iron,cx,3.927,-1.524,1.193,.063,1.611,house)
+ B(carbon,cx,2.411,-2.553,1.167,.063,.041,house)
+ beam(house,carbon,1.533,2.363,-2.603,1.324,3.22,-2.551,.029)
+ for(const s of [-1,1]){
+  const x=cx+s*.596
+  for(let j=1;j<glazing.length;j++){
+   const [z,y]=glazing[j-1],[Z,Y]=glazing[j]
+   beam(house,carbon,x,y,z,x,Y,Z,.079)
+  }
+  B(carbon,x,2.924,-1.296,.062,1.772,.071,house)
+  B(carbon,x,2.428,-1.622,.074,.073,1.886,house)
+  B(carbon,cx+s*.466,3.771,-2.448,.304,.162,.111,house)
+  B(white,cx+s*.466,3.771,-2.513,.241,.094,.029,house)
+  B(iron,cx+s*.346,2.418,-1.415,.146,.41,.594,house)
+  beam(house,carbon,cx+s*.346,2.592,-1.584,cx+s*.301,2.804,-1.64,.054)
+  B(carbon,cx+s*.301,2.841,-1.66,.104,.116,.083,house)
+  B(iron,cx+s*.194,2.17,-2.075,.189,.089,.364,house)
+  for(let j=0;j<6;j++)B(alloy,cx+s*.194,2.221,-2.208+j*.052,.146,.016,.019,house)
+ }
+ B(rim,cx,2.397,-1.165,.657,.174,.54,house)
+ B(iron,cx,2.684,-.868,.641,.886,.193,house)
+ B(carbon,cx,3.193,-.873,.346,.19,.139,house)
+ B(carbon,1.696,2.255,-1.606,.045,.275,1.701,house)
+ lettering(house,'DENNIS DIRTWORX',1.729,2.263,-1.606,1.539,Math.PI/2)
+ B(steel,1.741,2.659,-1.398,.061,.184,.051,house)
+ beam(house,iron,1.681,3.721,-1.907,2.054,3.752,-2.111,.052)
+ B(carbon,2.048,3.572,-2.114,.201,.424,.086,house)
+ B(alloy,2.048,3.574,-2.061,.152,.377,.034,house)
+ part(round,carbon,.702,3.995,-.956,.171,.073,.171,house)
+ part(round,0xff8b0e,.702,4.093,-.956,.136,.134,.136,house)
+}
+
+</script><script>
+// Local -Z is forward. Bake each rigid piece once per colour, leaving the
+// shoulder, knee, hock, hoof, neck and tail free to move independently.
+function ridingHorse(coat=0x98532c,mane=0x2a1b15,rider=false){
+ const horse=group(),back=group(horse),neck=group(back),tail=group(back)
+ const cream=0xfff1cd,leather=0x532e1b,iron=0x2a2421,brass=0xd7ae58
+ const horseFinish=ridingHorse.finish??=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,flatShading:true})
+ const geo=ridingHorse.geo??=new T.IcosahedronGeometry(1,1)
+ const shine=new T.Color(coat).multiplyScalar(1.24).getHex()
+ horse.name='Riding horse'
+ function piece(parent,id,draw){
+  const mesh=loaderSteel('Horse '+id+' '+coat+' '+mane+' '+!!rider,(g,plate,rod)=>{
+   function oval(c,x,y,z,w,h,d,angle=0){
+    const o=part(geo,c,x,y,z,w,h,d,g)
+    o.rotation.x=angle
+    return o
+   }
+   draw(g,oval,rod)
+  })
+  mesh.material=horseFinish;parent.add(mesh)
+ }
+ piece(back,'barrel',(g,oval,rod)=>{
+  oval(coat,0,1.185,.01,.365,.391,.787)
+  oval(coat,0,1.26,-.444,.322,.402,.345,.21)
+  oval(shine,0,1.318,.485,.336,.325,.383)
+  for(const s of [-1,1]){
+   oval(coat,s*.185,1.196,.483,.178,.39,.311,-.27)
+   oval(coat,s*.168,1.212,-.437,.167,.364,.24,.22)
+  }
+  if(!rider)return
+  // Wool pad, rolled cantle, horn and leather stirrup straps.
+  oval(0x215960,0,1.46,.03,.389,.154,.398)
+  oval(leather,0,1.515,.028,.344,.137,.334)
+  oval(leather,0,1.594,.234,.279,.117,.109)
+  rod(leather,0,1.581,-.233,0,1.731,-.26,.079)
+  rod(brass,0,1.715,-.26,0,1.74,-.26,.118)
+  for(const s of [-1,1]){
+   oval(0x215960,s*.312,1.341,0,.08,.221,.354)
+   oval(leather,s*.354,1.398,.02,.054,.179,.207)
+   rod(leather,s*.35,1.47,.06,s*.431,.966,-.144,.046)
+   rod(brass,s*.349,.938,-.144,s*.52,.938,-.144,.036)
+  }
+ })
+ neck.position.set(0,1.35,-.472)
+ piece(neck,'head and mane',(g,oval,rod)=>{
+  oval(coat,0,.239,-.202,.231,.563,.245,-.66)
+  oval(shine,0,.462,-.392,.173,.356,.189,-.658)
+  for(let i=0;i<10;i++){
+   const u=i/9
+   oval(mane,.053,.291+.435*u,.009-.497*u,.109,.17,.081,-.233+u*.63)
+  }
+  oval(coat,0,.554,-.598,.177,.238,.201,.41)
+  oval(shine,0,.45,-.714,.137,.293,.143,.648)
+  oval(mane,0,.278,-.843,.139,.128,.157,.37)
+  oval(cream,0,.506,-.806,.041,.206,.04,.653)
+  oval(mane,0,.704,-.678,.098,.145,.061,.57)
+  for(const s of [-1,1]){
+   const ear=part(new T.ConeGeometry(.064,.217,7),coat,s*.104,.806,-.533,1,1,.82,g)
+   ear.rotation.set(-.29,0,-s*.21)
+   oval(mane,s*.109,.802,-.567,.029,.082,.019,-.29)
+   oval(iron,s*.147,.575,-.698,.039,.044,.047)
+   oval(cream,s*.18,.591,-.709,.009,.012,.012)
+   oval(0x191715,s*.093,.303,-.94,.034,.029,.023)
+   if(rider){
+    rod(leather,s*.159,.72,-.521,s*.129,.276,-.809,.032)
+    rod(brass,s*.131,.275,-.81,s*.16,.275,-.81,.067)
+    rod(leather,s*.145,.275,-.81,s*.248,.342,-.217,.018)
+    rod(leather,s*.248,.342,-.217,s*.2,.49,.159,.018)
+   }
+  }
+  if(rider)oval(leather,0,.355,-.793,.155,.034,.183,.611)
+ })
+ tail.position.set(0,1.435,.782)
+ piece(tail,'tail',(g,oval)=>{
+  oval(mane,0,-.175,.112,.097,.289,.117,-.478)
+  for(let i=-2;i<=2;i++)oval(mane,.043*i,-.591,.243,.057,.465-.024*Math.abs(i),.071,-.111).rotation.z=i*.046
+ })
+ const legs=[]
+ for(const front of [true,false])for(const side of [-1,1]){
+  const upper=group(horse),lower=group(horse),hoof=group(horse)
+  const sock=side===(front?1:-1)
+  piece(upper,front?'forearm':'thigh',(g,oval)=>{
+   oval(coat,0,-.181,0,front?.106:.135,.324,front?.119:.175)
+   part(new T.CylinderGeometry(.111,.061,.512,9),coat,0,-.31,0,1,1,1,g)
+   oval(coat,0,-.558,0,.074,.098,.079)
+  })
+  piece(lower,sock?'stocking':'cannon',(g,oval)=>{
+   part(new T.CylinderGeometry(.058,.042,.481,9),mane,0,-.24,0,1,1,1,g)
+   if(sock)part(new T.CylinderGeometry(.053,.048,.219,9),cream,0,-.389,0,1,1,1,g)
+   oval(sock?cream:mane,0,-.414,0,.066,.079,.065)
+  })
+  piece(hoof,'hoof',g=>{
+   part(new T.CylinderGeometry(.069,.086,.122,9),iron,0,0,-.018,1,1,1.25,g)
+   part(new T.CylinderGeometry(.087,.088,.016,9),0x655b4b,0,-.059,-.019,1,1,1.25,g)
+  })
+  legs.push({upper,lower,hoof,front,side})
+ }
+ if(rider){
+  const guest=person(rider===true?0x924232:rider,true)
+  guest.scale.setScalar(.874);guest.position.set(0,.929,.011);back.add(guest)
+  guest.userData.legs.forEach((leg,i)=>{
+   leg.position.x=(i?1:-1)*.297
+   leg.rotation.set(.21,0,(i?1:-1)*.253)
+   guest.userData.arms[i].rotation.set(.785,0,(i?-1:1)*.159)
+  })
+ }
+ horse.gait=(phase,moving)=>{
+  const rise=moving?.034*Math.sin(phase*2)**2:.007*Math.sin(phase)
+  back.position.y=rise
+  neck.rotation.x=moving?.061*Math.sin(phase*2):-.084+.084*Math.sin(phase*.62)
+  tail.rotation.z=.202*Math.sin(phase)+.057*Math.sin(phase*3)
+  tail.rotation.x=moving?-.19-.078*Math.cos(phase*2):0
+  // Diagonal pairs trot together. Solve a triangle from shoulder to hoof
+  // so planted feet stay on the ground as the rider rises in the saddle.
+  for(const {upper,lower,hoof,front,side} of legs){
+   const z=front?-.49:.49,t=phase+((side>0)===front?0:Math.PI)
+   const stride=moving?.278*Math.sin(t):0
+   const lift=moving?.174*Math.max(0,-Math.cos(t)):0
+   const drop=.991+rise-lift
+   const bend=Math.acos(T.MathUtils.clamp((drop*drop+stride*stride-.56**2-.49**2)/(2*.56*.49),-1,1))*(front?1:-1)
+   const a=Math.atan2(-stride,drop)+Math.atan2(.49*Math.sin(bend),.56+.49*Math.cos(bend))
+   upper.position.set(side*.204,1.058+rise,z);upper.rotation.x=a
+   lower.position.set(side*.204,upper.position.y-.56*Math.cos(a),z-.56*Math.sin(a))
+   lower.rotation.x=a-bend
+   hoof.position.set(side*.204,.067+lift,z+stride)
+  }
+ }
+ horse.gait(0,false)
+ return horse
+}
+
+</script><script>
+// A guest machine, separate from dealership stock and European demos.
+function buildTribute(){
+ const rig=display(guestTractor,-19,142.7,Math.PI)
+ rig.g.rotation.order='YXZ'
+ rig.g.position.y=0
+ rig.g.userData.hitBox=[2.13,3.52]
+ const marks=group(),gold=0xfabb2b
+ marks.name='Dennis Dirtworx · scale lane'
+ // The same one-metre markings run alongside the two machines.
+ for(let n=0;n<=16;n++){
+  const w=n%5===0?.95:.39
+  B(n%5===0?white:gold,-15.99,.052,140+n,w,.024,.087,marks)
+ }
+ for(const z of [140,156])for(const x of [-19,-13])
+  B(gold,x,.052,z,3.9,.024,.094,marks)
+ for(const s of [-1,1]){
+  B(black,-19+3.8*s,1.36,136,.14,2.72,.14,marks)
+  B(gold,-19+3.8*s,2.82,136,.17,.18,.17,marks)
+ }
+ B(gold,-19,2.14,136,8.82,1.84,.19,marks)
+ for(const s of [-1,1]){
+  const m=badge(marks,'DENNIS DIRTWORX',-19,2.14,136+s*.102,8.56)
+  if(s<0)m.rotation.y=Math.PI
+  const n=badge(marks,'TRIBUTE   /   690 P',-19,.91,136+s*.099,3.7)
+  if(s<0)n.rotation.y=Math.PI
+ }
+ batchDetails(marks)
+ return rig
+}
+
+</script><script>
+// Diamond City inspired grounds. Measured riding surfaces in metres from
+// diamondcityequestrian.ca/facility and /boarding. Site plan fits North Road.
+function buildRidingCentre(){
+ const root=group(),iron=0x25373c,cream=0xf5edda,pine=0x214844,wood=0x985b34,sand=0xe2bf88
+ root.name='Diamond City Equestrian'
+ const solids=[],horses=[],water=[],pi=Math.PI
+ const boxAt=(c,x,y,z,w,h,d)=>B(c,x,y,z,w,h,d,root)
+ function solid(x,z,w,d){solids.push([x-w/2,x+w/2,z-d/2,z+d/2])}
+ function rail(x,z,X,Z,colour=cream){
+  const n=Math.ceil(Math.hypot(X-x,Z-z)/3.5)
+  for(let i=0;i<=n;i++)boxAt(iron,x+(X-x)*i/n,.79,z+(Z-z)*i/n,.14,1.58,.14)
+  for(const y of [.54,.97,1.4])beam(root,colour,x,y,z,X,y,Z,.091)
+  solid((x+X)/2,(z+Z)/2,Math.abs(X-x)+.14,Math.abs(Z-z)+.14)
+ }
+ // Open end walls and a cross aisle to the stables. Solid kickboards,
+ // high glazing, roof seams and exposed trusses along each clear span.
+ function hall(x,z,w,d,h,rise,door,title){
+  const W=w/2,D=d/2,slope=rise/D
+  boxAt(h>5?sand:0x978477,x,.025,z,w,.05,d)
+  for(const s of [-1,1]){
+   const end=x+s*W,side=z+s*D
+   for(const f of [-1,1]){
+    const len=W-door/2,cx=x+f*(door/2+len/2)
+    solid(cx,side,len,.18)
+    boxAt(wood,cx,.69,side,len,1.38,.17)
+    boxAt(pine,cx,.69,side+s*.1,len,1.38,.07)
+    boxAt(cream,cx,h*.4+.69,side,len,h*.8-1.38,.16)
+    boxAt(0x99b9bf,cx,h*.89,side,len,h*.18,.15)
+    boxAt(iron,cx,h-.08,side,len,.18,.22)
+    for(let i=0;i<=len;i+=1.5)boxAt(cream,cx-len/2+i,h*.89,side,.09,h*.2,.23)
+    const span=D-door/2,cz=z+f*(door/2+span/2)
+    solid(end,cz,.18,span)
+    boxAt(cream,end,h*.5,cz,.18,h,span)
+    boxAt(pine,end,.68,cz,.2,1.36,span)
+    boxAt(iron,end,h/2,z+f*door/2,.24,h,.24)
+    boxAt(iron,x+f*door/2,h/2,side,.22,h,.22)
+   }
+   for(let j=0;j<18;j++)boxAt(cream,end,h+(j+.5)*rise/18,z,.19,rise/18+.008,d*(18-j)/18)
+   boxAt(cream,end,h-.44,z,.18,.88,door)
+   boxAt(pine,x,h-.48,side,door,.96,.19)
+   const pitch=s*Math.atan(slope)
+   boxAt(pine,x,h+rise/2, z+s*D/2,w+1,.2,Math.hypot(D,rise)+.9).rotation.x=pitch
+   for(let j=0;j<=w;j+=1.5)boxAt(0x386058,x-W+j,h+rise/2+.105,z+s*D/2,.042,.046,Math.hypot(D,rise)+.8).rotation.x=pitch
+   boxAt(cream,x,h-.13,side+s*.44,w+1,.24,.12)
+   for(let j=0;j<=10;j++){
+    const u=x-W+w*j/10
+    boxAt(iron,u,h*.5,side,.2,h,.28)
+    beam(root,iron,u,h-.23,side,u,h+rise-.23,z,.15)
+    beam(root,iron,u,h-.34,side,u,h-.34,z,.1)
+    for(let k=0;k<4;k++)beam(root,iron,u,h-.34,z+s*D*k/4,u,h-.23+rise*(3-k)/4,z+s*D*(k+1)/4,.073)
+    boxAt(white,u,h-.44,z+s*D*.49,1.37,.089,.39)
+   }
+  }
+  boxAt(iron,x,h-.58,z+D+.21,door+1.23,1.54,.15)
+  badge(root,title,x,h-.58,z+D+.3,door+1.07)
+ }
+ // Approach through the gap west of the working hay barns.
+ boxAt(0xb5a080,13,.008,-180,7,.016,113)
+ boxAt(0xb5a080,65,.009,-180,110,.018,6)
+ boxAt(0xb5a080,65,.009,-210,110,.018,6)
+ boxAt(0xb5a080,70,.011,-199,7,.022,36)
+ boxAt(0xb5a080,120,.01,-211,7,.02,66)
+ boxAt(0xb5a080,22,.013,-231,15,.026,6)
+ boxAt(0xb5a080,121,.013,-231,15,.026,6)
+ for(const s of [-1,1])boxAt(pine,13+s*4.4,2.8,-139,.27,5.6,.27)
+ badge(root,'DIAMOND CITY   /   EQUESTRIAN',13,5.6,-138.85,9.5)
+ hall(70,-231,91.44,30.48,7.1,3.15,7.3,'DIAMOND CITY EQUESTRIAN')
+ hall(42,-195,36.6,12.2,4.7,2.16,4.8,'STABLES')
+ // Two runs of 12-foot boxes with a clear centre aisle.
+ for(const s of [-1,1])for(const j of [-4,-3,-2,-1,1,2,3,4]){
+  const x=42+Math.sign(j)*(2.6+(Math.abs(j)-.5)*3.66),z=-195+s*2.44
+  solid(x,z+s*1.83,3.66,3.66)
+  boxAt(wood,x,.61,z,3.6,1.22,.1)
+  for(const f of [-1,1]){
+   boxAt(iron,x+f*1.8,1.15,z,.095,2.3,.14)
+   boxAt(wood,x+f*1.8,.76,z+s*1.83,.078,1.52,3.66)
+   boxAt(iron,x+f*1.29,2.05,z,1.04,.08,.08)
+   for(let k=0;k<5;k++)boxAt(iron,x+f*(.79+.21*k),1.62,z,.043,.84,.043)
+  }
+  boxAt(iron,x,1.23,z,3.6,.09,.13)
+  part(round,0x2c5a76,x+1.22,.46,z-s*.24,.41,.46,.41,root)
+  if(j===1||j===-2){
+   const horse=ridingHorse(j===1?0x954625:0x352522)
+   root.add(horse);horse.position.set(x,0,z+s*1.08);horse.rotation.y=s>0?0:pi
+   horses.push(horse)
+  }
+ }
+ // Rails and standards in the indoor ring.
+ for(const x of [43,58,82,97]){
+  const z=x<70?-228:-234
+  for(const s of [-1,1]){
+   boxAt(pine,x,.95,z+s*2,.14,1.9,.14)
+   boxAt(iron,x,.12,z+s*2,.95,.17,.24)
+  }
+  for(const y of [.6,1.15])for(let i=0;i<7;i++)boxAt(i%2?cream:0xad3936,x,y,z+(i-3)*4/7,.11,.11,4/7)
+ }
+ const left=128,right=234.68,near=-208.14,far=-253.86
+ boxAt(sand,(left+right)/2,.025,-231,right-left,.05,near-far)
+ rail(left,near,right,near);rail(left,far,right,far);rail(right,near,right,far)
+ rail(left,near,left,-227);rail(left,-235,left,far)
+ for(let j=0;j<6;j++){
+  const x=183+j*3.6
+  for(const dx of [-1.78,1.78])rail(x+dx,far,x+dx,far+4,pine)
+  rail(x-1.78,far+4,x+1.78,far+4,0xb44132)
+ }
+ for(const [x,z] of [[164,-217],[164,-245],[199,-231]]){
+  part(round,0x973420,x,.49,z,.68,.93,.68,root)
+  for(const y of [.36,.65])part(round,cream,x,y,z,.7,.12,.7,root)
+ }
+ const riders=[ridingHorse(0x703820,0x26150e,true),ridingHorse(0xb68756,0xf1deb5,0x207178)]
+ for(const h of riders)root.add(h)
+ // Gravel shoreline, twin aerators, floating rings and ballistic spray.
+ const pool=part(round,0x367f8b,92,.055,-195,33,.09,19,root)
+ pool.material=new T.MeshStandardMaterial({color:0x318893,roughness:.29,metalness:.24})
+ const stone=new T.IcosahedronGeometry(1,0)
+ for(let j=0;j<92;j++){
+  const a=j*pi/46
+  part(stone,j%2?0x958771:0xbbae96,92+16.5*Math.sin(a),.07,-195+9.5*Math.cos(a),.72,.32+.14*Math.sin(5*a),.74,root)
+ }
+ for(const x of [85,99]){
+  part(round,iron,x,.13,-195,1.28,.23,1.28,root)
+  for(let j=0;j<3;j++){
+   const ripple=part(ridingRipple(),0x98dedc,x,.123+j*.004,-195,1,1,1,root)
+   ripple.rotation.x=-pi/2;ripple.name='Fountain ripple';water.push(ripple)
+  }
+ }
+ function ridingRipple(){return ridingRipple.geo??=new T.TorusGeometry(1,.013,4,38)}
+ const jets=new T.InstancedMesh(box,new T.MeshBasicMaterial({color:0xd6faff}),useTouch?240:480)
+ jets.frustumCulled=false;root.add(jets)
+ const cursor=new T.Object3D()
+ for(const [x,z] of [[20,-188],[19,-216],[79,-182],[109,-202],[114,-188],[108,-177],[27,-178],[130,-194],[140,-195]]){
+  boxAt(wood,x,1.8,z,.4,3.6,.4)
+  for(let j=0;j<3;j++)part(stone,[0x486b37,0x608444,0x84a64f][j],x,3.1+j*1.33,z,2.12-j*.35,2.3,2.12-j*.35,root)
+ }
+ batchDetails(root)
+ root.traverse(o=>{if(o.isMesh){o.castShadow=o!==jets;o.receiveShadow=true}})
+ let phase=0
+ function update(dt){
+  root.visible=C.position.z<100
+  if(!root.visible)return
+  const close=C.position.z< -62&&C.position.x> -100&&C.position.x<310
+  jets.visible=close
+  for(const horse of [...horses,...riders])horse.visible=close
+  if(!close)return
+  phase+=dt
+  horses.forEach((horse,i)=>horse.gait(phase*1.4+i,false))
+  riders.forEach((horse,i)=>{
+   const a=phase*(i?.125:.145)+i*2.5,R=i?37:32,r=i?14:10
+   const dx=R*Math.cos(a),dz=-r*Math.sin(a)
+   horse.position.set((i?177:70)+R*Math.sin(a),.05,-231+r*Math.cos(a))
+   horse.rotation.y=Math.atan2(-dx,-dz)
+   horse.stride=(horse.stride||0)+dt*Math.hypot(dx,dz)*(i?.125:.145)*2*pi/1.75
+   horse.gait(horse.stride,true)
+  })
+  water.forEach((m,j)=>m.scale.setScalar(1+((phase*.52+j%3)%3)))
+  for(let i=0;i<jets.count;i++){
+   const u=(phase*.8+i*1.618034)%1,a=i%24*pi/12,b=i%6<2
+   const dist=u*(b?1.48:3.82)
+   cursor.position.set((i%2?85:99)+dist*Math.sin(a),.23+(b?19:9)*u*(1-u),-195+dist*Math.cos(a))
+   cursor.scale.set(.056,.19,.055);cursor.rotation.set(0,a,0,'YXZ')
+   cursor.rotateX(Math.atan2(b?1.48:3.82,(b?19:9)*(1-2*u)))
+   cursor.updateMatrix();jets.setMatrixAt(i,cursor.matrix)
+  }
+  jets.instanceMatrix.needsUpdate=true
+ }
+ function blocks(x,z,r){
+  if(z> -174||x<18||x>238)return false
+  if(((x-92)/(16.5+r))**2+((z+195)/(9.5+r))**2<1)return true
+  return solids.some(([l,h,b,t])=>x>l-r&&x<h+r&&z>b-r&&z<t+r)
+ }
+ function indoors(x,z){
+  return Math.abs(x-70)<45.72&&Math.abs(z+231)<15.24||Math.abs(x-42)<18.3&&Math.abs(z+195)<6.1
+ }
+ return {root,blocks,update,riders,indoors}
+}
+
+</script><script>
 const T=THREE,S=new T.Scene,C=new T.PerspectiveCamera(58,innerWidth/innerHeight,.15,900),R=new T.WebGLRenderer({antialias:!useTouch})
 let highQuality=!useTouch,cabView=false,cabPitch=null,inspection=null
 R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1
@@ -25289,7 +26468,8 @@ function tractor(x,z,compact=false){
 }
 const el=id=>document.getElementById(id),group=(parent=S)=>{let g=new T.Group();parent.add(g);return g}
 const farmRoad=buildFarmRoad()
-const kits={loader:['Bucket','Pallet forks','Grapple'],rtv:[],excavator:[],truck:[],tractor:['DMC disc mower','RA rotary rake','BV round baler','Bucket','Snow blade','Grapple',towWrapper],garden:['Flower planter','Finish mower'],zero:['Mower deck'],track:['Mulcher','Bucket','Pallet forks','Bale spear','Grapple','Auger','Snow blade','Brush cutter','Trencher','Snow blower','Brush mower','Land leveler','Dozer blade']}
+const kits={loader:['Bucket','Pallet forks','Grapple'],rtv:[],excavator:[],truck:[],tractor:['DMC disc mower','RA rotary rake','BV round baler','Bucket','Snow blade','Grapple',towWrapper,squareTool],garden:['Flower planter','Finish mower'],zero:['Mower deck'],track:['Mulcher','Bucket','Pallet forks','Bale spear','Grapple','Auger','Snow blade','Brush cutter','Trencher','Snow blower','Brush mower','Land leveler','Dozer blade','Snow pusher']}
+
 kits.wheel=kits.track
 kits.compact=['V-plow']
 function cyclesLoaderTools(){return kits[kind]===kits.track||kind==='loader'}
@@ -25494,6 +26674,10 @@ const views=new Map([
  ['rain',[[169,6.4,41],[148,2.8,32],[169,41],51]],
  ['field',[[63,11,-52],[98,2,-33],[80,-37]]]
 ])
+views.set('ranch',[[118,20,-176],[70,3,-209],[70,-188],62])
+views.set('tribute',[[-29.5,6.6,154],[-16,2.75,145],[-21.65,142.7],57])
+views.set('extension',[[12,7.3,89],[25,2,99],[29.65,97],61])
+views.set('arena',[[77,2.35,-217],[70,1.42,-221],[77,-217],58])
 views.set('brian',views.get('bryan'))
 const preset=!testing&&views.get(new URLSearchParams(location.search).get('view'))
 let preview=false
@@ -25531,6 +26715,7 @@ function say(s){
 const vineTool='Vineyard trimmer'
 let vineVertical=true,vineHeight=1.55
 function implement(k){
+ if(k===squareTool)return playerSquareBaler()
  if(k===towWrapper)return mobileWrapper()
  let a=group()
  if(k==='V-plow')return splitPlow(a)
@@ -25606,7 +26791,9 @@ function mount(k,obj){
  if(tool){player.add(tool);tool.traverse(m=>{if(m.isMesh)m.castShadow=true});tool.rotation.y=0
   tool.rotation.set(0,0,0)
   tool.scale.setScalar(kind==='zero'?body.scale.x:loader?body.children[0].scale.x:kind==='rtv'?.8:1)
-  tool.position.set(0,k===vineTool||tool.mobile?0:kind==='zero'?.07:.22,tool.mobile?5.43:kind==='rtv'?-2.05:loader?-3.35*tool.scale.x:kind==='tractor'?3.4:kind==='garden'?1.72:kind==='zero'?-.24*tool.scale.x:-2.35)}
+  tool.position.set(0,k===vineTool||tool.mobile?0:kind==='zero'?.07:.22,tool.mobile?5.43:kind==='rtv'?-2.05:loader?-3.35*tool.scale.x:kind==='tractor'?3.4:kind==='garden'?1.72:kind==='zero'?-.24*tool.scale.x:-2.35)
+  if(k===squareTool)poseSquare(tool)
+ }
 }
 function choose(i){
  if(inspection)endInspection()
@@ -25626,7 +26813,7 @@ function choose(i){
  }
  if(drivingAngel&&seatSource!==angel){angel.g.visible=true;drivingAngel=false}
  drivingAngel=seatSource===angel;seatSource=null
- cabPitch=null;cabView=i===22;walking=false;verticalSpeed=0;p.y=0;shade.visible=true;orbit=0
+ cabPitch=null;cabView=i===22||i===euroWheeled||i===euroTracked;walking=false;verticalSpeed=0;p.y=0;shade.visible=true;orbit=0
  if(body?.linkage?.nox)projects.releaseNox(body.linkage)
  if(body?.freight)wrapper.unloadTruck()
  if(body)player.remove(body)
@@ -25644,10 +26831,10 @@ function choose(i){
  el('spec').innerHTML=!url?m:m+' · '+h+' gross hp<br>'+(pto?pto+' PTO hp · ':'')+(f?f+' L fuel':'')+'<br><a target="_blank" href="https://www.kubota.ca/products/'+url+'">Kubota Canada specs ↗</a>'
  Array.from(el('list').children).forEach((b,j)=>b.classList.toggle('active',i===j))
  autoReady();el('garage').hidden=true
- say(body.linkage?.nox?(idx===12?'Compact · ':'KX080-5 · ')+noxHeads[body.linkage.nox.index]+' · T changes tools':name?m+' · '+name:m)
+ say(body.linkage?.nox?(idx===12?'Compact · ':(body.linkage.model||'KX080-5')+' · ')+noxHeads[body.linkage.nox.index]+' · T changes tools':name?m+' · '+name:m)
  showDriver();demo()
 }
-machines.forEach(([m,h],i)=>{let b=document.createElement('button');b.textContent=h?m+'　·　'+h+' hp':m;b.onclick=()=>choose(i);el('list').append(b)})
+machines.forEach(([m,h],i)=>{let b=document.createElement('button');b.setAttribute?.('data-unit',i);b.textContent=h?m+'　·　'+h+' hp':m;b.onclick=()=>choose(i);el('list').append(b)})
 function hitch(){
  unload()
  if(kind==='compact')return say('Fixed V-plow')
@@ -25657,7 +26844,7 @@ function hitch(){
  S.attach(tool);tool.position.y=0
  drops.push({name,obj:tool});tool=name=null;queued=active=false;return say('Dropped · Q nearby to hitch or T for another tool')
  }
- let d=drops.find(d=>(kits[kind].includes(d.name)||idx<5&&d.name==='Bucket')&&p.distanceTo(d.obj.position)<(d.obj.mobile?6:5))
+ let d=drops.find(d=>(kits[kind].includes(d.name)||idx<5&&d.name==='Bucket')&&p.distanceTo(d.obj.position)<(d.name===squareTool?7.5:d.obj.mobile?6:5))
  if(!d)return say('Move within 5 m of a matching tool')
  drops.splice(drops.indexOf(d),1);mount(d.name,d.obj);say('Hitched '+name)
 }
@@ -25942,6 +27129,16 @@ onkeydown=e=>{
   if(e.code==='KeyR')return duel.start()
   if(e.code==='KeyT'||e.code==='Space')return say('Duel logs locked · Swing with X and Z')
  }
+ if(e.code==='BracketLeft'||e.code==='BracketRight'){
+  if(duel.active())duel.stop()
+  watchFeed('')
+  if(!walking)leaveSeat()
+  if(!walking)return
+  const riding=e.code==='BracketRight'
+  p.set(...(riding?[70,0,-188]:[29.65,0,97]));player.rotation.y=riding?0:-Math.PI/2;verticalSpeed=0
+  el('board').hidden=el('garage').hidden=el('panel').hidden=true
+  return say(riding?'Diamond City · Stables left · Outdoor ring right':'Extension · E for the square baler · European excavators to the left')
+ }
  if(e.code==='Digit0'){
   if(!walking)leaveSeat()
   if(!walking)return
@@ -26046,7 +27243,7 @@ function advance(dt){
  else{
  if(queued&&(keys.KeyW||keys.ArrowUp||keys.KeyS||keys.ArrowDown)){queued=false;active=true}
  const throttle=thumb.y||(axis('KeyW','ArrowUp')-axis('KeyS','ArrowDown')),truck=truckSpeeds[idx]
- const maxSpeed=idx===25&&active?5:truck?(throttle<0?truck.reverse:truck.forward):
+ const maxSpeed=idx===guestTractor?2.5:idx===euroWheeled?8.33:idx===euroTracked?1.56:idx===25&&active?5:truck?(throttle<0?truck.reverse:truck.forward):
   kind==='excavator'&&keys.Space?2:active&&name==='Bucket'&&selected!==11?5.4:active?10:kind==='tractor'?21:14
  speed+=(throttle*maxSpeed-speed)*dt*5
  // Keep yard manoeuvres tight and reduce steering lock at road speed.
@@ -26059,7 +27256,7 @@ function advance(dt){
  if(angel.g.visible&&Math.hypot(x-angel.g.position.x,z-angel.g.position.z)<3.35&&
     Math.hypot(x-angel.g.position.x,z-angel.g.position.z)<p.distanceTo(angel.g.position)){
   speed*=-.68;say('Protected by the Spirit of Christmas')
- }else if(x< -292||x>275||Math.abs(z)>210)speed=0
+ }else if(x< -292||x>275||z>210||z< -270||ridingCentre.blocks(x,z,1.3))speed=0
  else p.set(x,0,z)
  const travel=(oldX-p.x)*s+(oldZ-p.z)*c
  rollVehicle(body,travel,steer*Math.sign(speed||1),player.rotation.y-oldYaw)
@@ -26083,6 +27280,8 @@ function advance(dt){
   vineyard.update(dt,active?discs:null)
   demoYard.update(dt,active?discs:null)
   if(active)west.pivotTools(discs)
+ }else if(name===squareTool){
+  driveSquare(tool,a,oldYaw,travel,dt)
  }else if(tool?.mobile){
   const bend=tool.rotation.y-(a-oldYaw)
   tool.rotation.y=T.MathUtils.clamp(bend-Math.sin(bend)*travel/3.55,-.88,.88)
@@ -26126,7 +27325,7 @@ function frame(){
  moist=T.MathUtils.clamp(moist+dt*(water?.65:-.06),0,100)
  if(tick%6===1){
  let [m,h,d,f,url,,pto]=body?.userData.vintage?[vintageTitle]:machines[idx]
- el('stats').textContent='$'+cash.toLocaleString()+'  ·  '+roundCount()+' round  ·  '+(projects.south.harvest.counts().produced+west.harvest.counts().produced)+' square'
+ el('stats').textContent='$'+cash.toLocaleString()+'  ·  '+roundCount()+' round  ·  '+(projects.south.harvest.counts().produced+west.harvest.counts().produced+playerSquares.length)+' square'
  el('info').innerText=!h?m:m+'  ·  '+hours[idx].toFixed(2)+' game h\n'+h+' gross hp'+(pto?'  ·  '+pto+' PTO hp':'')+'\n'+(kind==='zero'?'Gasoline':'Diesel')+(f?' '+f+' L':'')+'  ·  DEF '+(d?d+' L':'No')
  refreshDrive()
  el('toast').hidden=time>notice;phone()
@@ -26143,6 +27342,7 @@ function frame(){
  const filmingView=!preview&&(staffCamera>=0||west.sales.watching()||filming.watching())
  document.body.classList.toggle('filming',filmingView)
  document.body.classList.toggle('harvesting',!preview&&(ballad.active||!!inspection||projects.south.watching()))
+ ridingCentre.update(dt)
  updateSalesRows()
  updateExcavatorGuide()
  updateTouch?.()
@@ -26211,7 +27411,7 @@ let saleWait=0
 function hayLot(){
  // Each round root is counted once, regardless of its current parent.
  const round=roundCount(),south=projects.south.harvest.counts(),ray=west.harvest.counts()
- const square=south.produced+ray.produced,stored=south.stored+ray.stored
+ const square=south.produced+ray.produced+playerSquares.length,stored=south.stored+ray.stored
  return {round,square,stored,limit:projects.south.harvest.limit+west.harvest.limit,total:round*roundPrice+square*squarePrice}
 }
 function sell(automatic=false){
@@ -26226,7 +27426,7 @@ function sell(automatic=false){
   if(stock[i].starter)continue
   retireBale(stock[i]);stock.splice(i,1)
  }
- if(square){projects.south.harvest.load();west.harvest.clear()}
+ if(square){clearPlayerSquares();projects.south.harvest.load();west.harvest.clear()}
  sold+=round;cash+=total;saleWait=0
  say((automatic?'Barn sale':'Sold')+' · '+round+' round + '+square+' square · +$'+total.toLocaleString())
  chime();board();save()
@@ -26292,7 +27492,9 @@ function cameraView(s,c,dt){
    C.rotation.set(cabPitch??followPitch(),player.rotation.y+orbit,0,'YXZ')
    return
   }
-  C.position.set(.55,2.64,-.58).applyMatrix4(body.linkage.house.matrixWorld)
+  if(idx===guestTractor)C.position.set(1.08,3.30,-1.74)
+  else C.position.set(.55,2.64,-.58)
+  C.position.applyMatrix4(body.linkage.house.matrixWorld)
   // Keep following the boom until the player chooses a manual view.
   const tilt=Number(!!keys.PageUp)-Number(!!keys.PageDown)
   if(tilt)adjustCabPitch(tilt*dt*1.18)
@@ -26306,7 +27508,7 @@ function cameraView(s,c,dt){
   C.position.set(p.x+Math.sin(yaw)*d,5,p.z+Math.cos(yaw)*d)
   C.lookAt(p.x-Math.sin(yaw)*2,1,p.z-Math.cos(yaw)*2);return
  }
- if(tool?.mobile&&view!==1){
+ if((name===squareTool||tool?.mobile)&&view!==1){
   const d=view===2?12:19
   C.position.set(p.x+Math.sin(yaw)*d+Math.cos(yaw)*6,view===2?5:10,p.z+Math.cos(yaw)*d-Math.sin(yaw)*6)
   C.lookAt(p.x+Math.sin(yaw)*6,1.3,p.z+Math.cos(yaw)*6);return
@@ -26318,6 +27520,11 @@ function cameraView(s,c,dt){
   C.lookAt(x-2.25*Math.sin(yaw),1.14,z-2.25*Math.cos(yaw));return
  }
  let d=[16.2,13,9.2][view],h=[10.4,39,5][view]
+ if(idx===guestTractor){d*=1.45;h*=1.32}
+ if(ridingCentre.indoors(p.x,p.z)){
+  d=Math.min(d,6);h=p.z< -210?4.6:3.4
+  while(d>1&&!ridingCentre.indoors(p.x+Math.sin(yaw)*d,p.z+Math.cos(yaw)*d))d-=.25
+ }
  let target=new T.Vector3(p.x+Math.sin(yaw)*d,h,p.z+Math.cos(yaw)*d)
  // Clear the roof line if the chosen view is inside a building.
  for(let [x1,x2,z1,z2,v] of walls)if(!v||v.type!=='vine'&&v.g.visible&&!impacts.broken(v))for(let j=1;j<=10;j++){
@@ -26426,7 +27633,7 @@ function save(){
  if((current===null?null:JSON.parse(current)?.farmId??'legacy')!==farmId)return reloadFarm()
  const id=farmId??(Date.now()+'-'+Math.random())
  hours.forEach((h,i)=>localStorage.setItem('hayHours'+i,h))
- localStorage.setItem(slot,JSON.stringify({layout:2,cellar:cellar.save(),saleWait,haul:haulers.save(),expandedWest:true,wrapperBays:true,front:(walking?parked?.tool:tool)?.userData?.fill||0,demoVine:idx===25&&drivenVine===demoYard.trimmer,farmId:id,vineRows:vineyard.save(),vineVertical,vineHeight,day,harvest,raked,bales,sold,wet,trees,planted,lawn,elapsed,selected,rewarded,fill,cash,water,moving,dir,moist,angle:pivot.rotation.y,rate:el('rate').value,idx,name,noxHead:(walking?parked.body:body)?.linkage?.nox?.index,x:walking?parked.g.position.x:p.x,z:walking?parked.g.position.z:p.z,a:walking?parked.g.rotation.y:player.rotation.y,
+ localStorage.setItem(slot,JSON.stringify({layout:2,squares:savedSquares(),cellar:cellar.save(),saleWait,haul:haulers.save(),expandedWest:true,wrapperBays:true,front:(walking?parked?.tool:tool)?.userData?.fill||0,demoVine:idx===25&&drivenVine===demoYard.trimmer,farmId:id,vineRows:vineyard.save(),vineVertical,vineHeight,day,harvest,raked,bales,sold,wet,trees,planted,lawn,elapsed,selected,rewarded,fill,cash,water,moving,dir,moist,angle:pivot.rotation.y,rate:el('rate').value,idx,name,noxHead:(walking?parked.body:body)?.linkage?.nox?.index,x:walking?parked.g.position.x:p.x,z:walking?parked.g.position.z:p.z,a:walking?parked.g.rotation.y:player.rotation.y,
  vintage:(walking?parked.body:body)?.userData.vintage,
  angelSeat:drivingAngel||walking&&parked===angel,west:west.save(),dealership:west.sales.save(),snow:winter.save(),projects:projects.save(),buildings:demolition.save(),startLine,swaths:field.save(),greenSwaths:field.green.save(),wrecks:impacts.save(),pivotDamage:pivotSystem.save(),
  rows:rows.filter(r=>r.qty).map(r=>[r.x,r.z,r.qty,r.m.rotation.y]),stock:stock.map(g=>{const q=g.getWorldPosition(new T.Vector3());return [q.x,q.z,g===cargo?player.rotation.y:g.rotation.y,!!g.wrapped,g.motion.radius<1,g===body?.freight,!!g.starter]}),grass:Array.from(grass,([key,g])=>[key,g.userData.flower]),drops:drops.map(({name,obj})=>{const q=obj.getWorldPosition(new T.Vector3());return [name,q.x,q.z,obj.rotation.y]})}))
@@ -26511,6 +27718,7 @@ function loadFarm(){
  B(flowers?0x764733:0x709347,0,.027,0,1,.05,1,g)
  if(flowers){B(0x244a23,0,.36,0,.05,.72,.05,g);B(0xff5577,0,.75,0,.41,.25,.41,g)}
  }
+ loadSquares(data.squares)
  cellar.load(data.cellar)
  say('Welcome back · Day '+day)
 }
@@ -26783,6 +27991,16 @@ const vineHead=implement(vineTool)
 vineHead.position.z=-2.35;vineUnit.g.add(vineHead)
 vineUnit.head=vineHead
 const demoYard=buildDemoYard()
+const tribute=buildTribute()
+const squareUnit=parkSquareRig(32,97,0)
+const europeanFleet=[euroTracked,euroWheeled].map((id,i)=>{
+ const v=display(id,21.75+i*5,101,0)
+ v.g.rotation.order="YXZ"
+ v.g.position.y=0
+ v.g.userData.hitBox=[1.6,2.6]
+ return v
+})
+const ridingCentre=buildRidingCentre()
 let drivenVine=vineUnit
 const vineyard=buildVineyard()
 const service=dispatchService()
