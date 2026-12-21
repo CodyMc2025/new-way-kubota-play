@@ -703,6 +703,12 @@ body.atFire>:not(canvas,#campDeck,script,style){display:none!important}
 </style>
 <style>
 #splashPanel{position:fixed;z-index:14;top:16px;left:16px;max-width:calc(100vw - 20px);padding:12px 14px;background:#0b282cf2;border:1px solid #b3e8e744;box-shadow:0 4px 14px #06222640;border-radius:15px;color:#fff;font:650 14px/1.3 system-ui}
+#splashPanel .pondPhotos{margin-top:7px;gap:7px;font-size:12px;color:#b7d9d5}
+#splashPanel .pondPhotos button,#splashPanel .pondPhotos a{font:inherit;font-weight:bold;color:#0e3033;background:#ffd180;padding:7px 9px;border-radius:8px;min-height:0;text-decoration:none}
+#splashPanel .pondPhotos a{color:#a6f2e2;background:#255354}
+#splashPanel .pondPhotos button:disabled{opacity:.6}
+#splashPanel .pondPhotos b{flex:1}
+#splashPanel button.stamped{box-shadow:inset 0 -3px #ffc05e}
 #splashPanel div{display:flex;align-items:center;gap:5px}
 #splashPanel button{padding:9px 11px;border-radius:9px;border:1px solid #92cecb44;background:#204345;color:#fff;font:inherit;min-height:35px}
 #splashPanel button:hover{background:#306064}
@@ -711,6 +717,7 @@ body.atFire>:not(canvas,#campDeck,script,style){display:none!important}
 #splashPanel strong{letter-spacing:1.4px;font-size:11px;color:#9de3d9}
 #splashPanel span{display:block;margin:1px 0 10px;font-variant-numeric:tabular-nums}
 #splashPanel small{display:block;margin:9px 0 0;color:#dcebdd}
+body.pondPractice.touchMode #toast{top:auto;bottom:calc(var(--b) + 6px);max-width:55vw}
 body.pondPractice :is(aside,#startChoices,#digPanel,#unit,#monitor,#demo,#prompt,#radar),body.touchSheet #splashPanel,body:has(:is(#garage,#board,#panel):not([hidden])) #splashPanel{display:none!important}
 .touchMode #splashPanel{top:calc(var(--t) + 54px);left:50%;transform:translateX(-50%);width:max-content}
 @media(max-width:1000px),(max-height:560px){
@@ -728,10 +735,11 @@ body.pondPractice :is(aside,#startChoices,#digPanel,#unit,#monitor,#demo,#prompt
 }
 </style>
 <div hidden id="splashPanel">
- <div><strong>MEADOW POND　/　690</strong><button id="splashClose" aria-label="Close drop controls">✕</button></div>
+ <div><strong id="splashTitle">MEADOW POND　/　690</strong><button id="splashClose" aria-label="Close drop controls">✕</button></div>
  <span id="splashRead"></span>
  <div><button id="splashRelease">Drop</button><button id="splashTruck">Pickup</button><button id="splashRTV">RTV</button><button id="splashBX">BX</button><button id="splashSkid">SVL</button></div>
- <small>I / K　Lift or lower　　 Z / X　Swing</small>
+ <div class="pondPhotos"><b id="catchScore"></b><button hidden id="catchSnap">Snap</button><a id="catchSave" download="Cody-Pond-Patrol.jpg" hidden>Save photo</a></div>
+ <small id="pondTip">I / K　Lift or lower　　 Z / X　Swing</small>
 </div>
 <div hidden id="passHud">
  <div class="passRow"><b id="passTag">Coulee Pass　/　RTV</b><span id="passPB"></span></div>
@@ -7579,7 +7587,7 @@ function updateStaff(){
  const cycle=time%16
  for(const {g,x,z,tag,title} of staff){
   tag.visible=!preview&&!inRecords()&&p.distanceTo(g.position)<(z>0?5:15)&&(z<=0||clearPartition(g.position))
-  if(g.driving&&title==='Greg')tag.visible=false
+  if(g.driving&&title==='Greg'||g.pondCrew)tag.visible=false
   if(g.reception){g.reception();continue}
   if(g.onCall||g.breakTime)continue
   animatePerson(g,0)
@@ -9058,11 +9066,12 @@ function buildPondEffects(){
   waves.push({water,x,z,radius,travel,life,t:-delay,strength,height,phase:turn*random()})
   return waves.at(-1)
  }
- function bead(water,x,z,vx,vy,vz,size,delay,air=false){
+ function bead(water,x,z,vx,vy,vz,size,delay,air=false,start=0){
   if(beads.length===maxBeads)beads.shift()
-  const flight=2*vy/9.81
-  beads.push({water,x,z,vx,vy,vz,size,t:-delay,flight,air,
-   life:air?.22+.15*random():flight+.65+1.75*random(),color:random()>.36?0xe1ffff:0x82d4df})
+  const flight=start?(vy+Math.sqrt(vy*vy+19.62*start))/9.81:2*vy/9.81
+  beads.push({water,x,z,vx,vy,vz,size,t:-delay,flight,air,start,
+   life:air?.22+.15*random():flight+(start?.19+.22*random():.65+1.75*random()),color:random()>.36?0xe1ffff:0x82d4df})
+  return flight
  }
  function impact(water,q,velocity,mass=1,width=1,length=2,yaw=0){
   const {x,z}=q,speed=Math.hypot(velocity.x,velocity.z)
@@ -9097,6 +9106,42 @@ function buildPondEffects(){
    bead(water,x,z,0,0,0,(.045+.069*random())*scale,random()*.22,true)
   }
   wave(water,q.x,q.z,.075*scale,.55*scale,.83,.22,.64)
+ }
+ // The water clinging to the rising frame lifts a much lower crest than
+ // the entry splash. Send the wake out past the wheels as the cab clears.
+ function breach(water,h){
+  const {width,length,g}=h,{x,z}=g.position
+  const crown=wave(water,x,z,0,.94,.64,0,.93,.42)
+  crown.c=Math.cos(g.rotation.y);crown.s=Math.sin(g.rotation.y)
+  crown.width=width;crown.length=length
+  wave(water,x,z,width,3.6,1.9,0,.8)
+  const count=highQuality&&!useTouch?28:14
+  for(let i=0;i<count;i++){
+   const a=(i+random())*turn/count,u=Math.cos(a),v=Math.sin(a)
+   const dx=u*crown.c+v*crown.s,dz=v*crown.c-u*crown.s
+   const out=.43+.95*random()
+   bead(water,x+width*u*crown.c+length*v*crown.s,z+length*v*crown.c-width*u*crown.s,
+    dx*out,1+1.85*random(),dz*out,.026+.041*random(),random()*.17)
+  }
+ }
+ // Sample two corners and both ends of the sill on each side. Once clear
+ // of the chassis each strand falls freely, trailing behind the swing.
+ const source=new T.Vector3()
+ function runoff(water,h,flow,vx,vz,ring){
+  const {width,length,g}=h
+  for(let i=0;i<8;i++){
+   const corner=i<4
+   if(random()>flow*(corner?1:.79))continue
+   const side=i%2?1:-1,end=i&2?1:-1
+   source.set(side*width*(corner?.89:1.02),corner?.62:.55,end*length*(corner?.99:.29))
+   source.applyQuaternion(g.quaternion)
+   const x=g.position.x+source.x,z=g.position.z+source.z,y=g.position.y+source.y-water.level
+   if(y<=.03)continue
+   const dx=vx+.19*source.x+(random()-.5)*.42,dz=vz+.085*source.z+(random()-.5)*.42
+   const size=(.031+.032*random())*(.62+.52*flow)
+   const flight=bead(water,x,z,dx,-.64-1.34*random(),dz,size,0,false,y)
+   if(i===ring)wave(water,x+dx*flight,z+dz*flight,.04,.64,.58,flight,.7)
+  }
  }
  // Project any overhang back into the oval. Feather the last few centimetres
  // so a clipped ring cannot leave a bright outline along the bank.
@@ -9157,7 +9202,9 @@ function buildPondEffects(){
    }else if(landed){
     radius*=2.1*Math.sqrt(1-age/(b.life-b.flight));height=.16*radius
    }else{
-    y=t*(b.vy-4.905*t);height*=1+.16*Math.abs(b.vy-9.81*t)
+    y=b.start+t*(b.vy-4.905*t);height*=1+.16*Math.abs(b.vy-9.81*t)
+    // A continuous thread at the sill narrows and breaks up into drops.
+    if(b.start)height=Math.min(y+.01,height+radius*3.2*Math.max(0,1-t*3.8))
    }
    if(Math.hypot((x-w.cx)/w.rx,(z-w.cz)/w.rz)+radius/Math.min(w.rx,w.rz)>.986)continue
    piece.position.set(x,w.level+y,z);piece.scale.set(radius,height,radius)
@@ -9167,7 +9214,7 @@ function buildPondEffects(){
   beads.length=alive;drops.count=n;drops.visible=n>0
   if(n)drops.instanceMatrix.needsUpdate=drops.instanceColor.needsUpdate=true
  }
- return {impact,bubble,update,reset}
+ return {impact,bubble,breach,runoff,update,reset}
 }
 
 </script><script>
@@ -9179,7 +9226,7 @@ function buildPondWater(){
  function add(mesh,cx,cz,rx,rz,level,depth){
   surface.add(mesh,cx,cz,rx,rz)
   const slope=Math.min(.48,4/rz)
-  const pond={cx,cz,rx,rz,level,bed:(x,z)=>level-depth*smooth(1-Math.hypot((x-cx)/rx,(z-cz)/rz),0,slope)}
+  const pond={name:mesh.name||'DDWORKS',cx,cz,rx,rz,level,bed:(x,z)=>level-depth*smooth(1-Math.hypot((x-cx)/rx,(z-cz)/rz),0,slope)}
   ponds.push(pond)
   return pond
  }
@@ -9207,6 +9254,43 @@ function buildPondWater(){
   fx.impact(w,q,v,info.mass,width,length,g.rotation.y);surface.impact(w,q,strength)
   motor?.effect?.('splash',strength*clamp(1.25-p.distanceTo(q)/55,0,1))
   h.entrySpeed=v.length()
+ }
+ // Danton's winch owns the pose on the way up. Keep this separate from
+ // entry forces, the impact sound and the vehicle's original drop speed.
+ let lifts=new WeakMap()
+ function extract(h,w,dt,progress){
+  if(!w||dt<=0)return
+  const q=h.g.position,height=q.y-w.level
+  let lift=lifts.get(h)
+  if(!lift||progress<lift.progress){
+   if(!h.wet&&w.bed(q.x,q.z)>=w.level)return
+   lift={x:q.x,z:q.z,pulse:0,ring:0,swing:0}
+   lifts.set(h,lift)
+  }
+  const vx=clamp((q.x-lift.x)/dt,-9,9),vz=clamp((q.z-lift.z)/dt,-9,9)
+  lift.x=q.x;lift.z=q.z;lift.progress=progress
+  lift.pulse-=dt
+  if(height<-.72){
+   if(lift.pulse<=0){
+    fx.bubble(w,q,1.3);lift.pulse=.36
+   }
+   return
+  }
+  if(!lift.clear){
+   lift.clear=true;lift.pulse=0
+   fx.breach(w,h);surface.impact(w,q,.52)
+  }
+  if(progress>=1)lift.swing+=dt
+  if(lift.pulse>0||lift.swing>1.2)return
+  const flow=(1-.72*smooth(height,.75,3.5))*(1-smooth(lift.swing,0,1.2))
+  const detailed=highQuality&&!useTouch
+  lift.pulse=Math.max(0,lift.pulse+(detailed?.046:.088))
+  // Rotate the visible impact rings around the body, sharing the bounded
+  // wave and spray batches with all other pond activity.
+  const stride=detailed?4:3
+  const ring=lift.ring%stride===0?(lift.ring/stride*3)%8:-1
+  lift.ring++
+  fx.runoff(w,h,flow,vx,vz,ring)
  }
  // Integrate displacement and drag at four chassis corners. The vents and
  // cab initially hold air, then flood. Constants are tuned for play in metres.
@@ -9249,9 +9333,417 @@ function buildPondWater(){
   h.pitch=(h.pitch+(tilt*3.2*lift-wet*(r.x*5+1.12))*dt)*ease
   h.roll=(h.roll+(bank*4.7*lift-wet*r.z*6)*dt)*ease
  }
- return {at,add,pool,bed,step,
+ return {at,add,pool,bed,step,extract,
   update(dt){surface.update(dt);fx.update(dt)},
-  reset(){surface.reset();fx.reset()}}
+  reset(){lifts=new WeakMap();surface.reset();fx.reset()}}
+}
+
+</script><script>
+function pondBalloonDog(parent){
+ const dog=new T.Group()
+ parent.add(dog)
+ const latex=new T.MeshPhongMaterial({color:0xff4010,specular:0xffdec5,shininess:85})
+ // A broad sky reflection and a thin rim keep the latex glossy even facing away from the sun.
+ latex.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float rim=1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0);
+   vec3 reflection=reflect(-normalize(vViewPosition),normal);
+   float stripe=smoothstep(.0,.055,.055-abs(reflection.y-.65));
+   outgoingLight+=vec3(1.,.8,.65)*(pow(rim,3.)*.85+stripe*(.28+.42*reflection.x*reflection.x));
+   #include <opaque_fragment>`)
+ }
+ const tube=new T.LatheGeometry([[0,-.5],[.37,-.474],[.71,-.413],[.9,-.333],[.98,-.21],[1,0],
+  [.98,.21],[.9,.333],[.71,.413],[.37,.474],[0,.5]].map(([r,y])=>new T.Vector2(r,y)),24)
+ const bubbles=[],up=new T.Vector3(0,1,0)
+ function twist(start,end,r){
+  const a=new T.Vector3(...start),b=new T.Vector3(...end),axis=b.clone().sub(a)
+  bubbles.push(new T.Matrix4().compose(a.lerp(b,.5),new T.Quaternion().setFromUnitVectors(up,axis.clone().normalize()),new T.Vector3(r,axis.length(),r)))
+ }
+ twist([0,.35,-.20],[0,.35,.24],.107)
+ twist([0,.32,-.17],[0,.67,-.265],.094)
+ twist([0,.63,-.217],[0,.65,-.555],.102)
+ twist([0,.335,.204],[0,.66,.39],.078)
+ for(const s of [-1,1]){
+  for(const z of [-.185,.224])twist([s*.125,0,z*1.25],[s*.054,.389,z],.093)
+  twist([s*.044,.619,-.268],[s*.139,.946,-.162],.083)
+ }
+ const balloon=new T.InstancedMesh(tube,latex,bubbles.length)
+ bubbles.forEach((m,i)=>balloon.setMatrixAt(i,m))
+ dog.add(balloon)
+ // Fold the open end back in on itself to give the knot a rolled lip.
+ const knot=new T.Mesh(new T.LatheGeometry([[0,0],[.021,.011],[.025,.022],[.014,.032],
+  [.031,.054],[.031,.061],[.026,.064],[.012,.044],[0,.04]].map(([r,y])=>new T.Vector2(r,y)),16),latex)
+ knot.position.set(0,.65,-.544)
+ knot.rotation.x=-1.76
+ dog.add(knot)
+ const eye=new T.SphereGeometry(1,12,8),ink=new T.MeshPhongMaterial({color:0x21141c}),glint=new T.MeshBasicMaterial({color:0xfff9e6})
+ for(const s of [-1,1]){
+  const dot=new T.Mesh(eye,ink),light=new T.Mesh(eye,glint)
+  dot.position.set(s*.077,.701,-.411)
+  dot.scale.set(.019,.024,.019)
+  light.position.set(s*.087,.712,-.423)
+  light.scale.setScalar(.006)
+  dog.add(dot,light)
+ }
+ return dog
+}
+
+</script><script>
+// Cody's catch card. Only the five stamps go in the farm save. Pictures
+// come straight from the player's current frame and stay on their device.
+function pondScrapbook(root){
+ const V=T.Vector3,smooth=T.MathUtils.smoothstep
+ const names=['splashTruck','splashRTV','splashBX','splashSkid']
+ const score=el('catchScore'),shutter=el('catchSnap'),download=el('catchSave'),tip=el('pondTip')
+ const initial='I / K　Lift or lower　　 Z / X　Swing'
+ let bits=0,watching,shot,air,mascot,focus=null,seen=null,flashUntil=0
+ const target=new V(),eye=new V(),centre=new V(),offset=new V()
+ const stamped=()=>[1,2,4,8,16].reduce((n,b)=>n+!!(bits&b),0)
+ const done=()=>bits===31
+ function refresh(){
+  names.forEach((id,i)=>el(id).classList.toggle('stamped',!!(bits&(1<<i))))
+ }
+ function showDog(job){
+  if(!mascot){
+   mascot=pondBalloonDog(root)
+   mascot.name='Cody’s balloon dog'
+   mascot.scale.setScalar(1.22)
+  }
+  mascot.visible=true
+  mascot.rotation.y=1.37
+  mascot.position.copy(job.pad)
+  mascot.position.z+=.65
+  mascot.position.x-=job.load.width+.9
+ }
+ function landed(job){
+  const h=job.load,kind=machines[h.g.userData.unit][5]
+  const last=bits
+  bits|=kind==='truck'?1:kind==='rtv'?2:kind==='garden'?4:kind==='track'||kind==='wheel'?8:0
+  refresh()
+  if(done())showDog(job)
+  if(p.distanceTo(job.pad)<70){
+   const lines=['Danton · That’s a pickup. We picked it up.','Ricardo · The floormats are still dry. Kidding.',
+    'The Little Fixer · Found the problem. Lake in the engine.','Danton · We do irrigation. You took that a bit far.']
+   say(done()&&last!==31?'Cody · Five stickers! I made you a balloon dog.':lines[stamped()%lines.length])
+  }
+ }
+ function stop(){
+  if(air)air.drone.visible=false
+  if(mascot)mascot.visible=false
+  focus=null
+ }
+ function close(){watching=shot=seen=null;shutter.hidden=true}
+ function start(job){
+  if(!air){
+   air=cameraDrone(root,'Cody’s catch cam')
+   air.drone.scale.setScalar(1.22)
+  }
+  air.drone.visible=true
+  focus=job
+ }
+ function update(job,dt){
+  const d=air.drone,q=job.load.g.position,t=job.age
+  d.position.set(q.x+3.85*Math.cos(t*.52),Math.max(0,q.y)+3.28+.24*Math.sin(t*2),
+   q.z+3.85*Math.sin(t*.52))
+  d.rotation.set(-.32,Math.atan2(d.position.x-q.x,d.position.z-q.z),.09*Math.sin(t),'YXZ')
+  air.blades.forEach((m,i)=>m.rotation.y+=(i%2?1:-1)*dt*43)
+  if(mascot?.visible){
+   mascot.position.y=job.pad.y+.22+.27*Math.abs(Math.sin(t*3.66))
+   mascot.rotation.z=.13*Math.sin(t*4)
+  }
+ }
+ // Follow the load from the water, then arc around to the dry side of the bank.
+ // Give the tall frame the extra distance to show the load and crane at once.
+ function camera(h,mid){
+  const job=h.rescue
+  if(!job||job.cancelled)return false
+  const inbound=job.phase==='out'
+  if(!inbound&&(job!==focus||job.phase!=='work'))return false
+  const t=job.age,q=h.g.position,truck=service.truck.position
+  const width=Math.hypot(q.x-truck.x,q.z-truck.z)
+  const arrival=inbound?1-smooth(width,18,43):1
+  if(!arrival)return false
+  const aspect=Math.max(1,1.33/C.aspect)
+  const close=smooth(t,3.35,5.7)*(1-smooth(t,7.15,9))
+  const finish=smooth(t,9.6,12.2)
+  const dog=mascot?.visible?smooth(t,11.7,12.5):0
+  centre.copy(q);centre.y=Math.max(.25,q.y)+1.22
+  target.copy(centre).lerp(truck,.48-.29*close-.32*finish+.32*(1-smooth(t,0,1.6)))
+  target.y=centre.y+(5.3-centre.y)*.72*(1-close)*(1-finish)
+  if(dog)target.lerp(offset.copy(mascot.position).addScalar(.38),dog*.82)
+  const dist=(Math.max(15,10+width*.62)-close*6-finish*6-dog*4)*aspect
+  const pan=smooth(t,7.4,11.6)
+  const angle=-.55+t*.017-2.04*pan
+  eye.set(target.x+Math.sin(angle)*dist,target.y+dist*(.42-.22*close+.3*Math.sin(Math.PI*pan)),
+   target.z-Math.cos(angle)*dist)
+  const blend=arrival*(1-smooth(t,12.92,13.89))
+  offset.copy(mid);offset.y=2.17+mid.y*.69
+  C.position.lerp(eye,blend);C.lookAt(offset.lerp(target,blend))
+  if(blend>.88)seen=h
+  return true
+ }
+ function hud(h){
+  const j=h.rescue
+  const title=el('splashTitle'),heading=j?'DANTON’S POND PATROL':'MEADOW POND　/　690'
+  if(title.textContent!==heading)title.textContent=heading
+  const framed=j&&j===focus&&j.age>=3.1&&j.age<=12.85&&!orbit&&!cabView&&view===0
+  shutter.hidden=!framed
+  const ready=framed&&h.g.position.y>j.water.level-.35
+  shutter.disabled=!ready
+  const name=ready?'Snap':framed?'Wait…':'Snap'
+  if(shutter.textContent!==name)shutter.textContent=name
+  const text=time<flashUntil?'Cody got the shot!':done()?'5 / 5 · Balloon dog!':(h.entrySpeed?(h.entrySpeed*3.6).toFixed(0)+' km/h  ·  ':'')+stamped()+' / 5 stickers'
+  if(score.textContent!==text)score.textContent=text
+  const help=!j?initial:j.cancelled?'Ready for another drop':j.done?'Hop out and walk over to drive your catch':
+   framed&&!(bits&16)?'Snap the lift to earn Cody’s photo sticker':j.phase==='queued'?'Crane busy · Your machine is next in line':
+   j.phase==='out'?'Danton, Ricardo & the Little Fixer are coming':'4 different rescues + 1 photo = Cody’s surprise'
+  if(tip.textContent!==help)tip.textContent=help
+ }
+ shutter.onclick=()=>{
+  if(!shutter.disabled&&!shutter.hidden&&watching)shot=watching
+ }
+ // Copy pixels before the browser releases the WebGL drawing buffer.
+ function afterFrame(){
+  const h=shot
+  shot=null
+  const framed=h&&h===watching&&seen===h&&focus?.load===h
+  seen=null
+  if(!framed)return
+  const card=document.createElement('canvas'),src=R.domElement
+  const ratio=Math.min(1,1920/src.width),width=card.width=Math.round(src.width*ratio),height=card.height=Math.round(src.height*ratio)
+  if(!width||!height)return
+  const ctx=card.getContext('2d'),unit=Math.min(width,height)/38
+  ctx.drawImage(src,0,0,width,height)
+  const shade=ctx.createLinearGradient(0,height-unit*7,0,height)
+  shade.addColorStop(0,'#0b242800');shade.addColorStop(1,'#061c20f5')
+  ctx.fillStyle=shade;ctx.fillRect(0,height-unit*7,width,unit*7)
+  ctx.fillStyle='#ffc066';ctx.font='bold '+unit*.85+'px system-ui'
+  ctx.fillText('NEW WAY IRRIGATION    /    POND PATROL     •     CODY MC',unit,height-unit*3.1,width-unit*2)
+  ctx.fillStyle='white';ctx.font='bold '+unit*1.45+'px system-ui'
+  ctx.fillText(h.info.label+'   ·   '+(h.entrySpeed*3.6).toFixed(0)+' km/h splash',unit,height-unit*1.2,width-unit*2)
+  // A nod to New Way Irrigation’s crane reel for high drops.
+  if(h.entrySpeed*3.6>=35){
+   ctx.font='900 '+unit*1.22+'px system-ui'
+   ctx.shadowColor='#041719';ctx.shadowBlur=unit*.34
+   ctx.fillText('THESE GIANTS',unit,unit*2.2)
+   ctx.fillStyle='#85eafb'
+   ctx.fillText('WERE PULLED',unit,unit*3.55)
+  }
+  download.href=card.toDataURL('image/jpeg',.91);download.hidden=false
+  bits|=16
+  if(done()&&focus.done)showDog(focus)
+  flashUntil=time+1.35
+ }
+ return {camera,hud,afterFrame,watch(h){watching=h;seen=shot=null;refresh()},
+  close,start,update,landed,stop,save:()=>bits,load(mask){bits=Number.isInteger(mask)?mask&31:0;refresh()}}
+}
+
+</script><script>
+// Only the service dispatcher can check out the heavy truck and the named
+// technicians. A wet vehicle stays in the ordinary drop simulation until
+// the hook actually takes its weight. Dry excavation still uses yard reset.
+function pondDispatch(crane,bay,team,follow,parkTruck){
+ const V=T.Vector3,smooth=T.MathUtils.smoothstep,clamp=T.MathUtils.clamp
+ const jobs=[],truck=crane.g
+ let active=null
+ const set=group(),sling=group(set)
+ set.name='New Way Irrigation · Pond rescue';set.visible=false
+ sling.name='Pond · lifting cradle'
+ const cables=[],up=new V(0,1,0),axis=new V(),start=new V(),end=new V()
+ const hook=new V(),pin=new V(),mast=new V()
+ const film=pondScrapbook(set)
+ const lamps=[-1,1].map(s=>{
+  const beacon=part(round,0xffbd33,s*.982,3.626,-.303,.218,.211,.218,truck)
+  beacon.material=new T.MeshBasicMaterial({color:0xffcf54,toneMapped:false})
+  beacon.visible=false
+  return beacon
+ })
+ // Four chassis slings, two spreaders, two bridle legs at each end.
+ for(let i=0;i<10;i++){
+  const line=B(i<2?0xffb525:i<6?0x30363b:0xff7027,0,0,0,1,1,1,sling)
+  line.castShadow=true;cables.push(line)
+ }
+ function connect(i,a,b,d){
+  const m=cables[i],length=axis.subVectors(b,a).length()
+  m.position.lerpVectors(a,b,.5)
+  m.scale.set(d,length,d);m.quaternion.setFromUnitVectors(up,axis.normalize())
+ }
+ function cradle(h,k){
+  sling.visible=k>0
+  if(!sling.visible)return
+  const g=h.g,c=Math.cos(g.rotation.y),s=Math.sin(g.rotation.y)
+  const width=Math.max(.6,h.width*.96),span=h.length*.54
+  for(let i=0;i<2;i++){
+   const z=(i?1:-1)*span
+   start.set(hook.x+s*z-c*width,hook.y-1.1,hook.z+c*z+s*width)
+   end.set(hook.x+s*z+c*width,hook.y-1.1,hook.z+c*z-s*width)
+   connect(i,start,end,.115)
+   for(let j=0;j<2;j++){
+    const top=j?end:start,n=2*i+j
+    connect(2+n,hook,top,.048)
+    pin.set((j?1:-1)*width,.42,z).applyQuaternion(g.quaternion).add(g.position)
+    pin.lerp(top,1-k)
+    connect(6+n,top,pin,.085)
+   }
+  }
+ }
+ // Keep a lane open between the excavator and the deployed stabilizers.
+ // Land on dry ground, clear of the route the truck will take home.
+ function site(w,q){
+  const exit=[bay,[-25,-57.25],[-8.5,-57.25]]
+  if(w.name==='Shop pond')return {
+   path:[...exit,[-8.3,-102.3]],pads:[[-3,-103],[-3,-96],[-3,-88]],
+   crew:[[-11,-104.6],[-10.8,-102.2],[-10.9,-100.5]]}
+  if(w.name==='DDWORKS')return {
+   path:[bay,[-25,-57.25],[-11.6,-57.25],[-11.6,-33],[-10,-24],[-10,-13],[-6,-6],[-5,4],[-.21,13],[2.5,20],[5,28],[6,50],[6,67],[1.5,99],[1.5,124],[104,124],[104,149]],
+   pads:[[111,141],[115,139],[108.5,136]],crew:[[107,151],[104,152.5],[101.4,150.7]]}
+  exit.push([-7,-71.5],[-4.1,-75.25],[13,-75.25])
+  if(w.name==='Diamond City pond')return {
+   path:[...exit,[13,-175],[70,-176],[84,-177],[94,-181]],
+   pads:[[100,-180],[104,-180],[88,-181]],crew:[[93,-184],[95.6,-183],[91,-183]]}
+  // The long meadow has room to follow a drop at either end.
+  const x=clamp(q.x+10,-41,-8)
+  if(x< -20)exit.push([13,-129],[x+9,-129])
+  else exit.push([13,-137])
+  return {path:[...exit,[x,-137]],pads:[[x-5,-132],[x-1,-131],[x+4,-131],[x+9,-131]],
+   crew:[[x-3.3,-139],[x-3.4,-136.9],[x-3.2,-134.9]]}
+ }
+ function drySpot(job){
+  const candidates=job.pads,load=job.load
+  let best=-Infinity,place
+  for(const [x,z] of candidates){
+   let gap=Math.hypot(x-p.x,z-p.z)-5
+   for(const v of props){
+    if(!v.g.visible||v===load.unit||v.g.parent!==S||v.g.userData.unit==null)continue
+    const q=v.g.position
+    gap=Math.min(gap,Math.hypot(x-q.x,z-q.z)-(v.g.userData.hitBox?.[0]||1.3)-load.width-.56)
+   }
+   if(gap>best){place=new V(x,projects.floorHeight(x,z),z);best=gap}
+   if(gap>0)break
+  }
+  return place
+ }
+ function request(load,water,land){
+  const job={pond:true,load,water,land,team,point:load.g.position.clone(),phase:'queued',age:0,
+   status:'Waiting for Danton',...site(water,load.g.position)}
+  load.rescue=job;jobs.push(job)
+  if(p.distanceTo(job.point)<55)say('Danton · '+(jobs.length>1||active?'One at a time! You’re on my list.':'I’ll bring the big crane.'))
+ }
+ function dispatch(){
+  active=jobs.shift()
+  active.route=active.path.slice()
+  active.phase='out';active.status='Danton en route'
+  set.visible=true
+  for(const {g} of team)g.pondCrew=true
+  sling.visible=false
+  return active
+ }
+ function clear(){
+  for(const {g} of team)g.pondCrew=false
+  lamps.forEach(o=>o.visible=false)
+  set.visible=sling.visible=false;film.stop()
+  active=null
+ }
+ function cancel(h){
+  const job=h.rescue
+  if(!job||job.done)return
+  job.cancelled=true
+  const i=jobs.indexOf(job)
+  if(i!==-1)jobs.splice(i,1)
+  if(active===job){clear();parkTruck()}
+ }
+ function reset(){
+  if(active&&!active.done)active.land(true)
+  for(const job of jobs.slice())job.land(true)
+  clear()
+ }
+ function sendBack(job){
+  job.phase='board'
+  for(const {g} of team){
+   g.userData.torso.rotation.x=0
+   g.route=[[truck.position.x,truck.position.z]]
+  }
+  crane.pose(0);sling.visible=false
+ }
+ function step(job,dt){
+  const {load:h,water:w}=job,g=h.g,q=g.position
+  if(job.cancelled||active!==job){clear();return true}
+  lamps.forEach((o,i)=>o.visible=(time*4+i)%2<.84)
+  if(job.phase==='out'||job.phase==='back'){
+   for(const {g,bubble} of team)g.visible=bubble.visible=false
+   const away=job.phase==='back'
+   if(!follow(truck,job.route,dt,job.route.length===1?10:24))return false
+   if(away){clear();return true}
+   job.phase='work'
+   job.pad=drySpot(job)
+   truck.localToWorld(mast.set(0,2.39,2.147))
+   job.status='Rigging the hook'
+   for(const [i,{g}] of team.entries()){
+    g.position.copy(truck.position);g.position.y=.13
+    g.route=[job.crew[i]];g.visible=true
+   }
+   film.start(job)
+  }
+  if(job.phase==='board'){
+   for(const {g} of team)if(follow(g,g.route,dt,6.5))g.visible=false
+   if(team.every(({g})=>!g.visible)){
+    job.phase='back';job.route=job.path.slice().reverse()
+    film.stop()
+   }
+   return false
+  }
+  const t=job.age+=dt,upTime=3.5
+  const lift=smooth(t,3.1,3.1+upTime),swing=smooth(t,6.6,9.5),lower=smooth(t,9.5,11.65)
+  const drop=smooth(t,1.45,2.84),stow=smooth(t,12,13.24)
+  const rig=smooth(t,2.69,3.1)*(1-smooth(t,11.7,12))
+  for(const [i,{g:person}] of team.entries()){
+   if(!follow(person,person.route,dt,4.1))continue
+   person.rotation.y=Math.atan2(person.position.x-q.x,person.position.z-q.z)
+   animatePerson(person,0)
+   const arms=person.userData.arms
+   arms[0].rotation.x=i===0?.97:1.12+.18*Math.sin(t*4+i)
+   arms[1].rotation.x=i===2&&t>2.5&&t<10?2.4+.34*Math.sin(6*t):.9
+  }
+  if(!job.start&&t>=3.1){
+   job.start=q.clone();job.rotation=g.rotation.clone()
+   job.status='Winching up'
+   h.v.set(0,0,0);h.roll=h.spin=h.pitch=0
+   job.hoisted=true
+   if(p.distanceTo(q)<60)motor?.effect?.('clang',.27)
+  }
+  if(job.hoisted&&!job.done){
+   const {start:a,pad:b,rotation:r}=job
+   // The winch takes up slack before slewing. Carry the load on an arc
+   // around the kingpin, with a short decaying sway and a soft set-down.
+   const ax=a.x-mast.x,az=a.z-mast.z,bx=b.x-mast.x,bz=b.z-mast.z
+   const turn=Math.atan2(ax*bz-az*bx,ax*bx+az*bz)
+   const theta=Math.atan2(az,ax)+turn*swing
+   const reach=Math.hypot(ax,az)*(1-swing)+Math.hypot(bx,bz)*swing
+   const high=3.35+1.2*Math.sin(swing*Math.PI)
+   const pitch=(1-lower)*.08*Math.sin((t-3.1)*3.3)*Math.exp(-.34*(t-3.1))
+   const lean=Math.sin(swing*2*Math.PI)*.085
+   q.set(mast.x+Math.cos(theta)*reach,a.y+(high-a.y)*lift+(b.y-high)*lower,mast.z+Math.sin(theta)*reach)
+   g.rotation.set(r.x*(1-lift)+pitch,r.y-Math.atan2(Math.sin(r.y),Math.cos(r.y))*swing,r.z*(1-lift)+lean,'YXZ')
+   if(!lower)pondWater.extract(h,w,dt,lift)
+   if(swing>0)job.status='Swinging to shore'
+   if(lower>0)job.status='Easy does it…'
+   if(lower===1){
+    job.done=true;job.status='Back on dry land'
+    h.slopeX=h.slopeZ=0
+    job.land()
+    film.landed(job)
+   }
+  }
+  const top=h.tracked?3.97:h.width>1.3?4.16:3.69
+  hook.set(q.x,9.2+(q.y+top-9.2)*drop*(1-stow),q.z)
+  if(job.done)hook.set(job.pad.x,job.pad.y+top+stow*4,job.pad.z)
+  crane.pose(smooth(t,0,1.43)*(1-smooth(t,12.44,13.86)),hook)
+  cradle(h,rig)
+  film.update(job,dt)
+  if(t>=13.9)sendBack(job)
+  return false
+ }
+ return {request,dispatch,step,reset,cancel,film,pending:()=>jobs.length>0}
 }
 
 </script><script>
@@ -9879,6 +10371,7 @@ function noxYard(floorHeight,level){
   return y
  }
  function setDown(h,reset=false){
+  if(h.rescue)service.pond.cancel(h)
   fallingVehicles.delete(h)
   h.unit.slung=h.unit.inService=false
   if(reset){
@@ -9898,7 +10391,8 @@ function noxYard(floorHeight,level){
   const steps=Math.ceil(dt*120),step=dt/steps
   for(const h of fallingVehicles){
    const {g,v}=h,q=g.position,r=g.rotation
-   if(h.recovery!=null&&(h.recovery-=dt)<=0){setDown(h,true);continue}
+   if(h.rescue?.hoisted)continue
+   if(!h.wet&&h.recovery!=null&&(h.recovery-=dt)<=0){setDown(h,true);continue}
    for(let i=0;i<steps;i++){
     const x=q.x+v.x*step,z=q.z+v.z*step
     if(v.x&&blocked(x,q.z,h.width,true))v.x*=-.18
@@ -9917,11 +10411,11 @@ function noxYard(floorHeight,level){
      // The uphill axle can touch a dry slope before the downhill tyres
      // reach the water. Keep rotating and sliding into the cut, and keep
      // sampling the live reservoir level even during a dry excavation.
-     if(h.wet&&!h.entered){
-      h.entered=true;h.recovery=12
-      if(practice?.load!==h)say(h.info.label+' · Splash! Automatic recovery in 12 s')
+     if(h.wet&&!h.rescue&&basin){
+      h.entered=true
+      service.pond.request(h,basin,reset=>setDown(h,reset))
      }
-     h.recovery??=12
+     if(!h.wet)h.recovery??=12
      if(q.y<=floor){
       q.y=floor;v.y=Math.max(v.y,0)
       const s=Math.sin(r.y),c=Math.cos(r.y)
@@ -10019,6 +10513,7 @@ function noxYard(floorHeight,level){
  let practice=null
  const splashPanel=el('splashPanel'),releaseButton=el('splashRelease')
  function stopPractice(){
+  if(practice)service.pond.film.close()
   practice=null;splashPanel.hidden=true;document.body.classList.toggle('pondPractice',false)
  }
  function startDrop(id){
@@ -10049,6 +10544,7 @@ function noxYard(floorHeight,level){
   g.rotation.set(0,0,0,'YXZ')
   secure(n,vehicleLoad(unit),0)
   practice={load:n.grip,l}
+  service.pond.film.watch(n.grip)
   splashPanel.hidden=false;document.body.classList.toggle('pondPractice',true)
   showDriver();updatePractice()
   notice=-1;el('toast').hidden=true
@@ -10060,14 +10556,25 @@ function noxYard(floorHeight,level){
      l.nox.held&&l.nox.grip!==h)return stopPractice()
   const held=l.nox.grip===h
   if(!held&&practice.released==null)practice.released=time
+  // In the staged drop, park the empty grapple away from the cable.
+  // Yield immediately to the operator, even if they only tap a control.
+  if(!held){
+   if(keys.KeyZ||keys.KeyX||orbit||cabView||view!==0||Math.abs(player.rotation.y)>.01||
+      Math.hypot(p.x+25,p.z+139.12)>.1)practice.manual=true
+   if(!practice.manual&&h.wet){
+    practice.yaw??=l.house.rotation.y
+    l.house.rotation.y=practice.yaw+(1.32-practice.yaw)*T.MathUtils.smoothstep(time-practice.released,1.55,4.95)
+   }
+  }
   const q=h.g.position,w=pondWater.at(q.x,q.z)
   const flying=fallingVehicles.has(h),air=flying&&!h.wet
   const read=held||air?(w?Math.max(0,q.y-w.level).toFixed(1)+' m above water':'Over land'):
-   h.wet?(h.entrySpeed*3.6).toFixed(0)+' km/h entry · '+(flying?'Tow in '+Math.ceil(h.recovery)+'s':'Recovered'):'Landed on shore'
+   h.rescue&&!h.rescue.cancelled?h.rescue.status:'Landed on shore'
+  service.pond.film.hud(h)
   const msg=h.info.label+'  ·  '+read
   if(el('splashRead').textContent!==msg)el('splashRead').textContent=msg
   releaseButton.disabled=air
-  const button=held?(useTouch?'Drop':'Drop · Space'):air?'Falling…':'Again'
+  const button=held?(useTouch?'Drop':'Drop · Space'):air?'Falling…':flying?'Skip':'Again'
   if(button!==releaseButton.textContent)releaseButton.textContent=button
  }
  for(const [button,id] of [['splashTruck',18],['splashRTV',11],['splashSkid',5],['splashBX',4],['splashLaunch',18],['pondDrop',18]]){
@@ -10083,7 +10590,9 @@ function noxYard(floorHeight,level){
  // Ease down to the waterline as the load leaves the jaws, then
  // return to the normal boom camera. A manual orbit always takes priority.
  function pondFocus(mid,angle){
-  if(!practice||practice.released==null||orbit||!fallingVehicles.has(practice.load))return false
+  if(!practice||practice.released==null||orbit)return false
+  if(service.pond.film.camera(practice.load,mid))return true
+  if(!fallingVehicles.has(practice.load))return false
   const t=time-practice.released
   if(t>=5.5)return false
   const smooth=T.MathUtils.smoothstep
@@ -17846,7 +18355,13 @@ function pivotCrane(){
   const elevation=Math.atan2(9.8-rise,radial-elbow)
   boom.rotation.x=-.48+(elevation+.48)*unfold
   const length=Math.hypot(radial-elbow,9.8-rise)
-  for(let i=1;i<4;i++)sleeves[i].position.z=-i*(.063+(length-3.569)/3*slew)
+  // Extend each telescoping segment together for long water recoveries.
+  // Keep overlap at the collars, including a hook over the far bank.
+  const stretch=1+slew*Math.max(0,length/12.4-1)
+  for(const [i,section] of sleeves.entries()){
+   section.scale.z=stretch
+   section.position.z=-i*(.063+(length-3.38*stretch-.189)/3*slew)
+  }
   rig.visible=u===1&&!!point
   if(!rig.visible)return
   block.position.copy(target)
@@ -17895,11 +18410,13 @@ function dispatchService(){
   ['Adrien',adrienOffice,'Let’s look at a new Zimmatic together.', 'Surveying the site.','Adrien'],
   ['Danton',[-18,-71],'I manage New Way Irrigation service. Adrien helps me line up calls.', 'I’ll check the panel.',0xae2227],
   ['The Little Fixer',[-22,-71],()=>{
+   if(fieldCall?.pond)return 'I checked. It still isn’t a submarine.'
    if(fieldCall?.electrical)return 'One little relay stopped this whole pivot. Good thing they sent the Little Fixer!'
    if(fieldCall?.lift)return 'Danton’s got the big crane. I’ve got the little connector that makes it all go.'
    return 'They call me the Little Fixer. Big Zimmatic, tiny fault? That’s my favourite.'
   },'Line checked!','Fixer'],
   ['Ricardo',[-22,-69.7],()=>{
+   if(fieldCall?.pond)return 'I’ve got the tag line. Danton has the winch.'
    if(fieldCall?.electrical)return 'Greg’s at the panel. I’ll check that the corner wheels follow his steering signal.'
    if(fieldCall?.lift)return 'Once Danton has the span upright, I’ll check the tower drive and alignment.'
    return 'Hi, I’m Ricardo with New Way Irrigation. Which Zimmatic tower is giving you trouble?'
@@ -18396,7 +18913,22 @@ function dispatchService(){
   for(const [v,d] of impacts.damageEntries())
    if(v.g.userData.unit===guestTractor&&v.g.visible&&!d.mulch&&d.t>=2)return v
  }
+ const pond=pondDispatch(crane,craneBay,techs.slice(1),follow,parkTruck)
  function irrigation(dt){
+  // An active lift keeps the crane. The next water recovery takes the
+  // same slot ahead of optional sales trips, never a second copy of it.
+  if(fieldCall?.pond){
+   if(pond.step(fieldCall,dt))parkTruck()
+   return
+  }
+  if(pond.pending()&&fieldCall?.survey&&fieldCall.phase!=='work')parkTruck()
+  if(!fieldCall&&pond.pending()&&!pivotSystem.damage()&&!projects.damage()&&!west.damage()&&
+     !west.sales.haulier.pivotOrder.damage()&&!rolledDeere()){
+   truck=crane.g
+   fieldCall=pond.dispatch()
+   pond.step(fieldCall,dt)
+   return
+  }
   if(!fieldCall){
    let point,repair,broken,road,lift,anchor,survey=false,electrical=false
    const heavy=rolledDeere()
@@ -18572,10 +19104,10 @@ function dispatchService(){
    }
   }
  })
- return {reid,greg,attend,
+ return {reid,greg,attend,pond,
   update(dt){dispatchField(dt);managerUpdate(dt);shopUpdate(dt);irrigation(dt);greg.update(dt,fieldCall)},
-  reset(){greg.reset();relayDue=110;clearGuest();surveyWait=5;quote=greeting=0;stopVisit();met=false;topic=0;reid.reset();if(trip)finishTrip();delay=33;manager?.helpers.forEach(standDown);stations.forEach(release);standDown(welder);checkup=weld=null;boss.onCall=call.visible=spark.visible=false;parkTruck();manager=null;shout.visible=false;incident=null;cooldown=0;rob.head.rotation.y=0;resetRob()},
-  surveyGate:()=>fieldCall?.survey&&Math.abs(truck.position.x-lotGateX)<9&&Math.abs(truck.position.z-115)<24,
+  reset(){pond.reset();greg.reset();relayDue=110;clearGuest();surveyWait=5;quote=greeting=0;stopVisit();met=false;topic=0;reid.reset();if(trip)finishTrip();delay=33;manager?.helpers.forEach(standDown);stations.forEach(release);standDown(welder);checkup=weld=null;boss.onCall=call.visible=spark.visible=false;parkTruck();manager=null;shout.visible=false;incident=null;cooldown=0;rob.head.rotation.y=0;resetRob()},
+  surveyGate:()=>(fieldCall?.survey||fieldCall?.pond)&&Math.abs(truck.position.x-lotGateX)<9&&Math.abs(truck.position.z-115)<24,
   doorOpen:()=>visitor.visible&&Math.abs(visitor.position.x+13)<3.6&&Math.abs(visitor.position.z-14)<2||Math.abs(rob.position.x+13)<4&&Math.abs(rob.position.z-14)<5||
    [welder,...crew,...stations.filter(s=>s.job).map(s=>s.job.v)].some(({g})=>Math.abs(g.position.x+13)<5&&Math.abs(g.position.z-14)<4),
   noise,rob,shout,get truck(){return truck},progress,
@@ -37587,7 +38119,7 @@ function frame(){
  const focus=soil.gust.watching()||reservoir.watching()||northRoad.watching()||cellar.busy()||ballad.active||filmingView||projects.south.watching()?C.position:p
  sun.position.set(focus.x+32,focus.y+52,focus.z-29);sun.target.position.copy(focus)
  summitCamp.render(dt)
- R.render(S,C);summitCamp.restore();requestAnimationFrame(frame)
+ R.render(S,C);service.pond.film.afterFrame();summitCamp.restore();requestAnimationFrame(frame)
 }
 
 
@@ -37898,7 +38430,7 @@ function save(){
  if((current===null?null:JSON.parse(current)?.farmId??'legacy')!==farmId)return reloadFarm()
  const id=farmId??(Date.now()+'-'+Math.random())
  hours.forEach((h,i)=>localStorage.setItem('hayHours'+i,h))
- localStorage.setItem(slot,JSON.stringify({layout:2,camp:summitCamp.save(),soil:soil.save(),pond:reservoir.save(),ranch:northRoad.save(),squares:savedSquares(),cellar:cellar.save(),saleWait,haul:haulers.save(),expandedWest:true,wrapperBays:true,front:(walking?parked?.tool:tool)?.userData?.fill||0,demoVine:idx===25&&drivenVine===demoYard.trimmer,farmId:id,station:showcase.seat(),mowed:showcase.mowed(),vineVertical,vineHeight,day,harvest,raked,bales,sold,wet,trees,planted,lawn,elapsed,selected,rewarded,fill,cash,water,moving,dir,moist,angle:pivot.rotation.y,rate:el('rate').value,idx,name,noxHead:(walking?parked.body:body)?.linkage?.nox?.index,x:walking?parked.g.position.x:p.x,z:walking?parked.g.position.z:p.z,a:walking?parked.g.rotation.y:player.rotation.y,
+ localStorage.setItem(slot,JSON.stringify({layout:2,camp:summitCamp.save(),fishing:service.pond.film.save(),soil:soil.save(),pond:reservoir.save(),ranch:northRoad.save(),squares:savedSquares(),cellar:cellar.save(),saleWait,haul:haulers.save(),expandedWest:true,wrapperBays:true,front:(walking?parked?.tool:tool)?.userData?.fill||0,demoVine:idx===25&&drivenVine===demoYard.trimmer,farmId:id,station:showcase.seat(),mowed:showcase.mowed(),vineVertical,vineHeight,day,harvest,raked,bales,sold,wet,trees,planted,lawn,elapsed,selected,rewarded,fill,cash,water,moving,dir,moist,angle:pivot.rotation.y,rate:el('rate').value,idx,name,noxHead:(walking?parked.body:body)?.linkage?.nox?.index,x:walking?parked.g.position.x:p.x,z:walking?parked.g.position.z:p.z,a:walking?parked.g.rotation.y:player.rotation.y,
  m8:tripleSaved(walking?parked?.tool:tool),vintage:(walking?parked.body:body)?.userData.vintage,
  angelSeat:drivingAngel||walking&&parked===angel,west:west.save(),dealership:west.sales.save(),snow:winter.save(),projects:projects.save(),buildings:demolition.save(),startLine,swaths:field.save(),greenSwaths:field.green.save(),wrecks:impacts.save(),pivotDamage:pivotSystem.save(),
  rows:rows.filter(r=>r.qty).map(r=>[r.x,r.z,r.qty,r.m.rotation.y]),stock:stock.map(g=>{const q=g.getWorldPosition(new T.Vector3());return [q.x,q.z,g===cargo?player.rotation.y:g.rotation.y,!!g.wrapped,g.motion.radius<1,g===body?.freight,!!g.starter]}),grass:Array.from(grass,([key,g])=>[key,g.userData.flower]),drops:drops.map(({name,obj})=>{const q=obj.getWorldPosition(new T.Vector3());return [name,q.x,q.z,obj.rotation.y,...(name===tripleTool?[tripleSaved(obj)]:[])]})}))
@@ -37927,6 +38459,7 @@ function loadFarm(){
  if(!data)return
  adaptFarm(data)
  summitCamp.load(data.camp)
+ service.pond.film.load(data.fishing)
  northRoad.load(data.ranch)
  farmId=data.farmId??'legacy'
  ;({day,harvest,raked,bales,sold,wet,trees,planted,lawn,elapsed,selected,rewarded,fill,cash,water,moving,dir,moist}=data)
