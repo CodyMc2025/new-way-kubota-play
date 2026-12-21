@@ -154,19 +154,49 @@ body.touchMode #dash{display:none}
 #touchPad.locked>:not(#touchTop),#touchPad.locked #touchTop>:not(#touchClose),.touchSheet #touchPad>:not(#touchTop),.touchSheet #touchTop>:not(#touchClose){display:none}
 .touchMode :is(section,nav){position:fixed;top:calc(var(--t) + 48px);right:var(--r);width:min(415px,calc(100vw - var(--r) - var(--l)));max-height:calc(100% - var(--t) - var(--b) - 48px);z-index:12;padding:13px 15px;touch-action:pan-y;overscroll-behavior:contain;background:#102927f7}
 .touchMode :is(section,nav) button,.touchMode #watchBar button{min-height:42px;touch-action:manipulation}
-#touchMenu p{font-size:13px;line-height:1.38;margin:6px 0 12px;color:#cae3db}
-#touchMenu div:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:7px 0;border-top:1px solid #fff2}
-#touchMenu button{margin:0;background:#244541;color:#f6fffc;border:1px solid #bdffde1a;font:600 13px system-ui;text-align:center}
-@media(min-width:670px) and (max-height:510px){
- #touchMenu{width:min(540px,calc(100vw - var(--l) - var(--r)))}
- #touchMenu div:not([hidden]){grid-template-columns:repeat(3,1fr)}
- #touchMenu button{padding:6px 4px}
+#touchPad #touchReadout{padding:5px 25px 5px 10px;border-left:3px solid #ff853e;border-radius:11px;position:relative;text-align:left;line-height:1.22}
+#touchReadout::after{position:absolute;right:6px;top:50%;transform:translateY(-50%);content:'?';width:14px;height:14px;text-align:center;font-size:11px;color:#c7f6e1;border-radius:50%;border:1px solid #c7f6e18c}
+#touchPad #touchReadout>*{max-width:min(38vw,100%)}
+#touchPad #thumbActions button{padding:2px 4px;min-height:var(--tap);border-radius:11px;line-height:1.1}
+#touchPad #thumbActions [data-code=pickTool],#touchPad #thumbActions [data-code=pickHead]{background:#a4f1d6;color:#143532}
+#touchPad #thumbActions .gas{background:#adf394;color:#14341e;font-size:16px}
+#touchPad #thumbActions .reverse{background:#e5eff1;color:#193638}
+#touchPad #thumbActions button.pushed{background:white;color:#0c3326}
+#touchPad.rightStick #thumbstick{left:auto;right:var(--r)}
+#touchPad.rightStick #thumbActions{right:auto;left:var(--l)}
+.touchMode nav.mobileSheet{overflow:auto;scrollbar-width:thin;scrollbar-color:#6d9b8e transparent;text-align:left;border:1px solid #bbef9a44;border-radius:15px;padding:14px;background:#102927f7}
+.mobileSheet b{display:block;letter-spacing:1.3px;color:#a5efd1;font-size:11px;text-transform:uppercase;margin:1px 0 9px}
+.mobileSheet p{font-size:13px;line-height:1.38;margin:6px 0 12px;color:#d6eae4}
+#touchMenu div:not([hidden]),#touchToolList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#touchMenu div{margin-bottom:14px}
+#touchMenu button,#touchTools button,#touchHelp button{margin:0;background:#244743;color:#f6fffc;border:1px solid #bdffde26;font:650 13px/1.15 system-ui;text-align:center;padding:6px;min-height:44px;border-radius:9px}
+#touchToolList button[aria-pressed=true],#touchMenu #touchJobs,#touchHelp #touchContinue{background:#ff914e;color:#142c23}
+#touchMenu button.fresh,#touchHelp #touchHelpTools{background:#a4f1d6;color:#143532}
+#touchHelp button{width:100%}
+#touchHelp strong{display:block;font-size:17px}
+#touchHelp #touchHelpInfo{display:block;margin:4px 0 8px;color:#ffbd87;font-weight:700}
+#touchHelpJob{padding-top:13px;border-top:1px solid #ffffff33;margin-top:14px}
+@media(min-width:670px) and (max-height:540px){
+ .touchMode nav.mobileSheet{width:min(630px,calc(100vw - var(--l) - var(--r)));padding:11px}
+ #touchMenu div:not([hidden]),#touchToolList{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ #touchMenu button,#touchTools button{padding:5px 3px;font-size:12px}
 }
-#touchMenu #touchJobs{background:#ff914e;color:#142c23}
+@media(max-width:379px){
+ #touchPad #touchTop button:not(#touchReadout){font-size:12px;padding:0 6px}
+ #touchPad #touchReadout{padding-left:6px}
+}
+@media(max-height:390px){
+ body.touchMode:has(#thumbActions.tall) #startChoices{display:none}
+ .touchMode #thumbActions.tall{gap:4px;--tap:clamp(36px,calc((100dvh - var(--t) - var(--b) - 78px) / 5),45px)}
+}
+@media(max-width:395px){
+ body.touchMode{--stick:clamp(116px,40vw,155px)}
+ #thumbActions{grid-template-columns:repeat(2,min(20vw,73px))}
+}
 .touchMode #watchBar{max-height:64vh;overflow:auto}
 .touchMode #chatter{top:calc(var(--t) + 60px);font-size:11px;padding:6px}
 .touchMode #ruckus{top:calc(var(--t) + 60px);font-size:12px}
-@media(max-width:480px){#touchPad #touchTop button{padding:0 9px}.touchMode #toast{max-width:87vw}#touchReadout{padding-inline:7px}#touchReadout>*{max-width:41vw}}
+@media(max-width:480px){#touchPad #touchTop button:not(#touchReadout){padding:0 8px}.touchMode #toast{max-width:87vw}#touchReadout>*{max-width:41vw}}
 @media(max-height:359px){body.touchMode{--tap:39px;--b:max(6px,env(safe-area-inset-bottom))}#thumbActions{gap:3px}}
 body.rabbitRun>:not(canvas,#rabbitHud,#touchPad),.rabbitRun #touchPad>:not(#thumbstick){visibility:hidden!important;pointer-events:none!important}
 .rabbitRun>canvas{pointer-events:none}
@@ -664,6 +694,7 @@ body:is(.harvesting,.filming,.touchSheet,.atFire,.cellar) #mxPanel,body:has(:is(
  #mxPanel #mxActions{top:calc(var(--top) + 73px);max-width:calc(100% - var(--l) - var(--r));left:var(--l);justify-content:flex-start}
  #mxPanel #mxGauge{right:var(--r);gap:0 8px}
  #mxPanel #mxTip{bottom:max(170px,24vh);max-width:90vw}
+ .touchMode #mxPanel #mxTip{bottom:calc(var(--b) + 3 * var(--tap) + 20px)}
  #mxPanel button{font-size:11px;padding:0 8px}
  #mxPanel #mxRoute{display:none}
 }
@@ -685,37 +716,59 @@ body:is(.harvesting,.filming,.touchSheet,.atFire,.cellar) #mxPanel,body:has(:is(
 </div>
 <div id="touchPad" hidden>
  <div id="touchTop">
-  <div id="touchReadout"><strong id="touchTitle"></strong><span id="touchDetail"></span></div>
+  <button id="touchReadout" aria-label="Machine tips and current job"><strong id="touchTitle"></strong><span id="touchDetail"></span></button>
   <button id="touchFleet">Fleet</button><button id="touchBlade" hidden>Blade ↓</button><button id="touchCam">View</button><button id="touchMore">Menu</button><button id="touchClose" hidden>Done</button>
  </div>
  <div id="thumbstick" role="group" aria-label="Movement stick"><i></i><i></i><i></i><i></i><div id="thumbKnob"></div></div>
  <div id="thumbActions"></div>
 </div>
-<nav id="touchMenu" hidden aria-label="Touch controls">
- <b>HAY DAYS　 /　 CONTROLS</b>
- <p>Drag the left stick to move. Swipe the scenery to look around. Hold a tool button to keep working.</p>
+<nav id="touchHelp" class="mobileSheet" hidden aria-label="Machine and job guide">
+ <b>FIELD GUIDE</b>
+ <strong id="touchHelpTitle"></strong><span id="touchHelpInfo"></span>
+ <p id="touchHelpTip"></p>
+ <button id="touchHelpTools" hidden>Choose attachment</button>
+ <div id="touchHelpJob">
+  <b>CURRENT JOB</b>
+  <strong id="touchGoal"></strong><p id="touchRoute"></p>
+  <button id="touchContinue">Continue job</button>
+ </div>
+</nav>
+<nav id="touchTools" class="mobileSheet" hidden aria-label="Choose an attachment">
+ <b id="touchToolTitle"></b>
+ <p id="touchToolNote" role="status"></p>
+ <div id="touchToolList"></div>
+</nav>
+<nav id="touchMenu" class="mobileSheet" hidden aria-label="Touch controls">
+ <b>HAY DAYS &nbsp; / &nbsp; QUICK PLAY</b>
  <div id="landOptions">
-  <button data-click="ranchJob">AI ranch</button><button data-click="campJob">RTV camp</button><button data-click="splashLaunch">Pond drop</button>
-  <button data-click="filmJob">Cody’s free films</button>
-  <button data-click="mxStart">Coulee MX</button><button data-click="mxLaunch">Cliff drop</button><button data-click="rabbitJob">Rabbit chase</button>
-  <button id="touchJobs" data-click="jobs">Jobs</button><button data-click="phone">FieldNET</button>
-  <button data-key="Digit0">Demo yard</button><button data-key="Digit3" data-shift="1">Flying car</button>
+  <button id="touchJobs" data-click="jobs">Jobs</button><button id="touchAdvance" data-key="Enter">Continue job</button>
+  <button data-click="ranchJob">AI ranch</button><button data-click="waterJob" class="fresh">Drone water run</button>
+  <button data-click="mxStart">Coulee MX</button><button data-click="campJob">RTV camp</button>
+  <button data-click="splashLaunch">Pond drop</button><button data-click="rabbitJob">Rabbit chase</button>
+  <button data-click="soilOpen">Soil notebook</button><button data-key="Digit0">Demo yard</button>
+  <button data-key="Semicolon">Skid demos</button><button data-key="Digit3" data-shift="1">Flying car</button>
   <button data-key="BracketLeft">Square baler</button><button data-key="BracketRight">Diamond City / exit</button>
-  <button data-click="soilOpen">Soil notebook</button><button data-key="BracketLeft" data-shift="1">Corner run</button>
+  <button data-click="m8Demo">Drive M8</button><button data-click="m8Auto">Auto M8</button>
+  <button data-click="mxLaunch">Cliff drop</button><button data-click="phone">FieldNET</button>
+  <button data-click="filmJob">Cody’s free films</button><button data-key="BracketLeft" data-shift="1">Corner run</button>
   <button data-key="Digit0" data-shift="1">Log duel</button><button data-key="Digit3">Bale wrapper</button>
   <button id="touchLine" data-key="KeyR">Return to yard</button><button data-key="KeyY">Repair yard</button>
   <button data-click="watchStart">Watch staff</button><button data-click="toSong">Lisa live</button>
   <button data-key="KeyF">Talk / Borrow</button><button data-key="F8">Snowfall</button>
+  <button id="touchMotor" data-key="KeyU">See engine</button>
  </div>
  <div id="flightOptions" hidden>
   <button data-key="KeyL">Roof approach</button><button data-key="KeyI">Drone pass</button>
   <button data-key="KeyX">Crash</button><button data-key="KeyR">Recover</button>
  </div>
+ <b>CONTROLS &amp; DISPLAY</b>
  <div>
+  <button id="touchHands">Stick · Left</button><button id="touchCenter">Centre view</button>
+  <button id="touchQuality">Graphics</button><button id="touchMap">Show radar</button>
   <button id="touchAudio" data-click="sound">Sound</button><button id="touchRadio" data-click="radio">Radio</button>
-  <button id="touchMap">Show radar</button><button id="touchCenter">Centre view</button>
-  <button id="touchQuality" data-key="KeyG">Graphics</button><button id="touchFull">Full screen</button>
+  <button id="touchFull">Full screen</button>
  </div>
+ <p>Tap the machine name for tips. Drag the stick to move, swipe the scenery to look and hold a tool button to keep working.</p>
 </nav>
 <style>
 #soilLab{width:min(904px,96vw);max-width:none;max-height:92dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;margin:auto;background:#102825;color:#f6f8f1;border:1px solid #66837a;border-radius:19px;padding:0;box-shadow:0 15px 55px #06131888;font:15px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;user-select:text}
@@ -30155,24 +30208,38 @@ const thumb={x:0,y:0}
 function touchControls(){
  const root=el('touchPad'),stick=el('thumbstick'),knob=el('thumbKnob'),tray=el('thumbActions')
  const sheet=el('touchMenu'),close=el('touchClose'),title=el('touchTitle'),detail=el('touchDetail')
- const panels=[sheet,el('garage'),el('board'),el('panel')]
+ const tools=el('touchTools'),help=el('touchHelp')
+ const panels=[sheet,tools,help,el('garage'),el('board'),el('panel')]
  const pointers=new Map(),directions=['KeyA','KeyD','KeyW','KeyS']
  let stickId=null,mode='',bank=0,previous='',radar=false
+ let steerOnly=false,rightStick=false
+ const handKey='hayDays.rightStick'
+ try{rightStick=localStorage.getItem(handKey)==='1'}catch{}
+ function setSide(){
+  root.classList.toggle('rightStick',rightStick)
+  el('touchHands').textContent='Stick · '+(rightStick?'Right':'Left')
+ }
+ setSide()
  document.body.classList.add('touchMode')
  root.hidden=false
  const up=code=>onkeyup({code})
  const down=(code,shiftKey=false)=>onkeydown({code,shiftKey,preventDefault(){}})
  function tap(code,shift=false){down(code,shift);up(code)}
+ const pedal=code=>code==='KeyW'||code==='KeyS'
+ const held=code=>[...pointers.values()].some(b=>b.dataset.code===code)
  function release(id){
   if(id===stickId){
-   stickId=null;thumb.x=thumb.y=0
-   directions.forEach(up);knob.style.transform=''
+   stickId=null;steerOnly=false;thumb.x=thumb.y=0
+   directions.forEach(code=>{if(!held(code))up(code)});knob.style.transform=''
    stick.classList.remove('pushed')
   }
   const b=pointers.get(id)
   if(!b)return
   pointers.delete(id)
-  if(![...pointers.values()].includes(b)){up(b.dataset.code);b.classList.remove('pushed')}
+  if(!held(b.dataset.code)){
+   if(b.dataset.code!=='hitch')up(b.dataset.code)
+   b.classList.remove('pushed')
+  }
  }
  function clear(){
   if(stickId!=null)release(stickId)
@@ -30185,7 +30252,7 @@ function touchControls(){
  root.oncontextmenu=e=>e.preventDefault()
  function move(e){
   if(e.pointerId!==stickId)return
-  const rect=stick.getBoundingClientRect(),dx=e.clientX-rect.left-rect.width/2,dy=e.clientY-rect.top-rect.height/2
+  const rect=stick.getBoundingClientRect(),dx=e.clientX-rect.left-rect.width/2,dy=steerOnly?0:e.clientY-rect.top-rect.height/2
   const distance=Math.hypot(dx,dy),max=rect.width*.34
   const scale=Math.min(max,distance)/Math.max(1,distance)
   knob.style.transform='translate('+dx*scale+'px,'+dy*scale+'px)'
@@ -30194,6 +30261,7 @@ function touchControls(){
   thumb.x=Math.abs(x)<.12?0:x;thumb.y=Math.abs(y)<.12?0:y
   const held=[thumb.x<0,thumb.x>0,thumb.y>0,thumb.y<0]
   directions.forEach((code,i)=>{
+   if(steerOnly&&pedal(code))return
    if(held[i]&&!keys[code])down(code)
    else if(!held[i]&&keys[code])up(code)
   })
@@ -30201,6 +30269,7 @@ function touchControls(){
  stick.onpointerdown=e=>{
   if(stickId!=null)return
   e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(stickId)
+  steerOnly=held('KeyW')||held('KeyS')
   stick.classList.add('pushed');move(e)
  }
  stick.onpointermove=move
@@ -30208,24 +30277,36 @@ function touchControls(){
   const b=e.target.closest('button')
   if(!b)return
   // Open on click so the same finger cannot dismiss the new backdrop.
-  if(b.dataset.code==='pickHead')return
+  if(b.dataset.code==='pickHead'||b.dataset.code==='pickTool')return
   e.preventDefault()
   if(b.dataset.code==='page'){bank=1-bank;build();return}
+  // With a pedal pressed, the stick steers only. Keep it that way until
+  // the steering thumb lifts so releasing Gas cannot turn into reverse.
+  if(pedal(b.dataset.code)&&stickId!==null){
+   steerOnly=true;thumb.y=0
+   for(const code of ['KeyW','KeyS'])if(!held(code))up(code)
+  }
   b.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId,b);b.classList.add('pushed')
-  if(b.dataset.code==='hitch')tap('KeyQ',true)
+  if(b.dataset.code==='hitch'){
+   if(carrying||cargo||impacts.supported())say('Use Drop or Dump before changing tools')
+   else tap('KeyQ',cyclesLoaderTools())
+  }
   else down(b.dataset.code)
  }
  function button(label,code,special=''){
   const b=document.createElement('button')
   b.dataset.code=code;b.className=special;b.textContent=label
   if(code==='pickHead')b.onclick=()=>{clear();headPicker.open()}
+  if(code==='pickTool')b.onclick=showTools
   tray.append(b)
  }
  function build(){
   for(const id of pointers.keys())release(id)
   tray.replaceChildren()
   const pair=(a,b,c,d)=>{button(a,b);button(c,d)}
+  const pedals=()=>{button('Reverse','KeyS','reverse');button('Gas','KeyW','gas')}
+  const attachments=()=>pair('Tools','pickTool',tool?'Unhitch':'Hitch','hitch')
   let primary='Use',action='Space',exit='Exit'
   if(mode==='walk'){
    primary='Jump';exit=nearestUnit()?'Drive':'Interact'
@@ -30258,7 +30339,8 @@ function touchControls(){
   }else if(name===tripleTool){
    const u=tool.userData.pass
    pair(u.transport?'Unfold':'Fold','KeyB',u.narrow?'Widen':'Overlap','KeyN')
-   pair('Tool','KeyT',m8Pilot.equipped()?m8Pilot.running()?'Pause':'Resume':'Line up','KeyR')
+   attachments()
+   pair(m8Pilot.equipped()?m8Pilot.running()?'Pause':'Resume':'Line up','KeyR','View','KeyC')
    primary=m8Pilot.equipped()?'Manual':active?'Lift':'Cut'
   }else if(idx===25){
    pair('Raise','KeyI','Lower','KeyK');pair('Tilt','KeyT','Line up','KeyR')
@@ -30274,12 +30356,17 @@ function touchControls(){
    else if(name==='V-plow')primary=active?'Raise':'Plow'
    else if(name==='Bucket')primary=carrying?'Dump':active?'Off':'Scoop'
    else if(lifting.includes(name))primary=cargo?'Drop':'Grab'
-   else if(!tool||tool.mobile){primary='Tool';action=cyclesLoaderTools()?'KeyQ':'KeyT'}
+   else if(!tool||tool.mobile){primary='View';action='KeyC'}
+   else if(name==='Trencher')primary=active?'Lift chain':'Trench'
+   else if(name==='Auger')primary=active?'Retract':'Drill'
+   else if(name==='Brush mower')primary=active?'Stop':'Mow'
    else primary=active?'Stop':'Start'
-   if(kits[kind]?.length>1&&action==='Space')pair('Tool',cyclesLoaderTools()?'KeyQ':'KeyT','Hitch',cyclesLoaderTools()?'hitch':'KeyQ')
+   if(kits[kind]?.length>1)attachments()
   }
   button(exit,mode==='cellar'?'Escape':'KeyE','exit')
   button(primary,action,'main')
+  if(mode==='drive'&&roadVehicle())pedals()
+  tray.classList.toggle('tall',tray.children.length>=8)
  }
  function hide(){
   clear();panels.forEach(p=>p.hidden=true)
@@ -30287,13 +30374,83 @@ function touchControls(){
   close.hidden=true
  }
  function open(panel){
+  clear()
   hide();panel.hidden=false;panel.scrollTop=0
   document.body.classList.add('touchSheet')
+ }
+ function showTools(){
+  if(!canPick())return
+  const list=el('touchToolList')
+  list.replaceChildren()
+  el('touchToolTitle').textContent=machines[idx][0]+' · Attachments'
+  el('touchToolNote').textContent=tool?'Choose a tool to replace the current one. Unhitch leaves it on the ground.':'Choose a tool or use Hitch near the one you dropped.'
+  for(const item of tractorTools()){
+   const b=document.createElement('button')
+   b.dataset.tool=item;b.textContent=item;b.setAttribute('aria-pressed',String(name===item))
+   b.onclick=()=>{
+    if(!canPick()||!tractorTools().includes(item))return hide()
+    if(item===name)return hide()
+    if(carrying||cargo||impacts.supported()){
+     el('touchToolNote').textContent='Release your load with Drop or Dump first.'
+     return
+    }
+    hide();mount(item);autoReady();say(item)
+   }
+   list.append(b)
+  }
+  open(tools)
+ }
+ function canPick(){return !walking&&!highway.pilot&&idx!==25&&kits[kind]?.length>1}
+ function canAdvance(){return !highway.pilot&&!cellar.busy()&&!duel.active()&&rewarded.length<jobs.length}
+ function mission(){
+  return selected>=13?west.guide().replace(/Enter/g,'Continue').replace(/W \+ Space/,'Drive and hold Dig').replace(/\bW\b/g,'Drive').replace(/\bE\b/g,'Interact'):
+   jobs[selected]?.[8]?.replace(/Space/g,'The orange button')||''
+ }
+ function helpText(){
+  if(highway.pilot)return 'Steer with the stick. Hold Rise or Lower to change altitude. Open Menu for flight options.'
+  if(walking)return 'Drag the stick to walk. Swipe the scenery to look. Face a machine to Drive, or a person to Interact.'
+  if(body?.linkage){
+   const n=body.linkage.nox
+   return ['Lower the bucket and hold Dig. Pull in and raise, then swing. Tap Wrist and hold Dump to empty.',
+    'Lower to the soil. Open Wrist for tilt and rotation, then hold Grade as you swing.',
+    'Lower the brush. Hold Sweep and drive through snow or debris.',
+    'Lower over a loose log, bale or tire. Tap Grip, raise, swing and tap Drop.',
+    'Lower over a parked RTV or truck. Tap Grip when in reach, raise it and swing. Tap Drop to release.',
+    'Lower the shear to the base of a tree. Hold Cut / grip, raise, swing to the trailer and tap Drop.'][n?.index||0]
+  }
+  if(roadVehicle())return 'Drag the stick to drive, or hold Gas or Reverse while steering with the stick. Brake stops you. Swipe the scenery to look.'
+  if(name===tripleTool)return 'Unfold, then line up and drive into standing hay. Overlap closes gaps on curves. Choose Manual to take over from Firefly.'
+  if(idx===25)return 'Adjust the discs with Raise and Lower. Tilt rotates the cutting bar. Tap Power to start.'
+  if(loaderTips[name])return loaderTips[name][0].replace('W then S','forward then back').replace('Drive W','Drive').replace('with W','with the stick').replace('Space','Grab')
+  if(tool?.mobile)return 'The table wraps automatically. Slow down to let the neighbours catch up.'
+  if(!tool)return 'Tap Tools to mount an attachment, or park beside a matching dropped implement and tap Hitch.'
+  return 'Drive with the stick. The orange action button starts or stops work. Swipe the scenery to look around.'
+ }
+ function report(){
+  el('touchHelpTitle').textContent=title.textContent
+  const implement=!walking&&!highway.pilot&&name&&!detail.textContent.includes(name)?name+' · ':''
+  el('touchHelpInfo').textContent=implement+detail.textContent
+  el('touchHelpTip').textContent=helpText()
+  el('touchHelpJob').hidden=!canAdvance()
+  if(canAdvance()){
+   el('touchGoal').textContent=el('goal').textContent||jobs[selected][0]
+   el('touchRoute').textContent=mission()
+   el('touchContinue').textContent=selected===3?'Sell bales':'Continue job'
+  }
+ }
+ el('touchContinue').onclick=()=>{hide();if(canAdvance())tap('Enter')}
+ el('touchHelpTools').onclick=showTools
+ el('touchReadout').onclick=()=>{
+  report();el('touchHelpTools').hidden=!canPick()
+  open(help)
  }
  function menu(){
   const airborne=highway.pilot
   el('landOptions').hidden=airborne||cellar.busy()
   el('flightOptions').hidden=!highway.air.pilot
+  el('touchMotor').hidden=walking||airborne||![0,1,5,6,7].includes(idx)
+  el('touchAdvance').hidden=!canAdvance()
+  el('touchAdvance').textContent=selected===3?'Sell bales':'Continue job'
   el('touchLine').textContent=m8Pilot.equipped()?m8Pilot.running()?'Pause Firefly':'Resume Firefly':
    !walking&&name===tripleTool?'Line up M8':'Return to yard'
   el('touchAudio').textContent=el('sound').textContent
@@ -30325,6 +30482,11 @@ function touchControls(){
    hide();return
   }
   hide()
+  if(b.id==='touchHands'){
+   rightStick=!rightStick;setSide()
+   try{localStorage.setItem(handKey,rightStick?'1':'0')}catch{}
+   return
+  }
   if(b.id==='touchQuality'){toggleGraphics();return}
   if(b.id==='touchMap'){radar=!radar;document.body.classList.toggle('touchRadar',radar)}
   if(b.dataset.click)el(b.dataset.click).click()
@@ -30351,7 +30513,7 @@ function touchControls(){
   }
   if(mode!==next){clear();mode=next;bank=0;previous=''}
   const near=mode==='walk'?nearestUnit():null
-  const signature=[mode,idx,name,mx.shown,!!near,!!body?.freight,!!body?.linkage?.nox?.held,body?.linkage?.nox?.index,duel.active(),carrying,active,tool?.userData.pass?.transport,tool?.userData.pass?.narrow,m8Pilot.equipped(),m8Pilot.running()].join('/')
+  const signature=[mode,idx,name,mx.shown,!!near,!!body?.freight,!!body?.linkage?.nox?.held,body?.linkage?.nox?.index,duel.active(),carrying,!!cargo,active,tool?.userData.pass?.transport,tool?.userData.pass?.narrow,m8Pilot.equipped(),m8Pilot.running()].join('/')
   if(signature!==previous){
    // Keep held actions captured while a grapple is closing or a load changes.
    if(!pointers.size){previous=signature;build()}
@@ -30360,10 +30522,18 @@ function touchControls(){
   const heading=highway.pilot?(highway.air.pilot?'KX-8':'Crop duster'):near?unitTitle(near).replace(/^Kubota Kubota /,'Kubota '):walking?person?.title||'On foot':machines[idx][0]
   const attachment=body?.linkage?.nox?noxHeads[body.linkage.nox.index]:name||'Free drive'
   const current=kind==='excavator'&&body?.linkage?(body.linkage.nox?.index?body.linkage.nox.state:Math.ceil(body.linkage.load/body.linkage.capacity*100)+'%'):Math.round(Math.abs(speed)*3.6)+' km/h'
+  const work=!walking&&tool?workStatus():''
   const status=highway.pilot?el('dash').textContent:walking?(near?'Tap Drive to board':person?'Tap Interact to talk':'Drag to look around'):
-   name===tripleTool?m8Pilot.equipped()?m8Pilot.title():'DMC · '+(10.2-tool.userData.pass.overlap*2).toFixed(1)+' m · '+tripleStatus():current+' · '+attachment
+   name===tripleTool?m8Pilot.equipped()?m8Pilot.title():'DMC · '+(10.2-tool.userData.pass.overlap*2).toFixed(1)+' m · '+tripleStatus():current+' · '+(work||attachment)
   if(title.textContent!==heading)title.textContent=heading
   if(detail.textContent!==status)detail.textContent=status
+ }
+ function workStatus(){
+  if(name==='Bucket')return impacts.supported()?'Vehicle held':'Bucket '+Math.round((tool.userData.fill||0)/12*100)+'%'
+  if(cargo)return 'Load secured'
+  if(name==='Brush mower')return showcase.mowed()+' m² mowed'
+  if(name===squareTool||name?.startsWith('BV')||name?.startsWith('RA')||name==='DMC disc mower')return el('monitorUnits').textContent
+  return ''
  }
  return update
 }
@@ -39965,7 +40135,7 @@ function couleeMX(){
   text('mxLap',f.crashed?f.distance.toFixed(1)+' m  ·  '+f.seconds.toFixed(2)+' s airtime':air?f.seconds.toFixed(2)+' s airborne':
    (startTime&&!cliff?'Gates '+gate+'/7   ·   ':'')+points+' pts'+(bestLap?'   ·   PB '+bestLap.toFixed(2)+' s':personal?'   ·   Best '+personal.toFixed(1)+' m':''))
   text('mxTip',f.crashed?caption+' '+(useTouch?'Retry or Exit':'R retry · E walk'):air?(useTouch?'Steer to roll · Pull up or brake':'A / D roll  ·  Space nose up  ·  X nose down'):
-   !speed?(useTouch?'Push stick forward to launch':'Hold W to launch  ·  A / D steer  ·  X brake'):cliff?'Straight through the cliff markers':gate===1?'Brake, then turn right for the berm':'Follow the arrows  ·  Brake into the turns')
+   !speed?(useTouch?'Hold Gas or push the stick':'Hold W to launch  ·  A / D steer  ·  X brake'):cliff?'Straight through the cliff markers':gate===1?'Brake, then turn right for the berm':'Follow the arrows  ·  Brake into the turns')
   text('mxSwap','Ride '+name(next()));text('mxLine',cliff?'Circuit':'Cliff drop')
   text('mxDrone',film.live()?'Chase':'Drone')
   el('mxShot').hidden=!film.ready()
@@ -40330,7 +40500,7 @@ const hours=machines.map((_,i)=>{
 let idx=0,body,tool,kind,name,active=false,speed=0,keys={},time=0,cash=0,bales=0,fill=0,notice=0
 const chassis=driverChassis(),horns=prairieHorn()
 function say(s){
- if(useTouch&&typeof s==='string')s=s.replace('E to board','Tap Drive').replace('T changes tools','Tap Tool to change').replace('Hold ↑ to lift off','Hold Rise to lift off').replace('Double-click to recenter','Menu to centre view').replace('Space powers','Start powers')
+ if(useTouch&&typeof s==='string')s=s.replace('E to board','Tap Drive').replace('T changes tools','Tap Tools to change').replace('Hold ↑ to lift off','Hold Rise to lift off').replace('Double-click to recenter','Menu to centre view').replace('Space powers','Start powers')
  el('toast').textContent=s;notice=time+3
 }
 const vineTool='Vineyard trimmer'
@@ -40480,7 +40650,7 @@ function hitch(){
   const heading=tool.getWorldDirection(new T.Vector3())
   gradePose(tool,tool.position.x,tool.position.z,Math.atan2(heading.x,heading.z))
  }
- drops.push({name,obj:tool});tool=name=null;queued=active=false;return say('Dropped · Q nearby to hitch or T for another tool')
+ drops.push({name,obj:tool});tool=name=null;queued=active=false;return say(useTouch?'Dropped · Hitch nearby or tap Tools':'Dropped · Q nearby to hitch or T for another tool')
  }
  let d=drops.find(d=>(tractorTools().includes(d.name)||idx<5&&d.name==='Bucket')&&p.distanceTo(d.obj.position)<(d.name===squareTool?7.5:d.obj.mobile?6:5))
  if(!d)return say('Move within 5 m of a matching tool')
@@ -40812,7 +40982,7 @@ onkeydown=e=>{
   const riding=e.code==='BracketRight'
   p.set(...(riding?[70,0,-188]:[29.65,0,97]));player.rotation.y=riding?0:-Math.PI/2;verticalSpeed=0
   el('board').hidden=el('garage').hidden=el('panel').hidden=true
-  return say(riding?'Diamond City · Stables left · Outdoor ring right':'Extension · E for the square baler · European excavators to the left')
+  return say(riding?'Diamond City · Stables left · Outdoor ring right':useTouch?'Extension · Tap Drive for the square baler · Excavators to the left':'Extension · E for the square baler · European excavators to the left')
  }
  if(e.code==='Digit0'){
   if(!walking)leaveSeat()
@@ -40861,7 +41031,7 @@ onkeydown=e=>{
  if(!kits[kind].length&&!(tool&&kind==='rtv'&&e.code==='Space')){if(e.code==='KeyR')reset();return}
  if(e.code==='KeyR'){reset();if(kind==='tractor')p.z=startLine;autoReady()}
  const cycleLoader=e.code==='KeyQ'&&cyclesLoaderTools()&&!e.shiftKey
- if(carrying&&name==='Bucket'&&['KeyQ','KeyT'].includes(e.code))return say('M · Dump before changing tools')
+ if(carrying&&name==='Bucket'&&['KeyQ','KeyT'].includes(e.code))return say(useTouch?'Dump before changing tools':'M · Dump before changing tools')
  if(e.code==='KeyQ'&&!cycleLoader)hitch()
  if(e.code==='KeyT'&&kind==='compact')return say('Fixed V-plow')
  if(e.code==='KeyT'||cycleLoader){
