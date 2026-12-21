@@ -19,6 +19,9 @@ aside{width:250px;line-height:1.4;padding:15px 17px;pointer-events:none}aside bu
 #monitor{right:18px;width:225px;text-align:left;padding:14px 16px;font-size:12px;font-weight:500}
 #monitorStatus{font-weight:800;font-size:10px;padding:3px 8px;border-radius:6px;background:#ffb677;color:#182913;letter-spacing:.09em}
 .live #monitorStatus{background:var(--mint)}#monitor strong{display:block;font-size:18px;margin:8px 0 5px}#monitorHelp{color:#c5d6cc}#monitorUnits{float:right;color:#ffcc97;font-weight:650}
+@media(min-width:780px) and (min-height:520px){
+ body:not(.touchMode) #toast.onRoad{bottom:auto;top:clamp(100px,15vh,155px);max-width:49vw;padding:10px 16px}
+}
 #toast{bottom:165px;pointer-events:none;white-space:normal;width:max-content;max-width:min(92vw,650px);text-align:center}
 footer{font-size:12px;padding:10px 20px;bottom:15px;color:#e0ede7}kbd{font:600 12px system-ui;background:#ffffff1a;border-radius:5px;padding:3px 6px;margin:0 3px 0 11px;color:white}kbd:first-child{margin-left:0}
 #resetMap{background:#ffb899}#repair{background:#ffb488}button:disabled{opacity:.45}button:focus:not(:focus-visible){outline:none}
@@ -1031,7 +1034,8 @@ function scriptedTour(){
   // Isolate angular motion from hose length on different height rigs.
   const swing=()=>m.elements[6]/Math.hypot(m.elements[4],m.elements[5],m.elements[6])
   let peak=0,rebound=false
-  for(let i=0;i<24;i++){
+  // Accelerate from rest before crossing the hoses.
+  for(let i=0;i<40;i++){
    advance(.05);pivotSystem.update(.05)
    hoses.getMatrixAt(index,m)
    peak=Math.max(peak,swing())
@@ -1446,7 +1450,7 @@ function scriptedTour(){
   if(campSidekick)press('KeyB')
   if(idx===23)winter.load()
   if(head)press('Space')
-  keys.KeyA=true;travel(5);keys.KeyA=false
+  keys.KeyA=true;travel(12);keys.KeyA=false
   const drive=p.distanceTo(origin)>1&&axle.rotation.y>0&&initialSpin!==axle.children[0].rotation.x&&motorProfile(idx)===engines.rtv
   if(campSidekick){
    const shell=body.children[0],bed=shell.getObjectByName('cargo bed')
@@ -4992,6 +4996,24 @@ function buildImpacts(){
  const damaged=new Map(),fixtures=new Map(),Y=new T.Vector3(0,1,0)
  const axis=new T.Vector3(),twist=new T.Quaternion()
  let shake=0,previousDamage=false,grace=0,wallContact=false
+ // Keep the repair prompt on every hit. Rotate the commentary only on
+ // separate incidents, so a row of panels reads like a single crash.
+ const radio={
+  fence:['Fence down','Greg · That gate used to be a fence.','Duane · Drive-through installed.'],
+  tree:['Timber!','Cody · The tree nailed its falling scene.','Greg · Stump’s still under warranty.'],
+  dumpster:['Bin tipped','Cody · That was the recycling take.','Duane · Bin there, dented that.'],
+  rollover:['Cody · Great shot of the undercarriage.','Greg · Try the rubber side down.','Cory · Easy access to the drain plug.'],
+  stock:['Sales would like a word.','Duane · That one just became a demo.','Cory · I said take it for a spin.','Greg · Found the rattle.']
+ }
+ const heard=new Map()
+ let incident=-10
+ function crashLine(key){
+  const options=radio[key]
+  let n=heard.get(key)??0
+  if(time-incident>2&&heard.has(key))n=(n+1+Math.floor(Math.random()*(options.length-1)))%options.length
+  heard.set(key,n);incident=time
+  say(options[n]+(useTouch?' · Menu → Repair yard':' · Y to restore'))
+ }
  function register(v){
   let {g,type}=v
   let id=fixtureId(type,g.position.x,g.position.z)
@@ -5038,16 +5060,22 @@ function buildImpacts(){
   flakes.instanceMatrix.needsUpdate=true
   if(n)flakes.instanceColor.needsUpdate=true
  }
- function debris(x,z,paint,amount,wood=false){
+ function debris(x,z,paint,amount,wood=false,dx=0,dz=0,power=1){
+  const y=projects.floorHeight(x,z)
   for(let j=0;j<amount;j++){
-   let m=B(j%3?paint:0x44382c,x+rand()-.5,.6+rand(),z+rand()-.5,.12+rand()*.6,.06+rand()*.23,.08+rand()*.16)
-   m.rotation.y=rand()*6
+   const length=(wood?.31:.13)+rand()*(wood?.84:.56),width=.08+rand()*(wood?.07:.29)
+   const m=B(j%3?paint:wood?0x714027:black,x+rand()-.5,y+.43+rand()*.7,z+rand()-.5,length,.04+rand()*.05,width)
+   m.rotation.set(0,rand()*6,0,'YXZ')
    if(wood)m.userData.debrisType='wood'
-   loose.push([m,rand()*10-5,3+rand()*4,rand()*10-5])
+   const kick=(.5+rand())*power*5,spread=1.2+power*3.4
+   const bit=[m,dx*kick+(2*rand()-1)*spread,1+rand()*5*power,dz*kick+(2*rand()-1)*spread]
+   bit.spin=(rand()-.5)*(9+power*18)
+   bit.tumble=(rand()-.5)*16
+   loose.push(bit)
   }
  }
- function bang(metal=false){
-  motor?.effect?.(metal?'crash':'thud',metal?.59:.42)
+ function bang(metal=false,gain=1){
+  motor?.effect?.(metal?'crash':'thud',(metal?.59:.42)*gain)
  }
  // Roll around the long axis. The projected box shifts sideways as the cab tips.
  function wreck(g,flip){
@@ -5065,6 +5093,52 @@ function buildImpacts(){
   d.t=0
   if(!thrust)speed*=-.18
  }
+ // Relative weights in tonnes for gameplay. A mower should feel very
+ // different from a loaded tractor when it meets a parked pickup.
+ const weights={zero:.47,garden:.82,rtv:.95,compact:1.6,truck:2.5,wheel:3,track:4.2,loader:5,tractor:6.5,excavator:8}
+ function weight(id){
+  return id===guestTractor?69.3:weights[machines[id]?.[5]]||3
+ }
+ // Closest point on the struck chassis. The normal points into the target.
+ // A deeply overlapping probe uses travel direction, e.g. after a reset.
+ function chassisHit(g,X,Z,sn,cs,w,l,dx,dz,dt,shift=0,d=null){
+  const u=X*cs-Z*sn-shift,v=X*sn+Z*cs
+  const a=T.MathUtils.clamp(u,-w,w),b=T.MathUtils.clamp(v,-l,l)
+  const x=(a-u)*cs+(b-v)*sn,z=(b-v)*cs-(a-u)*sn,r=Math.hypot(x,z)
+  const nx=r?x/r:dx,nz=r?z/r:dz
+  const approach=nx*dx+nz*dz,closing=Math.abs(speed)*approach
+  if(closing<=1e-6)return
+  const rx=a*cs+b*sn,rz=b*cs-a*sn,arm=rz*nx-rx*nz
+  // Account for a moving or rotating wreck before correcting the step.
+  const relative=d?closing-d.vx*nx-d.vz*nz-d.spin*arm:closing
+  if(relative<=0)return
+  // Undo only the inward part of this step. A graze can slide along a door.
+  const step=Math.min(relative,closing)*Math.min(.05,dt)
+  p.x-=step*nx;p.z-=step*nz
+  if(closing<1.7){
+   speed*=Math.max(0,1-approach*approach)
+   if(Math.abs(speed)<.01)speed=0
+   return
+  }
+  return {nx,nz,closing,relative,approach,x:g.position.x+rx+shift*cs,z:g.position.z+rz-shift*sn,
+   arm,inertia:(w*w+l*l)/3}
+ }
+ function collide(g,d,contact){
+  const {nx,nz,relative,approach,arm,inertia}=contact
+  // I/m for a rectangular chassis is (halfWidth²+halfLength²)/3.
+  const ratio=weight(g.userData.unit)/weight(idx)
+  const kick=1.14*relative/(1+ratio+arm*arm/inertia)
+  speed-=Math.sign(speed)*kick*ratio*approach
+  d.vx+=nx*kick;d.vz+=nz*kick
+  d.spin=T.MathUtils.clamp(d.spin+arm*kick/inertia,-4,4)
+  const side=nx*Math.cos(d.yaw)-nz*Math.sin(d.yaw)
+  if(!d.flip)d.sign=Math.sign(side)||1
+  d.flip ||= Math.abs(side*kick)>6.8
+  d.rock=Math.min(1,kick*.14)
+  d.side=Math.abs(side)
+  d.pitch=nx*Math.sin(d.yaw)+nz*Math.cos(d.yaw)
+  d.t=0
+ }
  function stepWreck(g,d,dt){
   const h=Math.min(dt,2-d.t),travel=(1-Math.exp(-2.4*h))/2.4
   d.t+=h
@@ -5075,10 +5149,11 @@ function buildImpacts(){
   d.vx*=drag;d.vz*=drag;d.spin*=drag
   const target=d.flip?d.sign*Math.PI/2:0
   d.roll+=(target-d.roll)*(1-Math.exp(-6*h))
-  const bounce=Math.sin(d.t*12)*Math.exp(-4*d.t)
-  const angle=d.roll+d.sign*bounce*.39
-  g.rotation.set(0,d.yaw,-angle,'YXZ')
-  g.position.set(d.x,d.ground+Math.abs(Math.sin(angle))*g.userData.hitBox[0]+Math.abs(bounce)*.42,d.z)
+  const bounce=Math.sin(d.t*12)*Math.exp(-4*d.t)*(d.rock??1)
+  const angle=d.roll+d.sign*bounce*.39*(d.side??1),pitch=(d.pitch||0)*bounce*.17
+  g.rotation.set(pitch,d.yaw,-angle,'YXZ')
+  const [w,l]=g.userData.hitBox
+  g.position.set(d.x,d.ground+Math.abs(Math.sin(angle))*w+Math.abs(Math.sin(pitch))*l+Math.abs(bounce)*.23,d.z)
  }
  const occupiedPickup=v=>v.g.userData.bryanTruck&&(v.onRounds||bryan.phase==='call')
  function machineContact(g,d,milling,dt,probes=null){
@@ -5130,14 +5205,15 @@ function buildImpacts(){
   // Only resist approaching motion so reversing away always works.
   if((x-shift*cs)*dx+(z+shift*sn)*dz>=0)return false
   const [r,length]=body.userData.hitBox||[1,kind==='tractor'?2.5:2]
-  if(touches(0,dir*Math.max(0,length-r),r)||touches(0,0,r)){
-   if(Math.abs(speed)>2&&d.t>.15){bang(true);shake=.2}
-   // Cancel this step into the wreck, including sustained throttle at a boundary.
-   const step=Math.abs(speed)*Math.min(dt,.05)
-   p.x-=dx*step;p.z-=dz*step
+  const reach=dir*Math.max(0,length-r)
+  const nose=touches(0,reach,r)
+  if(nose||touches(0,0,r)){
+   const contact=chassisHit(g,x+(nose?s*reach:0),z+(nose?c*reach:0),sn,cs,width,l,dx,dz,dt,shift,d)
+   if(!contact)return false
+   if(contact.relative>2&&d.t>.15){bang(true);shake=.2}
    // Bay 2 can have righted and driven the unit since its last collision.
    if(d.t>=2&&!roll)Object.assign(d,wreck(g,false))
-   launch(d,dx,dz)
+   collide(g,d,contact)
   }
   return false
  }
@@ -5150,7 +5226,7 @@ function buildImpacts(){
   const dir=-Math.sign(speed)
   launch(car.crash,dir*Math.sin(player.rotation.y),dir*Math.cos(player.rotation.y))
  }
- function hit(v,dx,dz,mulch,toolStrike=false,normalSpeed=0,fromBlast=false){
+ function hit(v,dx,dz,mulch,{toolStrike=false,normalSpeed=0,fromBlast=false,contact}={}){
   if(v===angel||damaged.has(v)||!v.g.visible)return
   const dispatch=!mulch&&(!shreddable.has(v.type)||v.type==='fence')&&v.g.userData.unit!==guestTractor
   if(dispatch)service.noise(v.g.position,v.type)
@@ -5184,16 +5260,29 @@ function buildImpacts(){
    dx=sign*Math.sin(yaw);dz=sign*Math.cos(yaw);force=.62
   }
   let state={dx,dz,force,t:0,tilt:0,omega:1.1+force*.48,height:0,vy:2+force*.45,travel:0,vx:force*1.65,mulch,flip:force>3.6||mulch||type==='dumpster'}
-  if(v.g.userData.unit!=null){
+  const machine=v.g.userData.unit!=null
+  const power=Math.min(1,(contact?.closing||normalSpeed||toolStrike.kick||(fromBlast?18:Math.abs(speed)))/16)
+  if(machine){
    state=wreck(v.g,false)
-   launch(state,dx,dz,toolStrike.kick)
+   if(contact)collide(v.g,state,contact)
+   else launch(state,dx,dz,toolStrike.kick)
   }
-  damaged.set(v,state);shake=Math.max(shake,wood?.17:.25);bang(!wood)
-  if(!mulch)debris(v.g.position.x,v.g.position.z,wood?0xb59763:0x737b7c,wood?9:13,type==='tree'||type==='fence'&&!v.wire)
+  const timber=wood&&!v.wire
+  damaged.set(v,state)
+  shake=Math.max(shake,(timber?.22:.37)*(.24+.76*power))
+  bang(!timber,.36+.64*power)
+  if(!mulch){
+   const q=contact||v.g.position
+   const paint=timber?0xb59763:machine&&v.g.userData.unit<13?orange:steel
+   debris(q.x,q.z,paint,2+Math.round((timber?8:12)*power),timber,dx,dz,power)
+   if(power>.42){
+    const point=axis.set(q.x,projects.floorHeight(q.x,q.z)+.22,q.z)
+    for(const side of [-1,1])demolition.puff(point,dx*2+side*dz*2,dz*2-side*dx*2,.9+power)
+   }
+  }
   if(type==='pole')say('Line down · Y to restore')
-  else if(!wood)say(type==='dumpster'?'Bin tipped · Y to restore':'Sales would like a word.   Y to restore')
-  else if(type==='tree')say(mulch?'Tree mulched':'Timber!   Y to restore')
-  else say('Fence down · Y to restore')
+  else if(type==='tree'&&mulch)say('Tree mulched')
+  else crashLine(wood||type==='dumpster'?type:machine&&state.flip?'rollover':'stock')
  }
  // Forestry removes one standing tree. Reuse the existing stump and save
  // entry, but let the shear create the single recoverable section of wood.
@@ -5507,7 +5596,7 @@ function buildImpacts(){
     if(dx*(q.x-center.x)+dz*(q.z-center.z)<-.25)continue
     launch(d,dx,dz,kick)
     bang(true);shake=Math.max(shake,.13)
-   }else hit(v,dx,dz,false,contact)
+   }else hit(v,dx,dz,false,{toolStrike:contact})
   }
   if(id!==3){
    function bump(g){
@@ -5611,7 +5700,7 @@ function buildImpacts(){
      let X=x+c*offset+s*l,Z=z-s*offset+c*l
      let dx=Math.max(0,Math.abs(X*cs-Z*sn)-bounds[0]),dz=Math.max(0,Math.abs(X*sn+Z*cs)-bounds[1])
      if(dx*dx+dz*dz<r*r){
-      if(ram&&wall)hit(v,-s,-c,false,true)
+      if(ram&&wall)hit(v,-s,-c,false,{toolStrike:true})
       else if(wall&&demolition.owns(v)){
        // Project travel onto the short axis of the panel, or the nearest
        // face of a solid shed. Allow backing out of an overlapping probe.
@@ -5621,7 +5710,7 @@ function buildImpacts(){
        const offsetFromWall=side?x*cs-z*sn:x*sn+z*cs
        if(offsetFromWall*normal*speed<=1e-8)continue
        const closing=Math.abs(normal*speed)
-       if(demolition.panelForce(closing))hit(v,s*forward,c*forward,false,false,closing)
+       if(demolition.panelForce(closing))hit(v,s*forward,c*forward,false,{normalSpeed:closing})
        if(!damaged.has(v)&&v.g.visible){
         // Cancel the inward step, retaining the ability to steer away.
         p.x+=s*speed*dt;p.z+=c*speed*dt
@@ -5632,6 +5721,9 @@ function buildImpacts(){
       }else if(milling){
        damaged.set(v,{mulch:true,t:2});v.g.visible=false
        shred(hx,hz,v.wire?steel:0xe6b275)
+      }else if(machine){
+       const contact=chassisHit(v.g,X,Z,sn,cs,bounds[0],bounds[1],s*forward,c*forward,dt)
+       if(contact)hit(v,contact.nx,contact.nz,false,{contact})
       }else if(Math.abs(speed)>.35||l< -2)hit(v,s*forward,c*forward,false)
       break
      }
@@ -5683,7 +5775,7 @@ function buildImpacts(){
     damaged.set(v,{t:2,mulch:true});v.g.visible=false
     continue
    }
-   hit(v,dx/r,dz/r,false,false,0,true)
+   hit(v,dx/r,dz/r,false,{fromBlast:true})
    const d=damaged.get(v)
    if(d?.roll!=null){
     d.vx=dx/r*10;d.vz=dz/r*10;d.flip=true;d.spin=2.7;d.sign=dx>0?1:-1
@@ -5887,13 +5979,32 @@ function scatterUpdate(dt){
  for(let j=loose.length-1;j>=0;j--){
   const bit=loose[j],m=bit[0]
   if(bit.rest)continue
-  bit[2]-=18*dt
-  m.position.x+=bit[1]*dt;m.position.y+=bit[2]*dt;m.position.z+=bit[3]*dt
-  m.rotation.z+=dt*6
+  m.position.x+=bit[1]*dt;m.position.y+=(bit[2]-4.905*dt)*dt;m.position.z+=bit[3]*dt
+  bit[2]-=9.81*dt
   if(bit.spark&&(bit.life-=dt)<=0){m.removeFromParent();loose.splice(j,1);continue}
-  if(m.position.y<.11){
-   m.position.y=.11;bit[2]*=-.31;bit[1]*=.58;bit[3]*=.58
-   if(bit[2]<.64)bit.rest=true
+  if(bit.spin!=null){
+   const q=m.position,a=m.rotation,s=m.scale
+   a.z+=bit.spin*dt;a.x+=bit.tumble*dt;a.y+=bit.spin*.31*dt
+   // Project the rotating box onto the ground normal, so long splinters
+   // bounce from their tips and settle on the broad face.
+   const ground=projects.floorHeight(q.x,q.z)+.012
+   const support=(Math.abs(Math.cos(a.x))*(s.x*Math.abs(Math.sin(a.z))+s.y*Math.abs(Math.cos(a.z)))+
+    s.z*Math.abs(Math.sin(a.x)))*.5
+   if(q.y>ground+support)continue
+   q.y=ground+support
+   if(bit[2]>0)continue
+   const wood=m.userData.debrisType==='wood'
+   bit[2]*=wood?-.24:-.33;bit[1]*=.59;bit[3]*=.59
+   bit.spin*=-.44;bit.tumble*=.36
+   if(bit[2]<.64){
+    a.x=a.z=0;q.y=ground+s.y*.5;bit.rest=true
+   }
+  }else{
+   m.rotation.z+=dt*6
+   if(m.position.y<.11){
+    m.position.y=.11;bit[2]*=-.31;bit[1]*=.58;bit[3]*=.58
+    if(bit[2]<.64)bit.rest=true
+   }
   }
  }
  while(loose.length>180)loose.shift()[0].removeFromParent()
@@ -6023,12 +6134,29 @@ function cropCircle(cx,cz,radius,green){
   }
   blades.count=count;blades.instanceMatrix.needsUpdate=true
  }
- // A reusable pool keeps clippings cheap and makes the working edge visible.
- const clippings=new T.InstancedMesh(box,new T.MeshBasicMaterial({color:green?0x90ac43:0xfbd575}),180)
- clippings.frustumCulled=false;S.add(clippings)
- const chaff=[];let chaffIndex=0
- function toss(x,z,s,c){
-  for(let i=0;i<4;i++)chaff[chaffIndex++%180]={x,z,age:0,dx:s*2+rand()*3-1.5,dz:c*2+rand()*3-1.5,h:rand()*2+1}
+ // Both implements share one bounded draw. Each tuft starts on a real
+ // half-metre cell, so an empty pass throws nothing.
+ const limit=448,clippings=new T.InstancedMesh(box,new T.MeshBasicMaterial(),limit)
+ const tones=(green?[0x90ac43,0xbacc58,0x799f39]:[0xfbd575,0xe3b03d,0xffecaa]).map(c=>new T.Color(c))
+ for(let i=0;i<limit;i++)clippings.setColorAt(i,tones[i%tones.length])
+ clippings.name=green?'West hay in motion':'East hay in motion'
+ clippings.count=0;clippings.frustumCulled=false;S.add(clippings)
+ const chaff=[];let chaffIndex=0,seed=41
+ const variation=()=>((seed=seed*16807%2147483647)/2147483647)
+ function toss(x,z,s,c,rake,across){
+  for(let i=0;i<4;i++){
+   const stem=chaff[chaffIndex++%limit]??={}
+   stem.x=x;stem.z=z;stem.age=0;stem.rake=rake
+   stem.duration=.32+variation()*.17
+   stem.h=(rake?.23:.14)+variation()*.34
+   // The two rotors sweep in opposite directions around their front
+   // arcs and let go near the centre. A mower throws stems out behind.
+   const side=rake?-across+variation()*.68-.34:variation()*1.4-.7
+   const back=rake?variation()*.5-.25:.65+variation()*.82
+   stem.dx=side*c+back*s;stem.dz=back*c-side*s
+   const bow=rake?Math.abs(side)*.32:0
+   stem.bx=-s*bow;stem.bz=-c*bow
+  }
  }
  function update(dt){
   wind.value=time*1.6
@@ -6048,17 +6176,20 @@ function cropCircle(cx,cz,radius,green){
   updateBlades()
   let count=0
   for(let item of chaff){
-   let t=item.age+=dt;if(t>.62)continue
-   let y=.38+t*item.h-6*t*t;if(y<.05)continue
-   cursor.position.set(item.x+t*item.dx,y,item.z+t*item.dz);cursor.rotation.set(t*12,item.x,t*7);cursor.scale.set(.028,.027,.18)
+   if(item.age>=item.duration)continue
+   const t=(item.age+=dt)/item.duration;if(t>=1)continue
+   const arc=4*t*(1-t),y=(item.rake?.12+t*.16:.34-.27*t)+arc*item.h
+   cursor.position.set(item.x+t*item.dx+arc*item.bx,y,item.z+t*item.dz+arc*item.bz)
+   cursor.rotation.set(t*3,item.x+t*4,t*5);cursor.scale.set(.031,.027,item.rake?.34:.23)
    cursor.updateMatrix();clippings.setMatrixAt(count++,cursor.matrix)
   }
   cursor.scale.setScalar(1);cursor.rotation.set(0,0,0)
-  clippings.count=count;clippings.instanceMatrix.needsUpdate=true
+  clippings.count=count;if(count)clippings.instanceMatrix.needsUpdate=true
  }
  function sweep(x,z,a,width,rake,ai=false,condition=false){
   if(rake&&!green&&farmRoad.contains(x,z))return 0
   let s=Math.sin(a),c=Math.cos(a),qty=0
+  const nearby=!ai||(x-C.position.x)**2+(z-C.position.z)**2<45**2
   const reach=width+.58,half=ai?.39:Math.max(.39,Math.abs(speed)*.035+.18)
   for(let v=Math.max(0,Math.floor((z-minZ-reach)*2));v<=Math.min(size-1,Math.floor((z-minZ+reach)*2));v++)
   for(let u=Math.max(0,Math.floor((x-minX-reach)*2));u<=Math.min(size-1,Math.floor((x-minX+reach)*2));u++){
@@ -6078,7 +6209,8 @@ function cropCircle(cx,cz,radius,green){
      pixels[i]=green?rgb(113+h-pile*42,136+h-pile*19,52+h-pile*26):rgb(88+h+pile*65,104+h+pile*19,42+h-pile*7)
     }
    }
-   if(!rake){schedule(i);left--;if(!ai){toss(X,Z,s,c);lastCut=time}}
+   if(!rake){schedule(i);left--;if(!ai)lastCut=time}
+   if(nearby&&(rake||!condition))toss(X,Z,s,c,rake,dx*c-dz*s)
    qty+=1/16
   }
   if(qty&&!ai){
@@ -6089,6 +6221,7 @@ function cropCircle(cx,cz,radius,green){
   return qty
  }
  function reset(){
+  chaff.length=chaffIndex=clippings.count=0
   states.fill(0);visual.fill(0);deadlines.fill(0);pixels.set(colour);left=area;regrowth.clear();dirty=true;lastCut=lastWork=-5
  }
  function save(){
@@ -6160,7 +6293,7 @@ function cropCircle(cx,cz,radius,green){
   const best=options.reduce((a,b)=>b.count>a.count?b:a)
   return {x:best.x,forecast:Math.round(best.count/4)}
  }
- return {planM8,mowerLane,nextStrip,update,sweep,load,save,reset,map,percentage:()=>Math.round(left/area*100),status:()=>time-lastWork<.55?feedback:'',cutting:()=>time-lastCut<.24}
+ return {planM8,mowerLane,nextStrip,update,sweep,load,save,reset,map,fibre:noise,percentage:()=>Math.round(left/area*100),status:()=>time-lastWork<.55?feedback:'',cutting:()=>time-lastCut<.24}
 }
 
 </script><script>
@@ -6169,16 +6302,55 @@ function autoReady(){
  queued=name===tripleTool?!tool.userData.pass.transport:!!name&&(name===squareTool||/mower|mower deck|^RA |^BV /i.test(name))
 }
 function restoreYard(){
+ chassis.reset();horns.reset()
  unload();impacts.reset();west.shed.load();save();say('Yard restored · Pivot repaired')
 }
-function windrow(x,z,a){
- let r=group()
- r.position.set(x,.09,z);r.rotation.y=a
- const top=part(round,0xd9a64b,0,.12,0,1.04,1.98,.68,r)
- top.rotation.x=Math.PI/2
- top.castShadow=true
- B(0xf2cd78,0,.39,0,.48,.12,1.87,r)
- return r
+// One shared mesh per profile, including loose stalks at the shoulders.
+// Use a local seed so dressing a saved row never advances the farm's RNG.
+function windrowProfile(seed){
+ const positions=[],colours=[],uv=[],faces=[]
+ const random=()=>((seed=seed*16807%2147483647)/2147483647)
+ function vertex(x,y,z,shade){
+  positions.push(x,y,z);colours.push(shade,shade,shade)
+  uv.push(.5+x*.75,.5+z*.45)
+ }
+ for(let i=0;i<=6;i++)for(let j=0;j<=8;j++){
+  const a=j*Math.PI/8,y=Math.sin(a),edge=i===0||i===6
+  vertex(.59*Math.cos(a)+.1*(random()-.5),y*(edge?.06:.39+random()*.1),i*.33-.99,
+   (.45+.55*y)*(.76+.24*random()))
+  const n=i*9+j
+  if(i&&j)faces.push(n-10,n,n-1,n-10,n-9,n)
+ }
+ for(let i=0;i<96;i++){
+  const a=random()*Math.PI,x=.58*Math.cos(a),y=.43*Math.sin(a),z=random()*1.82-.91
+  const shade=.58+.7*random(),n=positions.length/3
+  vertex(x-.021,y,z-.14,shade);vertex(x+.021,y,z-.14,shade)
+  vertex(x+.29*(random()-.5),y+.05+random()*.08,z+.12,shade*1.25)
+  faces.push(n,n+2,n+1)
+ }
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ geometry.setAttribute('color',new T.Float32BufferAttribute(colours,3))
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geometry.setIndex(faces);geometry.computeVertexNormals()
+ return geometry
+}
+function sizeWindrow(m,qty){
+ // Cross-section follows the area gathered. A thin missed edge makes
+ // a smaller row than the same distance through a full cut.
+ const size=Math.sqrt(T.MathUtils.clamp(qty/2,.08,1.35))
+ m.scale.set(.45+.55*size,size,1)
+}
+function windrow(x,z,a,qty=2){
+ const variants=windrow.variants??=[windrowProfile(71),windrowProfile(513),windrowProfile(731)]
+ // Reuse the field's existing straw grain, once per two-metre strip.
+ const materials=windrow.materials??=[0xe1b553,0x9caf44].map(color=>
+  new T.MeshStandardMaterial({color,map:field.fibre,vertexColors:true,side:T.DoubleSide,roughness:1}))
+ const m=new T.Mesh(variants[Math.abs(Math.floor(x*11+z*7))%variants.length],materials[Number(x< -120)])
+ m.name='Raked hay';m.position.set(x,.048,z);m.rotation.y=a
+ m.castShadow=m.receiveShadow=true
+ sizeWindrow(m,qty);S.add(m)
+ return m
 }
 function refreshDrive(){
  let working=field.status(),mowing=/mower|mower deck/i.test(name||'')
@@ -6194,6 +6366,8 @@ function refreshDrive(){
  readout.classList.toggle('live',!!working||active)
  el('monitorTitle').textContent=body?.linkage?'Bucket · '+Math.round(body.linkage.load/24*100)+'%':name||'No attachment'
  el('monitorStatus').textContent=state.toUpperCase()
+ if(!walking&&roadVehicle()&&!tool)chassis.monitor()
+ if(!walking&&roadVehicle()&&!useTouch)hint='X brake · N horn'+(kind==='rtv'&&!drivingAngel?' · B bed':'')+(tool?' · Space plow':body.freight?' · Space unload':'')
  el('monitorHelp').textContent=hint
  el('monitorUnits').textContent=mowing?Math.round(harvest*4).toLocaleString()+' m² cut':name?.startsWith('RA')?Math.round(raked*4).toLocaleString()+' m² raked':name?.startsWith('BV')?(baleSeconds*fill/baleCapacity).toFixed(1)+' / 4.0 s  ·  '+Math.floor(fill/baleCapacity*100)+'% full':name==='Mulcher'?trees+' trees':/Snow|Bucket|V-plow/.test(name)?winter.percent()+'% cleared':''
  if(!walking&&name===tripleTool)tripleMonitor()
@@ -6919,13 +7093,27 @@ function buildBaler(a){
  }
  badge(gate,'Kubota   BV',0,-.89,1.24,1.35)
  wheel(0,.42,-1.09,.49,2.12,a,black)
- for(let j=-8;j<=8;j++)B(steel,j*.12,.32,-1.32,.026,.26,.08,a)
+ // The bottom teeth skim the stubble, then lift hay up the front face.
+ const pickup=group(a)
+ pickup.name='BV pickup reel';pickup.position.set(0,.42,-1.09)
+ for(let i=0;i<5;i++){
+  const angle=i*2*Math.PI/5,c=Math.cos(angle),s=Math.sin(angle)
+  B(orange,0,.25*c,.25*s,2.03,.045,.055,pickup).rotation.x=angle
+  for(let j=-8;j<=8;j++)B(steel,j*.12,.30*c,.30*s,.026,.14,.035,pickup).rotation.x=angle
+ }
+ batchDetails(pickup)
  batchDetails(gate)
- a.gate=gate
+ a.gate=gate;a.pickup=pickup
  return a
 }
-const openGates=new Map()
+const openGates=new Map(),feedingRows=new Set()
 function closeGates(dt){
+ // A stopped, raised or detached pickup lets the unfinished strip settle.
+ for(const r of feedingRows){
+  sizeWindrow(r.m,r.qty)
+  r.m.position.set(r.x,.048,r.z)
+ }
+ feedingRows.clear()
  for(const [gate,age] of openGates){
   const t=age+dt
   gate.rotation.x=-1.54*(1-T.MathUtils.smoothstep(t,.36,.92))
@@ -6938,7 +7126,7 @@ function roundCount(){
  for(const g of stock)if(!g.starter)n++
  return n
 }
-function collectWindrow(x,z,a){
+function collectWindrow(x,z,a,mouth=0){
  const s=Math.sin(a),c=Math.cos(a)
  let feeding=false
  // A windrow mesh represents a short strip. Keep feeding between its centre
@@ -6950,11 +7138,23 @@ function collectWindrow(x,z,a){
   if(along< -1.18||along>1.18)continue
   if(r.qty>0)feeding=true
   if(along>=.56){r.m.removeFromParent();rows.splice(j,1)}
+  else{
+   // Draw the loose strip into the mouth instead of popping it out of
+   // existence. Its saved centre and the pickup envelope stay fixed.
+   const pulled=T.MathUtils.smoothstep(along,-1.18,.56)
+   sizeWindrow(r.m,r.qty)
+   r.m.scale.z=1-.92*pulled
+   r.m.scale.y*=1-.65*pulled
+   r.m.position.set(r.x-(dx+mouth*s)*pulled,.048+.52*pulled,r.z-(dz+mouth*c)*pulled)
+   feedingRows.add(r)
+  }
  }
  return feeding
 }
 function balePass(model,load,x,z,a,dt,contract=null){
- if(!(dt>0)||(!contract&&roundCount()>=haulers.capacity)||!collectWindrow(x,z,a))return load
+ if(!(dt>0)||(!contract&&roundCount()>=haulers.capacity))return load
+ if(model.pickup)model.pickup.rotation.x+=dt*10
+ if(!collectWindrow(x,z,a,1.09))return load
  const s=Math.sin(a),c=Math.cos(a)
  load+=dt*baleCapacity/baleSeconds
  const gate=model.gate
@@ -7086,9 +7286,11 @@ function addRow(x,z,a,qty){
  // Two rakes can alternate in the same frame.
  for(let i=rows.length-1;i>=0&&i>=rows.length-3;i--){
   const last=rows[i]
-  if(last.qty&&Math.hypot(x-last.x,z-last.z)<1.2){last.qty+=qty;return}
+  if(last.qty&&Math.hypot(x-last.x,z-last.z)<1.2){
+   last.qty+=qty;sizeWindrow(last.m,last.qty);return
+  }
  }
- rows.push({x,z,m:windrow(x,z,a),qty})
+ rows.push({x,z,m:windrow(x,z,a,qty),qty})
 }
 
 </script><script>
@@ -8145,6 +8347,7 @@ function leaveSeat(){
   if(spot)break
  }
  if(!spot)return say('Move to a clear area to exit')
+ chassis.leave()
  duel.stop()
  if(body?.linkage?.nox)projects.releaseNox(body.linkage)
  if(drivingAngel){
@@ -8653,7 +8856,7 @@ function roadWheel(parent,x,y,z,r,width,front,hub,reverse=false){
  return spin
 }
 const runningGear=new WeakMap()
-function rollVehicle(root,distance,steer=0,turn=0){
+function rollVehicle(root,distance,steer=0,turn=0,rack=null){
  if(!root)return
  let gear=runningGear.get(root)
  if(!gear){
@@ -8681,6 +8884,13 @@ function rollVehicle(root,distance,steer=0,turn=0){
     m.rotation.y=Math.atan2(lateral,travel)
     m.children[0].rotation.x-=Math.hypot(travel,lateral)/radius
    }
+   continue
+  }
+  if(front&&rack){
+   // Steer both front wheels around the same instantaneous turn centre.
+   const {wheelbase,curvature}=rack
+   m.rotation.y=Math.atan2(wheelbase*curvature,1+dir*m.position.x*curvature)
+   m.children[0].rotation.x-=Math.sign(travel)*Math.hypot(travel,turn*wheelbase/scale)/radius
    continue
   }
   if(front)m.rotation.y=steer*.46
@@ -17069,6 +17279,13 @@ function makeBale(x,z,a,wrapped=false,westSize=x< -150,guest=false){
   const t=i*Math.PI*2/13
   B(i%2?0xc18a3e:0xe7b760,0,Math.cos(t),Math.sin(t),2.24,.014,.027,drum).rotation.x=t
  }
+ // Broken spiral on the cut ends makes the direction of roll visible.
+ for(let i=0;i<21;i++){
+  const t=i*.48,r=.12+.036*i
+  for(const side of [-1,1]){
+   B(i%3?0xeac071:0xba8136,side*1.14,r*Math.cos(t),r*Math.sin(t),.015,.045,r*.47,drum).rotation.x=t-.036/(r*.48)
+  }
+ }
  batchDetails(drum)
  drum.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true})
  const radius=westSize?.75:1,half=westSize?.6:1.125
@@ -17078,7 +17295,7 @@ function makeBale(x,z,a,wrapped=false,westSize=x< -150,guest=false){
  if(wrapped){
   plastic(g);hub.rotation.z=g.motion.tilt=-Math.PI/2;hub.position.y=half
  }
- g.position.set(x,projects.height(x,z),z);g.rotation.y=a;g.guest=guest;if(!guest)stock.push(g)
+ g.position.set(x,projects.floorHeight(x,z),z);g.rotation.y=a;g.guest=guest;if(!guest)stock.push(g)
  return g
 }
 function retireBale(g){
@@ -17088,19 +17305,27 @@ function retireBale(g){
   if(m.isInstancedMesh){m.dispose();m.material.dispose()}
  })
 }
+// Approximate equal-density rolls by volume. A small West roll is about
+// 120 kg, and a hand bale should give way to either size of round bale.
+function baleMass(b){
+ return b.square?25:400*b.half/1.125*b.radius*b.radius
+}
+function kickBale(g,nx,nz,impulse){
+ const b=g.motion
+ b.vx+=nx*impulse;b.vz+=nz*impulse
+ if(!b.square)b.spin-=impulse*.45*(nx*Math.cos(g.rotation.y)-nz*Math.sin(g.rotation.y))
+ if(impulse>5)b.vy=Math.max(b.vy,Math.min(2,impulse*.13))
+}
 function strikeBale(g,nx,nz,depth,velocity){
  const b=g.motion
  g.position.x+=nx*depth;g.position.z+=nz*depth
  const closing=velocity-b.vx*nx-b.vz*nz
- if(closing<=0)return
- const impulse=closing*1.08
- b.vx+=nx*impulse;b.vz+=nz*impulse
- if(!b.square)b.spin-=impulse*.45*(nx*Math.cos(g.rotation.y)-nz*Math.sin(g.rotation.y))
- if(closing>5)b.vy=Math.min(2,closing*.13)
+ if(closing>0)kickBale(g,nx,nz,closing*1.08)
 }
 // Closest point on the vehicle footprint, including the case where the
 // vehicle spawns on top of a saved bale.
 function pushBale(g){
+ if(g.position.y>p.y+(kind==='tractor'?3:2)||p.y>g.position.y+2*g.motion.hub.position.y)return
  const a=player.rotation.y,s=Math.sin(a),c=Math.cos(a)
  const [w,d]=body.userData.hitBox||(kind==='tractor'?[1.55,2.2]:[1.2,1.65])
  const dx=g.position.x-p.x,dz=g.position.z-p.z
@@ -17115,11 +17340,82 @@ function pushBale(g){
  }else{u/=dist;v/=dist}
  const nx=u*c+v*s,nz=v*c-u*s,approach=-speed*v
  const closing=approach-g.motion.vx*nx-g.motion.vz*nz
- strikeBale(g,nx,nz,reach-dist,approach)
- // A roughly 400 kg bale takes more momentum out of a utility vehicle.
+ g.position.x+=nx*(reach-dist);g.position.z+=nz*(reach-dist)
+ if(closing<=0)return
+ // Tyres resist lateral motion. Only the forward component of the impulse
+ // slows the vehicle, and a full roll slows a utility vehicle most.
  const mass=kind==='rtv'||kind==='zero'?900:kind==='tractor'?6500:3200
- const weight=g.motion.square?25:400
- if(approach>0&&closing>0)speed+=Math.min(approach,closing)*v*weight/(weight+mass)
+ const ratio=baleMass(g.motion)/mass
+ const impulse=1.08*closing/(1+(approach>0?ratio*v*v:0))
+ kickBale(g,nx,nz,impulse)
+ if(approach>0)speed+=v*Math.min(impulse*ratio,approach)
+}
+// The roller chutes eject the two rectangular bales side by side. Use
+// their actual width there and full length when they meet end to end.
+function baleReach(g,nx,nz){
+ const b=g.motion
+ if(!b.square)return b.radius+.1
+ const c=Math.cos(g.rotation.y),s=Math.sin(g.rotation.y)
+ return Math.min(b.half/Math.abs(nx*c-nz*s),.595/Math.abs(nx*s+nz*c))
+}
+function collideBales(g,other){
+ const q=g.position,r=other.position,b=g.motion,o=other.motion
+ if(q.y>=r.y+2*o.hub.position.y||r.y>=q.y+2*b.hub.position.y)return
+ const dx=q.x-r.x,dz=q.z-r.z,len=Math.hypot(dx,dz)
+ if(len>2.2)return
+ const nx=len?dx/len:1,nz=len?dz/len:0
+ const depth=baleReach(g,nx,nz)+baleReach(other,-nx,-nz)-len
+ if(depth<=0)return
+ const m=baleMass(b),n=baleMass(o),share=n/(m+n)
+ q.x+=nx*depth*share;q.z+=nz*depth*share
+ r.x-=nx*depth*(1-share);r.z-=nz*depth*(1-share)
+ const closing=(o.vx-b.vx)*nx+(o.vz-b.vz)*nz
+ if(closing<=0)return
+ kickBale(g,nx,nz,closing*1.12*share)
+ kickBale(other,-nx,-nz,closing*1.12*(1-share))
+}
+// Static resistance holds on mild grades. An upright bale slides on its
+// flat end, whereas a cylinder on its side can roll down a shallow bank.
+function baleGroundSpeed(v,grade,rolling,dt){
+ const resistance=rolling?.035:.34
+ const gravity=9.81/(1+grade*grade)
+ v-=gravity*grade*dt*(rolling?2/3:1)
+ return Math.sign(v)*Math.max(0,Math.abs(v)-gravity*resistance*dt)*Math.exp((rolling?-.75:-2.8)*dt)
+}
+function moveBale(g,dt){
+ const q=g.position,b=g.motion,s=Math.sin(g.rotation.y),c=Math.cos(g.rotation.y)
+ const roll=b.vx*s+b.vz*c,slide=b.vx*c-b.vz*s
+ const floor=projects.floorHeight
+ const grounded=b.vy===0&&q.y<=floor(q.x,q.z)+.001
+ q.x+=b.vx*dt;q.z+=b.vz*dt
+ const ground=floor(q.x,q.z)
+ // Follow a continuous descent, but fall freely off a ledge or loader.
+ if(!grounded||q.y-ground>.03+.8*Math.hypot(roll,slide)*dt){
+  q.y+=(b.vy-4.905*dt)*dt;b.vy-=9.81*dt
+ }else q.y=ground
+ let bank=0
+ const rolling=!b.square&&Math.abs(b.tilt)<.84
+ if(q.y<=ground){
+  q.y=ground
+  b.vy=b.vy< -2?-b.vy*(b.square?.12:.2):0
+  const d=b.square?.55:b.radius
+  const along=(floor(q.x+s*d,q.z+c*d)-floor(q.x-s*d,q.z-c*d))/(2*d)
+  const across=(floor(q.x+c*d,q.z-s*d)-floor(q.x-c*d,q.z+s*d))/(2*d)
+  const r=baleGroundSpeed(roll,along,rolling,dt),f=baleGroundSpeed(slide,across,false,dt)
+  b.vx=r*s+f*c;b.vz=r*c-f*s
+  bank=Math.atan(across)
+ }
+ if(b.square){
+  // Pitch the nose off the chute, then settle flat on the strings.
+  g.rotation.x=Math.min(g.rotation.x,Math.max(0,q.y-ground)/.595)
+ }else if(rolling)b.drum.rotation.x+=roll*dt/b.radius
+ // Once the centre of mass crosses the rim, settle on the flat end.
+ const end=Math.PI/2,rest=Math.abs(b.tilt)>.84?Math.sign(b.tilt)*end:0
+ b.spin-=((b.tilt-rest)*30+b.spin*5)*dt
+ b.tilt=T.MathUtils.clamp(b.tilt+dt*b.spin,-end,end)
+ if(Math.abs(b.tilt)===end)b.spin=0
+ b.hub.rotation.z=b.tilt+bank
+ b.hub.position.y=(b.radius*Math.cos(b.tilt)+b.half*Math.abs(Math.sin(b.tilt)))/Math.cos(bank)
 }
 function updateBales(dt,contract=[]){
  if(!stock.length&&!playerSquares.length&&!contract.length)return
@@ -17127,22 +17423,8 @@ function updateBales(dt,contract=[]){
  const bins=new Map()
  for(const g of loose){
   if(g.parent!==S)continue
-  const q=g.position,b=g.motion,s=Math.sin(g.rotation.y),c=Math.cos(g.rotation.y)
-  const roll=b.vx*s+b.vz*c,slide=b.vx*c-b.vz*s
-  if(!b.square)b.drum.rotation.x+=roll*dt/b.radius
-  q.x+=b.vx*dt;q.z+=b.vz*dt
-  const r=roll*Math.exp((b.square?-4:-1.35)*dt),f=slide*Math.exp(-4*dt)
-  b.vx=r*s+f*c;b.vz=r*c-f*s
-  // Once the centre of mass crosses the rim, settle on the flat end.
-  const end=Math.PI/2,rest=Math.abs(b.tilt)>.84?Math.sign(b.tilt)*end:0
-  b.spin-=((b.tilt-rest)*30+b.spin*5)*dt
-  b.tilt=T.MathUtils.clamp(b.tilt+dt*b.spin,-end,end)
-  if(Math.abs(b.tilt)===end)b.spin=0
-  b.hub.rotation.z=b.tilt
-  b.hub.position.y=b.radius*Math.cos(b.tilt)+b.half*Math.abs(Math.sin(b.tilt))
-  b.vy-=9.81*dt;q.y+=b.vy*dt
-  const ground=projects.floorHeight(q.x,q.z)
-  if(q.y<=ground){q.y=ground;b.vy=b.vy< -2?-b.vy*.18:0}
+  const q=g.position,b=g.motion
+  moveBale(g,dt)
   if(!walking)pushBale(g)
   else if(p.y<q.y+(b.square?.54:1.8)){
    const dx=q.x-p.x,dz=q.z-p.z,distance=Math.hypot(dx,dz)
@@ -17153,15 +17435,7 @@ function updateBales(dt,contract=[]){
   for(let i=X-1;i<=X+1;i++)for(let j=Z-1;j<=Z+1;j++){
    const near=bins.get(i+4096*j)
    if(!near)continue
-   for(const other of near){
-    const dx=q.x-other.position.x,dz=q.z-other.position.z,len=Math.hypot(dx,dz)
-    const gap=b.radius+other.motion.radius+.2
-    if(len>=gap||Math.abs(q.y-other.position.y)>2)continue
-    const nx=len?dx/len:1,nz=len?dz/len:0,o=other.motion
-    const mean=((b.vx+o.vx)*nx+(b.vz+o.vz)*nz)/2
-    strikeBale(g,nx,nz,(gap-len)/2,mean)
-    strikeBale(other,-nx,-nz,(gap-len)/2,-mean)
-   }
+   for(const other of near)collideBales(g,other)
   }
   const key=X+4096*Z
   if(!bins.has(key))bins.set(key,[])
@@ -17251,7 +17525,8 @@ function makeWrapper(x,z){
   bale.position.x=tip*2.78
   bale.motion.hub.rotation.z=-tip*(Math.PI/2-.47)
   if(tip===1){
-   S.attach(bale);bale.rotation.set(0,0,0);bale.position.y=0
+   S.attach(bale);bale.rotation.set(0,0,0)
+   bale.position.y=projects.floorHeight(bale.position.x,bale.position.z)
    bale.motion.tilt=bale.motion.hub.rotation.z=-Math.PI/2
    bale.motion.hub.position.y=bale.motion.half
    bale=null;film.visible=false;if(!base.automatic)chime()
@@ -17305,7 +17580,11 @@ function baleStation(){
   if(!g)return
   body.freight=null
   if(wrap(g))return
-  S.attach(g);g.position.copy(player.localToWorld(new T.Vector3(0,0,4.6)))
+  // Clear the tailgate at bed height, inheriting the truck's motion.
+  const a=player.rotation.y
+  S.attach(g);g.position.copy(player.localToWorld(new T.Vector3(0,1.4,4.6)))
+  g.rotation.set(0,a,0)
+  g.motion.vx=-speed*Math.sin(a);g.motion.vz=-speed*Math.cos(a);g.motion.vy=0
   say('Bale unloaded')
  }
  function update(dt){
@@ -17689,7 +17968,7 @@ function lotWinter(){
   jets.forEach(([x,y,z],i)=>pos.setXYZ(i,x,y,z))
   spray.visible=!!jets.length;spray.geometry.setDrawRange(0,jets.length);pos.needsUpdate=true
  }
- return {clear,save,load,update,draw,flakes,spray,piles,outdoor,percent:()=>Math.floor(1000*cleared/total)/10,
+ return {clear,save,load,update,draw,flakes,spray,piles,outdoor,covered:(x,z)=>outdoor(x,z)&&!!pixels[index(x,z)*4+3],percent:()=>Math.floor(1000*cleared/total)/10,
   toggle(){falling=!falling;say(!falling?'Snowfall off':highQuality?'Snowfall on':'Snowfall enabled on high graphics')}}
 }
 
@@ -29822,6 +30101,7 @@ function touchControls(){
    if(frontControls()){
     pair('Raise','KeyI','Lower','KeyK');pair('Curl','KeyO','Dump','KeyM')
    }
+   if(roadVehicle())pair('Brake','KeyX','Horn','KeyN')
    if(kind==='rtv'&&!drivingAngel){primary='Bed';action='KeyB';if(tool)pair('Plow','Space','Yard','KeyR')}
    else if(body?.freight)primary='Unload'
    else if(kind==='truck'||kind==='rtv'){primary='View';action='KeyC'}
@@ -30779,7 +31059,9 @@ function driveSquare(m,a,oldYaw,travel,dt){
   for(const side of [-1,1]){
    m.localToWorld(point.set(side*.425,.54,4.73))
    const bale=makePlayerSquare(point.x,point.z,yaw)
-   bale.position.y+=.26
+   bale.position.y=Math.max(bale.position.y,point.y-bale.motion.radius)
+   bale.rotation.set(.33,yaw,0,'YXZ')
+   bale.motion.vy=-2.4*Math.tan(.33)
    bale.motion.vx=2.4*Math.sin(yaw);bale.motion.vz=2.4*Math.cos(yaw)
   }
   q.seconds=Math.max(0,q.seconds-baleSeconds);q.count+=2
@@ -37092,6 +37374,373 @@ function couleeCamp(){
 }
 
 </script><script>
+// Two bounded batches for all driven vehicles. A snow rut is cosmetic and
+// never earns ploughing credit. Neither layer becomes a prop or a save item.
+function tireWake(){
+ const count=useTouch?140:300,n=useTouch?28:60
+ const pen=new T.Object3D(),shade=new T.Color(),marks=[new T.Vector3(),new T.Vector3()],here=new T.Vector3()
+ const cloud=[],stampTime={value:0}
+ let tracks,spray,owner,next=0,last=-100,meters=0,seed=1979
+ function random(){return (seed=seed*16807%2147483647)/2147483647}
+ function batch(name,max,fluff){
+  const map=document.createElement('canvas')
+  map.width=map.height=64
+  const ctx=map.getContext('2d')
+  if(fluff){
+   const f=ctx.createRadialGradient(32,32,0,32,32,32)
+   f.addColorStop(0,'#fff');f.addColorStop(.45,'#ffffff92');f.addColorStop(1,'#ffffff00')
+   ctx.fillStyle=f;ctx.fillRect(0,0,64,64)
+   ctx.globalCompositeOperation='destination-out'
+   for(let i=0;i<170;i++){
+    ctx.fillStyle='#00000019';ctx.beginPath();ctx.arc(random()*64,random()*64,random()*7,0,Math.PI*2);ctx.fill()
+   }
+  }else{
+   ctx.fillStyle='#ffffff7a';ctx.fillRect(3,0,58,64)
+   ctx.fillStyle='#ffffffe2'
+   for(let i=-1;i<4;i++)for(const x of [3,61]){
+    const y=i*16
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(32,y+9);ctx.lineTo(32,y+16);ctx.lineTo(x,y+7);ctx.fill()
+   }
+  }
+  const mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(map),transparent:true,depthWrite:false})
+  const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1),mat,max)
+  const fade=new T.InstancedBufferAttribute(new Float32Array(max*2),2)
+  mesh.geometry.setAttribute('tireFade',fade.setUsage(T.DynamicDrawUsage))
+  mat.onBeforeCompile=shader=>{
+   shader.uniforms.tireTime=stampTime
+   shader.vertexShader='uniform float tireTime; attribute vec2 tireFade; varying float trailAlpha;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n trailAlpha=tireFade.x*(1.-smoothstep(5.,13.,tireTime-tireFade.y));')
+   shader.fragmentShader='varying float trailAlpha;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+    '#include <color_fragment>\n diffuseColor.a*=trailAlpha;')
+  }
+  mesh.name=name;mesh.count=0;mesh.visible=false;mesh.frustumCulled=false
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.setColorAt(0,shade);mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+  S.add(mesh)
+  return mesh
+ }
+ function paint(m,i,colour,alpha){
+  pen.updateMatrix();m.setMatrixAt(i,pen.matrix);m.setColorAt(i,shade.setHex(colour))
+  const f=m.geometry.attributes.tireFade
+  f.setXY(i,alpha,time);f.needsUpdate=m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true
+  m.count=Math.max(m.count,i+1);m.visible=true
+ }
+ function height(x,z){
+  if(x< -148&&coulee.height(x,z)>0)return coulee.height(x,z)+.081
+  if(farmRoad.contains(x,z))return farmRoad.height(x)+.022
+  if(Math.abs(x+101)<7.6||Math.abs(x+82)<7.6)return .21
+  return winter.covered(x,z)?.079:.052
+ }
+ function travel(dt,rear,width,d,braking,slip){
+  const v=Math.abs(speed),a=player.rotation.y,s=Math.sin(a),c=Math.cos(a)
+  const scrub=Math.min(1,Math.abs(slip)*.55+(braking?v*.11:0))
+  const fresh=owner!==body||time-last>.42
+  owner=body;last=time
+  meters+=v*dt
+  const spit=meters>(useTouch?.79:.45)&&!d.paved&&v>3.5
+  if(spit)meters=0
+  for(let i=0;i<2;i++){
+   const side=i?width:-width
+   const x=p.x+c*side+s*rear,z=p.z-s*side+c*rear
+   here.set(x,height(x,z),z)
+   const q=marks[i],length=q.distanceTo(here)
+   if(fresh||length>2.5){q.copy(here);continue}
+   if(length<(useTouch?.51:.34))continue
+   if(!d.paved||scrub>.22){
+    tracks??=batch('Tyres · twin tracks',count,false)
+    const dx=x-q.x,dz=z-q.z
+    pen.position.lerpVectors(q,here,.5)
+    pen.rotation.set(-Math.PI/2+Math.asin((here.y-q.y)/length),Math.atan2(-dx,-dz),0,'YXZ')
+    pen.scale.set(idx===23?.44:kind==='rtv'?.31:.38,length+.024,1)
+    paint(tracks,next,d.snow?0x627889:d.paved?0x15161b:0x43301e,(d.snow?.42:d.paved?.08:.29)+scrub*.48)
+    next=(next+1)%count
+   }
+   q.copy(here)
+   if(!spit)continue
+   spray??=batch('Tyres · loose powder',n,true)
+   const particle=cloud.length<n?{}:cloud.shift()
+   const kick=(.4+random())*(i?1:-1)
+   particle.x=x;particle.y=here.y+.11;particle.z=z
+   particle.vx=kick*c+.068*speed*s;particle.vz=-kick*s+.068*speed*c
+   particle.t=0;particle.life=.52+.61*random()
+   particle.color=d.snow?0xf2faff:0xd6b58a
+   particle.power=Math.min(1,v*.037+scrub*.52)
+   cloud.push(particle)
+  }
+ }
+ function update(dt){
+  stampTime.value=time
+  if(tracks&&time-last>13)tracks.visible=false
+  if(!spray?.visible)return
+  spray.count=0
+  for(let i=cloud.length-1;i>=0;i--){
+   const b=cloud[i],u=(b.t+=dt)/b.life
+   if(u>=1){cloud.splice(i,1);continue}
+   pen.position.set(b.x+b.vx*b.t,b.y+u*(1.5-.7*u),b.z+b.vz*b.t)
+   pen.quaternion.copy(C.quaternion)
+   pen.scale.setScalar(.54+u*(1.25+b.power))
+   paint(spray,spray.count,b.color,(1-u)**2*.74*b.power)
+  }
+  spray.visible=!!spray.count
+ }
+ function reset(){
+  owner=null;next=meters=cloud.length=0
+  for(const m of [tracks,spray])if(m){m.count=0;m.visible=false}
+ }
+ return {travel,update,reset}
+}
+
+</script><script>
+// Driver inputs for the road-going fleet. Local -Z is forward. The axle
+// locations match the +Z inventory models after the turn at boarding.
+function roadVehicle(){return kind==='rtv'||kind==='truck'}
+function driverChassis(){
+ const {clamp,damp}=T.MathUtils
+ const wake=tireWake()
+ let mount,axles,rtv,wheelbase,rear,tread,heavy,braking=false,angle=0,slip=0
+ let surface=''
+ let pitch=0,lean=0,pv=0,lv=0,lastX,lastZ
+ const red=new T.MeshBasicMaterial({color:0xff2413,toneMapped:false})
+ const white=new T.MeshBasicMaterial({color:0xfffbea,toneMapped:false})
+ const lamps=new T.Group(),stop=new T.Group(),backup=new T.Group()
+ lamps.name='Road · rear lamps';stop.name='Brake lights';backup.name='Reverse lights'
+ lamps.add(stop,backup)
+ function bar(group,material,x,y,z,w,h){
+  for(const side of [-1,1]){
+   const m=new T.Mesh(box,material)
+   m.scale.set(w,h,.012);m.position.set(side*x,y,z);group.add(m)
+  }
+ }
+ function flat(){
+  if(!mount)return
+  mount.rotation.x=mount.rotation.z=0
+  for(const a of axles)a.m.position.y=a.base
+  pitch=lean=pv=lv=slip=angle=0
+  braking=stop.visible=backup.visible=false
+ }
+ function leave(){
+  flat()
+  lamps.removeFromParent();mount=null;axles=null;surface=''
+ }
+ function enter(){
+  leave()
+  mount=body;rtv=kind==='rtv';heavy=idx===13||idx===14
+  axles=[]
+  let front=0
+  rear=0;tread=0
+  const model=body.children[0]
+  for(const m of model.children){
+   if(!m.userData.radius)continue
+   const {x,y,z}=m.position
+   axles.push({m,x:-x,z:-z,base:y})
+   front=Math.max(front,z);rear=Math.max(rear,-z)
+   if(!m.userData.front)tread=Math.max(tread,Math.abs(x))
+  }
+  wheelbase=front+rear
+  if(!wheelbase){wheelbase=3.9;rear=1.95;tread=.94}
+  stop.clear();backup.clear()
+  if(rtv){
+   const z=1.61+(idx===15?.83:0)
+   bar(stop,red,.639,.76,z,.194,.082)
+   bar(backup,white,.639,.695,z,.194,.034)
+  }else if(idx===13){
+   for(const y of [.848,1.858])bar(stop,red,.979,y,3.619,.187,.097)
+   bar(backup,white,.78,.783,3.59,.123,.065)
+  }else if(idx===14){
+   bar(stop,red,1.11,1.21,5.48,.18,.46)
+   bar(backup,white,1.11,.89,5.48,.16,.08)
+  }else{
+   const deck=[1.32,1.056,1.164,.906][idx-18]||1.32
+   const z=idx===20?2.65:idx===18?2.975:2.325
+   bar(stop,red,.91,deck-.105,z+.052,.152,.145)
+   bar(stop,red,.91,deck-.327,z+.052,.152,.133)
+   bar(backup,white,.91,deck-.22,z+.066,.157,.068)
+  }
+  lastX=p.x;lastZ=p.z
+  body.add(lamps)
+ }
+ // A spring at each end of the chassis gives braking and steering a
+ // little follow-through. Counter the body motion at each contact patch.
+ function suspension(dt,accel,side){
+  if(idx===23)return
+  const fore=clamp(accel*(rtv?.0045:.0024),-.055,.044)
+  const bank=clamp(-side*(rtv?.008:.0055),-.085,.085)
+  const steps=Math.max(1,Math.ceil(dt*90)),h=dt/steps
+  for(let i=0;i<steps;i++){
+   pv+=((fore-pitch)*178-pv*16)*h;pitch+=pv*h
+   lv+=((bank-lean)*128-lv*14)*h;lean+=lv*h
+  }
+  mount.rotation.x=pitch;mount.rotation.z=lean
+  for(const {m,x,z,base} of axles)m.position.y=base+z*pitch-x*lean
+ }
+ function drive(dt,input,steer,limit){
+  if(mount!==body)enter()
+  if(Math.hypot(p.x-lastX,p.z-lastZ)>2.5)flat()
+  const snow=winter.covered(p.x,p.z),gravel=farmRoad.contains(p.x,p.z)&&p.x>-62||p.x< -148&&p.y>0
+  const paved=!gravel&&!snow&&(winter.outdoor(p.x,p.z)||Math.abs(p.x+101)<7.6||Math.abs(p.x+82)<7.6||farmRoad.contains(p.x,p.z))
+  surface=snow?'Packed snow':gravel?'Gravel':paved?'Hard surface':'Off road'
+  const grip=snow?(idx===23?.88:.66):paved?1:gravel?.855:.78
+  const old=speed,v=Math.abs(old),brake=!!keys.KeyX,opposed=input*old<0
+  const target=brake||opposed?0:input*(input<0?Math.min(limit,rtv?5.2:8):limit)
+  braking=brake||opposed
+  const load=body.freight?.78:tool&&active?.84:1
+  const slowing=Math.abs(target)<v
+  const rate=braking?(heavy?9.2:12.7)*grip:slowing?(3.7+.24*v):
+    (heavy?6.1:rtv?8.65:8.1)*load*Math.sqrt(grip)*Math.min(1,(rtv?10:17)/Math.max(v,.1))
+  const grade=Math.sin(player.rotation.x)*9.81
+  const delta=target-old,force=Math.max(.8,rate-grade*Math.sign(delta))
+  const t=Math.min(dt,Math.abs(delta)/force)
+  speed=t<dt?target:old+Math.sign(delta)*force*t
+  const distance=(old+speed)*.5*t+speed*(dt-t)
+  // Rack slew, a speed-dependent cornering limit and delayed lateral grip
+  // on loose ground. Opposite throttle consumes the stop before reverse.
+  const lock=heavy?.51:.55
+  const lateral=(rtv?11.9:10.8)*grip
+  const maxLock=Math.min(lock,Math.atan2(wheelbase*lateral,speed*speed))
+  const slew=dt*(steer?2.42:3.1)
+  angle=clamp(angle+clamp(maxLock*steer-angle,-slew,slew),-maxLock,maxLock)
+  const curvature=Math.tan(angle)/wheelbase
+  const turn=distance*curvature,side=curvature*speed*speed
+  const slide=side*(1-grip+(brake?.52:.025))*.64
+  slip=clamp(damp(slip,slide,brake?4:7.5,dt),-v*.26,v*.26)
+  if(!speed)slip=0
+  const a=player.rotation.y,b=a+turn,mid=(a+b)/2
+  const x=p.x-Math.sin(mid)*distance+rear*(Math.sin(a)-Math.sin(b))+slip*dt*Math.cos(mid)
+  const z=p.z-Math.cos(mid)*distance+rear*(Math.cos(a)-Math.cos(b))-slip*dt*Math.sin(mid)
+  stop.visible=braking;backup.visible=speed<-.05
+  suspension(dt,dt?(speed-old)/dt:0,side)
+  return {steer:angle/.46,turn,distance,x,z,wheelbase,curvature,snow,paved,gravel}
+ }
+ function contact(d,dt){
+  lastX=p.x;lastZ=p.z
+  if(!speed||!dt)return
+  wake.travel(dt,rear,tread,d,braking,slip)
+ }
+ function monitor(){
+  const gear=braking?'Braking':speed<-.05?'Reverse':speed>.05?'Drive':'Stopped'
+  el('monitorTitle').textContent=body.freight?'Bale on board':surface||'Free drive'
+  el('monitorStatus').textContent=gear.toUpperCase()
+  el('monitor').classList.toggle('live',Math.abs(speed)>.05&&!braking)
+ }
+ return {drive,contact,leave,flat,monitor,update:wake.update,reset(){flat();wake.reset()}}
+}
+
+</script><script>
+// A short cab horn and a prairie fly-by. Only build the seven birds on demand.
+// No use of the simulation RNG: a honk must never change a crop or service call.
+function prairieHorn(){
+ let flock,age=0,bearing,pace,nextFlight=0,nextLine=0,first=-10,taps=0,owner
+ const birds=[],previous=new Map()
+ const replies={
+  flock:['Danton · I said send a V-plow!','Cody · Seven drones I don’t have to land.',
+   'Cory · Seven geese. Duane just quoted them a fleet price.','Dispatch · Air support is here. Hide your lunch.',
+   'Brian · Who approved mileage for the flying V?','Greg · That’s the loud end of the migration.'],
+  summit:['Cody · Don’t start an echo. Mine’s still going.','Greg · The mountain heard you. Try low range.'],
+  rescue:['Danton · We’re fishing for trucks. You’ll scare them.','Ricardo · Your other ride’s still dripping.'],
+  reverse:['Greg · Those little white lights mean you’re looking the wrong way.','Duane · I can quote you a mirror.'],
+  hay:['Cory · I said make hay, not noise.','Adrien · The pivot has right of way. It’s been here all week.',
+   'Cody · Can I get a clean take without the horn?','Greg · Good. Now try it in three-part harmony.'],
+  lot:['Duane · If that’s a bid, you just bought it.','Greg · Horn works. That’ll be an hour.',
+   'Brian · There’s a doorbell, you know.','Cory · Honk twice if Duane’s quote needs work.']
+ }
+ function line(key){
+  const lines=replies[key],old=previous.get(key)
+  let n=Math.floor(Math.random()*(lines.length-(old===undefined?0:1)))
+  if(old!==undefined&&n>=old)n++
+  previous.set(key,n);say(lines[n]);nextLine=time+6
+ }
+ function note(hz,length,level,delay=0,bird=false){
+  if(!sound||!audio||!master)return
+  const t=audio.currentTime+delay,end=t+length
+  const osc=audio.createOscillator(),volume=audio.createGain()
+  osc.type=bird?'sawtooth':'square'
+  osc.frequency.setValueAtTime(hz*(bird?.69:.94),t)
+  osc.frequency.exponentialRampToValueAtTime(hz,t+length*.34)
+  osc.frequency.exponentialRampToValueAtTime(hz*(bird?.57:.97),end)
+  volume.gain.setValueAtTime(0,t)
+  volume.gain.linearRampToValueAtTime(level,t+.018)
+  volume.gain.setValueAtTime(level*.9,t+length*.66)
+  volume.gain.exponentialRampToValueAtTime(.0001,end)
+  const filter=audio.createBiquadFilter()
+  filter.type='lowpass';filter.frequency.value=bird?1220:1550
+  osc.connect(filter).connect(volume).connect(master);osc.start(t);osc.stop(end)
+ }
+ function build(){
+  flock=group();flock.name='Prairie air support'
+  const ball=new T.SphereGeometry(.5,10,7),ink=0x191b1f
+  for(let i=0;i<7;i++){
+   const g=group(flock),wing=[],rank=Math.ceil(i/2)
+   g.position.set((i%2?-1:1)*rank*1.55,0,rank*1.41)
+   const feather=(...args)=>part(ball,...args)
+   feather(0xe4d5b8,0,0,0,.34,.28,.71,g)
+   feather(0x6a5b50,0,.061,.05,.357,.21,.64,g)
+   feather(ink,0,.048,-.48,.097,.115,.51,g).rotation.x=.15
+   feather(ink,0,.099,-.741,.144,.151,.226,g)
+   feather(ink,0,.078,-.863,.086,.056,.128,g)
+   feather(white,0,.003,.31,.29,.128,.27,g)
+   feather(ink,0,.05,.41,.228,.058,.226,g)
+   for(const side of [-1,1]){
+    feather(white,side*.061,.078,-.736,.038,.092,.109,g)
+    const arm=group(g),tip=group(arm)
+    arm.position.set(side*.104,.05,-.057);tip.position.set(.456,0,0)
+    arm.scale.x=side
+    feather(0x695b50,.211,0,0,.595,.105,.383,arm)
+    feather(0x393531,.267,-.008,.088,.48,.066,.28,arm)
+    feather(0x463f38,.147,0,.01,.464,.07,.305,tip)
+    for(let j=0;j<5;j++)feather(ink,.314-j*.032,0,-.078+j*.062,.374,.04,.082,tip).rotation.y=.16-j*.13
+    batchDetails(tip);wing.push({arm,tip})
+   }
+   batchDetails(g);birds.push({g,wing})
+  }
+  flock.traverse(m=>{if(m.isMesh)m.castShadow=true})
+ }
+ function launch(){
+  if(!flock)build()
+  age=0;nextFlight=time+16
+  bearing=player.rotation.y-.105;pace=Math.max(7,speed+5)
+  flock.position.copy(p)
+  const room=p.x>=-62&&p.x<10&&p.z<119
+  flock.position.y+=room?14:4.1
+  flock.rotation.y=bearing
+  flock.visible=true
+  line('flock')
+  for(const [delay,hz] of [[.37,478],[.65,370],[1.19,410],[1.83,512],[2.04,354],[3.26,401]])note(hz,.29,.052,delay,true)
+ }
+ function honk(){
+  const f=kind==='rtv'?440:305
+  note(f,.233,.077);note(f*1.22,.211,.063)
+  if(time-first>2.4||body!==owner){owner=body;first=time;taps=0}
+  if(++taps===3&&time>=nextFlight){taps=0;return launch()}
+  if(time>=notice&&time>=nextLine)line(service.fieldCall?.pond?'rescue':p.y>5?'summit':speed<-.5?'reverse':farmRoad.contains(p.x,p.z)||p.x>12?'hay':'lot')
+ }
+ function update(dt){
+  if(!flock?.visible)return
+  age+=dt
+  if(age>10){flock.visible=false;return}
+  const lift=Math.max(0,age-2)
+  bearing-=.032*dt*lift
+  flock.rotation.y=bearing
+  flock.position.x-=Math.sin(bearing)*pace*dt
+  flock.position.z-=Math.cos(bearing)*pace*dt
+  flock.position.y=Math.max(coulee.height(flock.position.x,flock.position.z)+3,flock.position.y+lift*.54*dt)
+  birds.forEach(({g,wing},i)=>{
+   const beat=age*(19+.19*i)+i*2
+   g.position.y=.12*Math.sin(beat-.8)+.29*Math.sin(age*2+i)
+   const glide=T.MathUtils.smoothstep(Math.sin(age*2+i*.84),.4,.92)
+   for(const {arm,tip} of wing){
+    arm.rotation.z=.14+.66*Math.sin(beat)*(1-glide)
+    tip.rotation.z=-.21+.43*Math.sin(beat-.92)*(1-glide)
+   }
+  })
+ }
+ function reset(){
+  taps=nextFlight=nextLine=0;owner=null
+  if(flock)flock.visible=false
+ }
+ return {honk,update,reset}
+}
+
+</script><script>
 const T=THREE,S=new T.Scene,C=new T.PerspectiveCamera(58,innerWidth/innerHeight,.15,1580),R=new T.WebGLRenderer({antialias:!useTouch})
 let highQuality=!useTouch,cabView=false,cabPitch=null,inspection=null
 R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1
@@ -37390,6 +38039,7 @@ const hours=machines.map((_,i)=>{
  try{return Number(localStorage.getItem('hayHours'+i))||0}catch{return 0}
 })
 let idx=0,body,tool,kind,name,active=false,speed=0,keys={},time=0,cash=0,bales=0,fill=0,notice=0
+const chassis=driverChassis(),horns=prairieHorn()
 function say(s){
  if(useTouch&&typeof s==='string')s=s.replace('E to board','Tap Drive').replace('T changes tools','Tap Tool to change').replace('Hold ↑ to lift off','Hold Rise to lift off').replace('Double-click to recenter','Menu to centre view').replace('Space powers','Start powers')
  el('toast').textContent=s;notice=time+3
@@ -37489,6 +38139,7 @@ function choose(i){
  if(inspection)endInspection()
  duel.stop()
  if(highway.pilot)return
+ chassis.leave()
  west.stopWatching()
  releaseDigPad()
  showcase.release(seatSource)
@@ -37632,7 +38283,7 @@ el('fleet').onclick=()=>toggle('garage')
 el('motor').onclick=()=>{if(!pivotSystem.damage())moving=!moving}
 el('pump').onclick=()=>{if(!pivotSystem.damage())water=!water}
 el('reverse').onclick=()=>dir*=-1
-function reset(){verticalSpeed=0;player.position.set(0,0,60);player.rotation.y=-1.29;speed=0}
+function reset(){chassis.flat();verticalSpeed=0;player.position.set(0,0,60);player.rotation.y=-1.29;speed=0}
 reset()
 // Physical keypad codes stay distinct from Digit0–Digit9 even with Num Lock off.
 const digPad={
@@ -37738,6 +38389,7 @@ onkeydown=e=>{
  const action=!walking&&!highway.pilot&&kind==='excavator'&&digPad[e.code]
  if(action)e.preventDefault?.()
  if(e.repeat)return
+ if(!walking&&!highway.pilot&&roadVehicle()&&e.code==='KeyN'){audioStart();return horns.honk()}
  if(action){
   heldPad.set(e.code,action)
   e={code:action,preventDefault(){}}
@@ -37989,7 +38641,8 @@ function advance(dt){
  const pilot=m8Pilot.step(dt,throttle||rawSteering)
  const maxSpeed=name===tripleTool?(active?5.8:tool.userData.pass.transport?13:7):idx===euroTracked?1.56:body.linkage?.blade?.down?2.2:idx===guestTractor?12/3.6:idx===euroWheeled?8.33:idx===25&&active?5:active&&cyclesLoaderTools()?skidSpeed():truck?(throttle<0?truck.reverse:truck.forward):
   kind==='excavator'&&keys.Space?2:active&&name==='Bucket'&&selected!==11?5.4:active?10:kind==='tractor'?21:14
- const drive=idx===1&&!pilot?m8Drive(dt,throttle,rawSteering,maxSpeed):null
+ const road=roadVehicle()&&!pilot
+ const drive=road?chassis.drive(dt,throttle,rawSteering,maxSpeed):idx===1&&!pilot?m8Drive(dt,throttle,rawSteering,maxSpeed):null
  if(!pilot&&!drive){speed+=(throttle*maxSpeed-speed)*dt*5;hillDrive(throttle,dt)}
  // Keep yard manoeuvres tight and reduce steering lock at road speed.
  const lock=truck?10/Math.max(10,Math.abs(speed)):1
@@ -38001,7 +38654,7 @@ function advance(dt){
  if(pressHit||reservoir.blocks(x,z,1.2)||pivotSystem.blocks(x,z,a)||projects.blocks(x,z)||west.blocks(x,z,!!pilot)||m8Driveway.blocks(x,z,a)||crew.pair.blocks(x,z,a)||impacts.displayBlocks(x,z,a)){
   if(pilot&&m8Pilot.running())m8Pilot.toggle(true)
   speed=pressHit&&!pilot&&Math.abs(speed)>=3?-speed*.19:0
-  if(drive)rollVehicle(body,0,drive.steer,0)
+  if(drive)rollVehicle(body,0,drive.steer,0,road?drive:null)
   if(tool?.square)tool.square.feeding=false
   // The hydraulics must remain usable when the wing is against an obstacle.
   if(name===tripleTool)tripleDrive(dt,oldX,oldZ,oldYaw)
@@ -38016,7 +38669,8 @@ function advance(dt){
  slopeMotion()
  const travel=(oldX-p.x)*s+(oldZ-p.z)*c
  if(body.linkage?.blade)body.linkage.blade.travel=travel
- rollVehicle(body,drive&&speed!==0?drive.distance:travel,drive?drive.steer:steer*Math.sign(speed||1),player.rotation.y-oldYaw)
+ rollVehicle(body,drive&&speed!==0?drive.distance:travel,drive?drive.steer:steer*Math.sign(speed||1),player.rotation.y-oldYaw,road?drive:null)
+ if(road)chassis.contact(drive,dt)
  if(body.rearFrame){
   const rear=body.rearFrame
   rear.rotation.y=T.MathUtils.damp(rear.rotation.y,-steer*.51,7,dt)
@@ -38076,6 +38730,7 @@ function frame(){
  if(!walking)updateDiesel(body,dt)
  else if(parked?.body?.userData.openHood)updateDiesel(parked.body,dt)
  if(!soil.gust.watching()&&!summitCamp.watching())advance(dt)
+ chassis.update(dt);horns.update(dt)
  summitCamp.update(dt)
  showcase.update(dt)
  reservoir.update(dt)
@@ -38092,7 +38747,9 @@ function frame(){
  el('stats').textContent='$'+cash.toLocaleString()+'  ·  '+roundCount()+' round  ·  '+(projects.south.harvest.counts().produced+west.harvest.counts().produced+playerSquares.length)+' square'
  el('info').innerText=!h?m:m+'  ·  '+hours[idx].toFixed(2)+' game h\n'+h+' gross hp'+(pto?'  ·  '+pto+' PTO hp':'')+'\n'+(kind==='zero'?'Gasoline':'Diesel')+(f?' '+f+' L':'')+'  ·  DEF '+(d?d+' L':'No')
  refreshDrive()
- el('toast').hidden=time>notice;phone()
+ el('toast').hidden=time>notice
+ if(time<=notice)el('toast').classList.toggle('onRoad',!walking&&roadVehicle())
+ phone()
  }
  context();service.update(dt);campUpdate(dt);updateStaff();updateBlessing();updateStore(dt);bryan.update(dt);projects.update(dt);highway.update(dt);roadUpdate(dt);west.update(dt);filming.update(dt);rounds.update(dt);deskCalls.update(dt);highway.air.update(dt);wrapper.update(dt);haulers.update(dt);visitors.update(dt);updateFarm(dt);duel.update(dt);if(tick%300===0)save()
  cellar.update(dt);ballad.update(dt);truckRadio.update()
@@ -38485,7 +39142,7 @@ function loadFarm(){
  for(let [x,z,qty,a] of data.rows){
   // Retain harvested material from saves made before the lane was cleared.
   if(farmRoad.contains(x,z))[x,z]=farmRoad.verge(x,z)
-  let m=windrow(x,z,a);rows.push({x,z,qty,m})
+  let m=windrow(x,z,a,qty);rows.push({x,z,qty,m})
  }
  saleWait=data.saleWait||0
  // Settle oversized old saves before constructing hundreds of obsolete meshes.
@@ -38878,6 +39535,12 @@ if(!testing&&!preset&&location.hash==='#on-foot'){
 }
 if(preset===views.get('agronomist'))pivot.rotation.y=1.82
 if(preset)openView(preset)
+if(!testing&&!preset&&location.hash==='#sidekick'){
+ try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ choose(17);mount(null);p.set(22,0,124);player.rotation.set(0,-Math.PI/2,0,'YXZ')
+ resetLook();view=2;el('board').hidden=true
+ say(useTouch?'Sidekick · Tap Horn three times':'Sidekick · X brakes. Try three taps on N.')
+}
 if(!testing&&!preset&&location.hash==='#splash'){
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  el('splashLaunch').click()
