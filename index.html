@@ -6349,6 +6349,7 @@ function buildImpacts(){
   }
   // Boarding, jobs, resets and camera shortcuts can all relocate a rig.
   if(fresh||fastest<.12||fastest*dt>2.4)return
+  willow?.implement(probes.points[0].current,(...args)=>sweepContact(probes,...args))
   if(large)smashBuilding(probes.arm)
   if(n?.held)return
   const center=probes.points[0].current
@@ -6429,6 +6430,7 @@ function buildImpacts(){
    const milling=active&&name==='Mulcher'&&!!tool&&tool.position.y<.75
    const reachDrum=milling?tool.position.z-.44:0
    const hx=p.x+s*reachDrum,hz=p.z+c*reachDrum
+   if(ram)willow?.implement({x:hx,y:p.y+.31,z:hz})
    if(milling){
     function touches(g,r){
      if(g===cargo||g.parent!==S||!g.visible)return false
@@ -6546,6 +6548,7 @@ function buildImpacts(){
    (v.g.userData.unit!=null||['fence','tree','pole','dumpster'].includes(v.type))
  }
  function rocketContact(q){
+  if(willow?.rocket(q))return true
   for(const v of props){
    const dx=q.x-v.g.position.x,dz=q.z-v.g.position.z
    if(Math.abs(dx)>6||Math.abs(dz)>6||!targetable(v))continue
@@ -6557,7 +6560,7 @@ function buildImpacts(){
   return false
  }
  function blast(q){
-  let hits=0,tractor=null,kubota=false
+  let hits=0,tractor=null,kubota=!!willow?.blast(q)
   for(const v of props){
    const dx=v.g.position.x-q.x,dz=v.g.position.z-q.z
    if(dx*dx+dz*dz>31||!targetable(v))continue
@@ -17528,6 +17531,8 @@ function batchDetails(root){
   const batch=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({roughness:.53,metalness:.14}),list.length)
   list.forEach((m,i)=>{
    m.updateMatrix();batch.setMatrixAt(i,m.matrix);batch.setColorAt(i,m.material.color);root.remove(m)
+   // Willow keeps the slot so individual pieces can fall out of a shared batch.
+   if(m.willowSlot)Object.assign(m.willowSlot,{mesh:batch,index:i,matrix:m.matrix.clone()})
   })
   batch.receiveShadow=true;root.add(batch)
  }
@@ -39283,6 +39288,7 @@ function westCellar(){
   flight=0;ball.visible=smoke.visible=false
   flash=0;blastAt.copy(ball.position)
   const q=blastAt
+  if(q.y>=7.8)willow?.blast(q)
   if(q.y<14)demolition.smash(q.x,q.z)
   if(q.y<7.8){
    const {tractor,kubota}=impacts.blast(q)
@@ -39300,7 +39306,7 @@ function westCellar(){
     const q=ball.position.addScaledVector(aim,dt*90/n)
     aim.y-=dt*.036/n
     if(!flight||q.y<=.16||demolition.sites.some(s=>!s.down&&q.y<s.h&&Math.abs(q.x-s.x)<s.w/2&&Math.abs(q.z-s.z)<s.d/2)||
-       q.y<5.8&&impacts.rocketContact(q)){
+       (q.y<5.8?impacts.rocketContact(q):willow?.rocket(q))){
      explode();break
     }
    }
@@ -55843,14 +55849,18 @@ function noahOffice(){
 </script><script>
 // The insulated wall faces north (-Z). Only the water in the teal circuit
 // reaches the plants. Red and blue mark the separate floor heating loop.
-function buildPrairieGlass(parent){
+function buildPrairieGlass(parent,damage){
  const shell=group(parent),inside=group(parent),blocks=[]
  shell.name='Passive solar greenhouse'
  inside.name='Trout and growing beds'
  const rim=0x21444d,birch=0xf2ca8e,cedar=0xaa6036,fir=0xcb844b,foam=0xffefd4
  const teal=0x0c8687,pvc=0xe6f2eb,slate=0x3f565b,heat=0xc9442c,cool=0x3677ac
  const pi=Math.PI,fruit=new T.IcosahedronGeometry(1),nut=new T.CylinderGeometry(.5,.5,1,10)
- const wall=(x,z,w,d)=>blocks.push([x,z,w,d])
+ function solid(id,title,bounds,kind,seconds){
+  const owner=damage.part(id,title,bounds.slice(),kind,seconds)
+  blocks.push(Object.assign(bounds.slice(0,4),{owner}))
+  return owner
+ }
  const bar=(c,x,y,z,w,h,d)=>B(c,x,y,z,w,h,d,shell)
  const slab=(c,x,y,z,w,h,d)=>B(c,x,y,z,w,h,d,inside)
  const drum=(c,x,y,z,d,h)=>part(nut,c,x,y,z,d,h,d,inside)
@@ -55868,19 +55878,27 @@ function buildPrairieGlass(parent){
  bar(0xaaa598,0,-.084,0,19.24,.31,10.1)
  for(let x=-8;x<=8;x+=2)slab(0x837d73,x,.072,0,.014,.003,10)
  for(let z=-4;z<=4;z+=2)slab(0x837d73,0,.072,z,19,.003,.014)
+ const north=damage.capture(shell)
  bar(foam,0,1.92,-4.91,19.22,3.82,.34)
- wall(0,-4.91,19.25,.34)
+ for(let i=-6;i<=6;i++){
+  const x=i*1.56
+  bar(cedar,x,1.93,-4.692,.14,3.85,.145)
+  bar(fir,x,1.92,-5.124,.115,3.82,.105)
+ }
+ const northWall=solid('north','Insulated north wall',[0,-4.91,19.25,.34,3.85],'wood',68)
+ north(northWall)
  const slope=Math.atan2(3.36,6.35),backSlope=Math.atan2(2.07,3.65)
  const z0=-1.35,ridge=5.91,length=Math.hypot(6.35,3.36),ventDepth=1.38
  const profile=new T.Shape()
  profile.moveTo(-5,.02);profile.lineTo(5,.02);profile.lineTo(5,2.55)
  profile.lineTo(z0,ridge);profile.lineTo(-5,3.84);profile.closePath()
  const end=new T.ExtrudeGeometry(profile,{depth:.27,bevelEnabled:false})
+ const lightOwner=damage.part('roof','Greenhouse roof and vent',[0,0,19.8,10.2,3.6,2.5],'glass',118)
+ lightOwner.supports=[northWall]
+ const trusses=damage.capture(shell)
  bar(0x294953,0,4.89,-3.19,19.72,.27,4.59).rotation.x=-backSlope
  for(let i=-6;i<=6;i++){
   const x=i*1.56
-  bar(cedar,x,1.93,-4.692,.14,3.85,.145)
-  bar(fir,x,1.92,-5.124,.115,3.82,.105)
   bar(rim,x,4.99,-3.27,.087,.13,4.44).rotation.x=-backSlope
   bar(birch,x,4.71,-3.15,.125,.19,4.13).rotation.x=-backSlope
   bar(cedar,x,4.15,1.81,.129,.167,length).rotation.x=slope
@@ -55892,10 +55910,10 @@ function buildPrairieGlass(parent){
  }
  bar(rim,0,5.98,z0,19.75,.21,.36)
  bar(cedar,0,3.24,.59,19.05,.14,.15)
+ trusses(lightOwner)
  for(const s of [-1,1]){
-  const x=s*9.41
+  const x=s*9.41,side=s<0?'West':'East',gable=damage.capture(shell)
   part(end,foam,x+.135,0,0,1,1,1,shell).rotation.y=-pi/2
-  wall(x,0,.32,10.12)
   for(let i=-8;i<=8;i++){
    const z=i*.61,h=z<z0?3.84+(z+5)*Math.tan(backSlope):2.55+(5-z)*Math.tan(slope)
    bar(i%3?cedar:fir,x+s*.16,h/2,z,.068,h,.598)
@@ -55903,9 +55921,10 @@ function buildPrairieGlass(parent){
   }
   bar(rim,x+s*.165,.23,0,.084,.4,10)
   bar(rim,x+s*.19,4.22,1.81,.12,.22,length+.17).rotation.x=slope
+  const endWall=solid('gable'+s,side+' greenhouse wall',[x,0,.32,10.12,5.9],'wood',57)
+  gable(endWall)
   // The open centre doors slide in front of the adjacent bays.
-  const mid=s*5.53
-  wall(mid,5.02,8.01,.26)
+  const mid=s*5.53,front=damage.capture(shell)
   bar(0x37606a,mid,.275,4.99,8,.47,.19)
   sheet(shell,pane,mid,1.51,5,7.92,1.98)
   for(let j=1;j<=6;j++)bar(rim,s*j*1.56,1.29,5,.098,2.56,.132)
@@ -55919,7 +55938,11 @@ function buildPrairieGlass(parent){
   // Gutter and downspouts.
   bar(rim,s*9.5,1.27,5.16,.124,2.49,.127)
   bar(rim,s*9.5,.14,5.23,.126,.126,.25)
+  const bay=solid('bay'+s,side+' glass bay and door',[mid,5.02,8.01,.26,2.56],'glass',47)
+  front(bay)
+  lightOwner.supports.push(endWall,bay)
  }
+ const roof=damage.capture(shell)
  bar(rim,0,2.53,5.04,19.58,.18,.29)
  bar(cedar,0,2.4,5.08,6.37,.103,.17)
  function roofAt(dist){return [ridge-Math.sin(slope)*dist,z0+Math.cos(slope)*dist]}
@@ -55939,10 +55962,14 @@ function buildPrairieGlass(parent){
  for(let i=-3;i<=3;i++)part(nut,rim,i*2.94,5.51,-1.34,.343,.12,.343,shell).rotation.z=pi/2
  const blanket=B(0xe0d3b4,0,3.92,1.75,18.5,.06,6.89,parent)
  blanket.rotation.x=slope
+ roof(lightOwner)
+ damage.tag(lightOwner,vent,blanket)
 
  // The cold wall stores solar heat. The distribution header feeds red
  // floor coils from a separate source, then takes blue return water out.
+ const manifold=solid('heat','Heating manifold',[0,-4.25,2.38,.985,1.54],'metal',32)
  for(const s of [-1,1]){
+  const header=damage.capture(inside)
   const x=s*.31,h=s<0?heat:cool,stub=s<0?0:.26,feed=s<0?.49:.75
   plumb(h,stub,feed,-5.19,stub,feed,-4.45,.145)
   plumb(h,stub,feed,-4.45,x,1.45,-4.14,.145)
@@ -55957,19 +55984,22 @@ function buildPrairieGlass(parent){
   const barometer=drum(foam,x,1.24,-4.019,.19,.096)
   barometer.rotation.x=pi/2
   slab(rim,x,1.25,-3.953,.016,.129,.027).rotation.z=s*.61
+  header(manifold)
+  const barrels=damage.capture(inside)
   for(let i=0;i<8;i++){
    const X=s*(1.74+.962*i),Z=-4.21
    drum(i%2?0x204555:0x1e3849,X,.79,Z,.866,1.39)
    for(const y of [.115,.405,1.173,1.47])drum(slate,X,y,Z,.9,.066)
    drum(birch,X+.19,1.511,Z,.105,.042)
   }
+  barrels(solid('barrels'+s,'Heat storage barrels',[5.235*s,-4.25,8.09,.985,1.55],'metal',33))
  }
- wall(0,-4.25,18.56,.985)
 
  // A viewing window at eye level reveals the schooling fish. Pale gravel
  // and the dark lining keep silhouettes legible from the entrance.
  const tankX=-4.2,tankZ=-2.29
- wall(tankX,tankZ,4.98,2.19)
+ const tank=solid('tank','Trout tank',[tankX,tankZ,4.98,2.19,1.77],'glass',64)
+ const aquarium=damage.capture(inside)
  slab(rim,tankX,.205,tankZ,4.98,.264,2.19)
  slab(0x75aca4,tankX,.346,tankZ,4.76,.05,2.08)
  slab(0x145866,tankX,.984,tankZ-1.05,4.92,1.37,.101)
@@ -55989,8 +56019,10 @@ function buildPrairieGlass(parent){
   const x=tankX+2.19*Math.sin(i*1.89),z=tankZ+.9*Math.sin(i*5.04)
   berry(i%2?0x8a8170:0xc6bd93,x,.37,z,.075+.044*Math.sin(i),.055,.112)
  }
+ aquarium(tank)
  // Radial settling cone, media filter and aerator before the rising main.
- wall(-7.933,-2.21,2.35,2.29)
+ const filter=solid('filter','Aquaponics filter',[-7.933,-2.21,2.35,2.29,1.86],'metal',38)
+ const drums=damage.capture(inside)
  const cone=new T.CylinderGeometry(.502,.115,.5,16)
  for(let i=0;i<2;i++){
   const x=-7.96,z=-2.92+1.39*i
@@ -56005,8 +56037,14 @@ function buildPrairieGlass(parent){
  plumb(teal,-6.6,.72,-2.92,-7.6,.72,-2.92,.138)
  plumb(teal,-7.96,1.41,-2.92,-7.96,1.41,-1.53,.131)
  plumb(teal,-7.96,1.81,-1.53,-7.96,2.97,-1.53)
+ drums(filter)
+ const line=damage.part('pipe','Aquaponics supply line',[-1.605,-1.53,12.8,.18,.18,2.88],'metal',21)
+ const main=damage.capture(inside)
  plumb(teal,-7.96,2.97,-1.53,4.75,2.97,-1.53)
+ main(line)
+ const hangers=damage.capture(inside)
  for(let i=-3;i<=1;i++)slab(slate,i*2,3.802,-1.53,.039,1.705,.04)
+ hangers(lightOwner)
 
  // Four banks of net pots. A level lower trough catches each drain and
  // returns it below the aisle to the aerated tank, away from the heat lines.
@@ -56024,7 +56062,9 @@ function buildPrairieGlass(parent){
    leaf.rotation.set(0,-a,-.91+j*.128,'YXZ')
   }
  }
- wall(3.876,-.03,2.19,5.98)
+ const channels=solid('channels','Lettuce grow channels',[3.876,-.03,2.19,5.98,2.97],'metal',51)
+ line.supports=[lightOwner,filter,channels]
+ const rack=damage.capture(inside)
  for(const z of [-2.87,-.1,2.81]){
   for(const s of [-1,1])slab(slate,3.87+.968*s,1.29,z,.091,2.414,.1)
   for(const y of [.662,1.543,2.484])slab(rim,3.87,y,z,2.064,.097,.103)
@@ -56044,17 +56084,20 @@ function buildPrairieGlass(parent){
   for(const x of [3.39,4.35])lamp(x,y+.677,-.057,.154,5.33)
  }
  plumb(teal,4.75,.032,2.86,4.75,1.71,2.86)
+ rack(channels)
+ const fountain=damage.capture(inside)
  plumb(teal,-2.33,.034,-2.89,-2.33,1.865,-2.89,.109)
  plumb(teal,-2.33,1.865,-2.89,-2.33,1.865,-2.32,.109)
  plumb(teal,-2.33,1.865,-2.32,-2.33,1.664,-2.32,.109)
  slab(0x9eeff0,-2.33,1.595,-2.32,.054,.21,.055)
  drum(pvc,-2.33,1.57,-2.32,.211,.016)
  for(const s of [-1,1])slab(rim,-2.33+s*.064,1.85,-2.64,.039,.125,.07)
+ fountain(tank)
 
  // A separate coir trough supports clipped vines. Flower trusses vary in
  // colour from green to ripe. The dry beds are outside the fish circuit.
+ const trellis=damage.capture(inside)
  const tx=7.373,vines=group(inside)
- wall(tx,-.08,1.75,5.97)
  slab(cedar,tx,.386,-.078,1.706,.582,5.664)
  slab(0x49332c,tx,.688,-.078,1.585,.045,5.547)
  for(const side of [-1,1]){
@@ -56087,9 +56130,10 @@ function buildPrairieGlass(parent){
  }
  for(const z of [-2.83,2.72])slab(rim,tx,2.99,z,1.665,.105,.106)
  lamp(tx,2.927,-.054,.166,5.47)
+ trellis(solid('trellis','Tomato trellis',[tx,-.08,1.75,5.97,3.05],'wood',39))
 
  // South bench of starts, pots, secateurs and cedar packing flats.
- wall(-5.316,2.334,6.73,1.55)
+ const bench=damage.capture(inside)
  for(const x of [-8.435,-5.38,-2.195])for(const z of [1.68,3])slab(cedar,x,.476,z,.127,.802,.123)
  slab(fir,-5.316,.909,2.334,6.73,.11,1.55)
  slab(cedar,-5.316,.37,2.334,6.56,.09,1.38)
@@ -56108,8 +56152,11 @@ function buildPrairieGlass(parent){
  slab(heat,-2.5,1.028,1.887,.105,.106,.242)
  for(const x of [-8.1,-2.51])slab(slate,x,2.359,2.29,.032,1.08,.032)
  lamp(-5.305,1.848,2.29,5.817,.165)
+ bench(solid('bench','Seedling bench',[-5.316,2.334,6.73,1.55,1.88],'wood',31))
+ const lampFrame=damage.capture(inside)
  lamp(-4.221,2.86,-2.258,4.629,.106)
  for(const x of [-6.446,-1.976])slab(slate,x,3.623,-2.258,.034,1.51,.034)
+ lampFrame(lightOwner)
 
  // All fish, fins, eyes and the two plumes of bubbles share a single
  // instance buffer. Each trout faces along the tangent of its own ellipse.
@@ -56118,6 +56165,7 @@ function buildPrairieGlass(parent){
  school.name='Rainbow trout and aeration'
  school.boundingSphere=new T.Sphere(new T.Vector3(tankX,1,tankZ),3.1)
  inside.add(school)
+ damage.tag(tank,school)
  const pose=new T.Object3D(),tint=new T.Color()
  function swim(t,initial=false){
   let k=0
@@ -56154,6 +56202,7 @@ function buildPrairieGlass(parent){
     .44+u*1.1,tankZ+.177*Math.cos(i*3+u*2),r,r,r)
   }
   school.instanceMatrix.needsUpdate=true
+  school.count=count*perFish+(beads.visible?bubbles:0)
  }
  // Tracer beads follow the elevated supply to a grow channel. Subsurface
  // drains reappear at the aerated return on the east end of the tank.
@@ -56181,22 +56230,26 @@ function buildPrairieGlass(parent){
   if(key!==prev){
    prev=key
    vent.rotation.x=slope-(night||season===3?0:season===1?.79:.29)
-   blanket.visible=!!night&&season!==1
-   vines.visible=season===1||season===2
    lit.color.setHex(night?0xffb46e:season===3?0xfff2b0:0xfff5de)
   }
+  blanket.visible=!!night&&season!==1
+  vines.visible=season===1||season===2
+  beads.visible=!tank.broken&&!filter.broken&&!line.broken&&!channels.broken
   const range=C.position.distanceToSquared(parent.getWorldPosition(centre))
   inside.visible=range<135*135
-  if(range<47*47){swim(t);circulate(t)}
+  if(range<47*47){
+   if(!tank.broken)swim(t)
+   if(beads.visible)circulate(t)
+  }
  }
  swim(0,true);circulate(0)
  vent.rotation.x=slope;blanket.visible=false
- return {blocks,update}
+ return {blocks,update,lightOwner}
 }
 
 </script><script>
 // The stockyard is built relative to its own patch of ground, with +Z south.
-function buildPrairieAnimals(parent){
+function buildPrairieAnimals(parent,damage){
  const yard=group(parent),barn=group(yard),blocks=[]
  yard.name='Prairie stockyard';barn.name='Open-front winter shelter'
  const pi=Math.PI,signs=[-1,1],ink=0x261d20,red=0xa32b24,cherry=0xda4335,cream=0xffefd0,
@@ -56205,7 +56258,11 @@ function buildPrairieAnimals(parent){
  const oval=(g,c,x,y,z,w,h,d)=>part(globe,c,x,y,z,w,h,d,g)
  const post=(g,c,x,y,z,w,h)=>part(peg,c,x,y,z,w,h,w,g)
  const plank=(...a)=>B(...a,barn)
- const solid=(x,z,w,d)=>blocks.push([x,z,w,d])
+ function solid(id,title,bounds,kind,seconds){
+  const owner=damage.part(id,title,bounds.slice(),kind,seconds)
+  blocks.push(Object.assign(bounds.slice(0,4),{owner}))
+  return owner
+ }
  // Local seed keeps the farm's crop and weather streams untouched.
  let seed=3943
  const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
@@ -56222,45 +56279,73 @@ function buildPrairieAnimals(parent){
  batchDetails(greens)
  for(let i=0;i<7;i++)post(barn,i%2?0x7d5234:0x94643d,-7.62+rnd()*2,.019,1.5+rnd()*2,2.45,.011+.001*i)
  // Rub rails and a walk-through gate, held open against the right run.
- function rail(x,z,dx,dz,n){
-  solid(x+dx/2,z+dz/2,Math.abs(dx)+.15,Math.abs(dz)+.15)
-  for(let i=0;i<=n;i++){
-   const X=x+i*dx/n,Z=z+i*dz/n
-   plank(timber,X,.64,Z,.15,1.28,.15)
-   plank(cream,X,1.27,Z,.17,.09,.17)
+ function rail(id,x,z,dx,dz,n,gate=false){
+  let first
+  for(let i=0;i<n;){
+   const panel=damage.capture(barn)
+   // Two bays under the folded-back gate share the hinge post.
+   const hinged=gate&&i===0,j=i+(hinged?2:1)
+   const mx=x+dx*(i+j)/(2*n),mz=z+dz*(i+j)/(2*n)
+   const w=Math.abs(dx)*(j-i)/n,d=Math.abs(dz)*(j-i)/n
+   for(let k=i?i+1:0;k<=j;k++){
+    const X=x+k*dx/n,Z=z+k*dz/n
+    if(dz&&Math.abs(Z)>8.63)continue // The crossing run owns the corner.
+    plank(timber,X,.64,Z,.15,1.28,.15)
+    plank(cream,X,1.27,Z,.17,.09,.17)
+   }
+   for(const y of [.33,.73,1.1])plank(wood,mx,y,mz,w+.076,.105,d+.076)
+   const owner=solid(id+i,hinged?'Stockyard gate':'Stockyard fence',[mx,mz,w+.15,d+.15,1.33],'wood',hinged?26:15)
+   panel(owner)
+   if(!i)first=owner
+   i=j
   }
-  for(const y of [.33,.73,1.1])plank(wood,x+dx/2,y,z+dz/2,Math.abs(dx)+.076,.105,Math.abs(dz)+.076)
+  return first
  }
- rail(-11.14,-8.64,22.28,0,10)
- rail(-11.14,-8.64,0,5.49,3);rail(-11.14,-.85,0,9.49,5)
- rail(11.14,-8.64,0,17.28,8)
+ rail('north',-11.14,-8.64,22.28,0,10)
+ rail('upper',-11.14,-8.64,0,5.49,3);rail('lower',-11.14,-.85,0,9.49,5)
+ rail('east',11.14,-8.64,0,17.28,8)
  for(const s of signs){
-  rail(1.58*s,8.64,9.56*s,0,5)
+  const first=rail(s<0?'left':'right',1.58*s,8.64,9.56*s,0,5,s>0)
+  const entrance=damage.capture(barn)
   plank(cream,1.58*s,.84,8.64,.22,1.68,.22)
   plank(pine,1.58*s,1.67,8.64,.27,.095,.27)
+  if(s>0){
+   for(let j=0;j<5;j++)plank(pine,3.14,.22+j*.24,8.49,3.03,.061,.045)
+   for(const x of [1.66,3.17,4.62])plank(pine,x,.7,8.49,.079,1.02,.068)
+   beam(barn,pine,1.65,.23,8.49,4.62,1.17,8.49,.053)
+  }
+  entrance(first)
  }
- for(let j=0;j<5;j++)plank(pine,3.14,.22+j*.24,8.49,3.03,.061,.045)
- for(const x of [1.66,3.17,4.62])plank(pine,x,.7,8.49,.079,1.02,.068)
- beam(barn,pine,1.65,.23,8.49,4.62,1.17,8.49,.053)
  // Dry bedding, board-and-batten windbreak, cross braces and a ribbed roof.
+ const back=damage.capture(barn)
  plank(0xc1914e,0,.025,-6.14,20.36,.044,4.22)
  for(let i=0;i<123;i++)plank(i%3?straw:0xf0cc79,rnd()*19.8-9.9,.05,-8+rnd()*3.77,.27,.013,.043).rotation.y=pi*rnd()
- plank(red,0,1.35,-8.24,20.5,2.7,.16);solid(0,-8.24,20.5,.17)
+ plank(red,0,1.35,-8.24,20.5,2.7,.16)
  for(let i=-28;i<=28;i++)plank(cherry,i*.36,1.35,-8.24,.048,2.65,.205)
+ const rear=solid('rear','Barn windbreak',[0,-8.24,20.5,.17,2.7],'wood',59)
+ back(rear)
+ const lightOwner=damage.part('frame','Barn roof',[0,-5.99,21.34,5.4,.97,2.45],'wood',104)
+ lightOwner.supports=[rear]
  for(const x of [-10.14,-5.07,0,5.07,10.14]){
+  const column=damage.capture(barn)
   plank(wood,x,1.57,-4.13,.21,3.14,.21)
   plank(timber,x,.21,-4.13,.28,.42,.28)
-  solid(x,-4.13,.29,.29)
   for(const s of signs)if(Math.abs(x+s)<10.2)beam(barn,cream,x,2.31,-4.13,x+s*.79,3.07,-4.13,.123)
   beam(barn,timber,x,2.96,-4.15,x,2.44,-8.27,.164)
+  const support=solid('post'+x,'Barn post',[x,-4.13,.29,.29,3.14],'wood',24)
+  column(support)
+  lightOwner.supports.push(support)
  }
  for(const s of signs){
-  const x=s*10.14
+  const x=s*10.14,end=damage.capture(barn)
   for(let i=0;i<12;i++)plank(i%2?red:0xb82f27,x,1.31+i*.021,-8.09+i*.35,.135,2.62+i*.042,.35)
   plank(cream,x,.28,-6.14,.17,.15,4.22)
   beam(barn,cream,x+s*.09,.31,-8.1,x+s*.09,2.86,-4.26,.139)
-  solid(x,-6.17,.2,4.23)
+  const panel=solid('end'+s,'Barn end wall',[x,-6.17,.2,4.23,3.1],'wood',41)
+  end(panel)
+  lightOwner.supports.push(panel)
  }
+ const roof=damage.capture(barn)
  plank(cream,0,3.07,-4.13,20.58,.24,.22)
  plank(pine,0,2.98,-5.99,21.3,.105,5.4).rotation.x=-.124
  for(let i=-28;i<=28;i++)plank(0x366055,i*.376,3.046,-5.99,.047,.049,5.4).rotation.x=-.124
@@ -56273,16 +56358,20 @@ function buildPrairieAnimals(parent){
   part(point,iron,x,2.66,-4.13,.55,.195,.55,barn)
   oval(lamps,0xffd478,x,2.54,-4.13,.26,.18,.26)
  }
+ roof(lightOwner)
+ damage.tag(lightOwner,snow,lamps)
  batchDetails(lamps)
  lamps.children[0].material.emissive.setHex(0xffc15a)
  // Hay racks, nest cubbies and a frost-protected stock waterer.
  for(const x of [-7.65,-2.6,2.6]){
-  solid(x,-7.72,2.9,.86)
+  const rack=damage.capture(barn)
   plank(wood,x,.38,-7.71,2.86,.62,.84)
   plank(straw,x,.76,-7.71,2.68,.34,.7)
   for(let k=-5;k<=5;k++)plank(timber,x+k*.27,.73,-7.26,.046,.83,.066).rotation.x=.23
   plank(wood,x,1.14,-7.16,2.93,.099,.116)
+  rack(solid('feed'+x,'Hay rack',[x,-7.72,2.9,.86,1.2],'wood',23))
  }
+ const nests=damage.capture(barn)
  for(let i=0;i<4;i++){
   const x=6.34+i*.85
   plank(pine,x,.54,-7.73,.835,.88,.8)
@@ -56290,20 +56379,22 @@ function buildPrairieAnimals(parent){
   plank(straw,x,.341,-7.16,.726,.144,.474)
   for(const s of signs)oval(barn,cream,x+s*.112,.48,-7.08,.145,.19,.141)
  }
- solid(7.62,-7.49,3.42,1.18)
+ nests(solid('nests','Nesting boxes',[7.62,-7.49,3.42,1.18,1],'wood',29))
+ const stack=damage.capture(barn)
  for(let i=0;i<3;i++)plank(i===1?0xe9b54a:0xd7a543,-9.41+(i%2)*1.02,.42+(i===2?.72:0),-5.47,.97,.72,.89)
  for(const s of signs)plank(cream,-9.41+s*.28,.77,-5.47,.036,1.473,.906)
- solid(-8.9,-5.47,2.03,.92)
+ stack(solid('straw','Bedding bales',[-8.9,-5.47,2.03,.92,1.52],'plant',17))
  for(const x of [-4.28,4.28]){
+  const trough=damage.capture(barn)
   plank(iron,x,.26,1.87,.72,.49,2.42)
   plank(zinc,x,.49,1.87,.79,.105,2.53)
   plank(0x559dad,x,.55,1.87,.68,.028,2.37)
   plank(0x5b888e,x,.659,.79,.54,.24,.31)
-  solid(x,1.87,.81,2.54)
+  trough(solid('water'+x,'Stock waterer',[x,1.87,.81,2.54,.79],'metal',28))
  }
  // The scraper takes the soiled bedding to a covered receiver, discharging west.
- const binX=-10.05
- solid(binX,-2,2.23,2.33)
+ const binX=-10.05,hopper=damage.capture(barn)
+ const bin=solid('bin','Manure receiver',[binX,-2,2.23,2.33,1.63],'metal',45)
  plank(pine,binX,.67,-2,2.15,1.28,2.24)
  for(const x of [-11.1,-10.42,-9.7,-9])plank(iron,x,.67,-2,.084,1.32,2.289)
  plank(zinc,binX,1.39,-2,2.33,.16,2.43).rotation.z=.11
@@ -56312,13 +56403,18 @@ function buildPrairieAnimals(parent){
  part(peg,iron,-11.28,.42,-2,.43,.4,.43,barn).rotation.z=pi/2
  part(peg,straw,-11.38,.42,-2,.47,.08,.47,barn).rotation.z=pi/2
  badge(barn,'MANURE',binX,1.01,-.834,1.72)
+ hopper(bin)
  plank(0xbaa88b,-2.4,.027,-2,13.27,.028,3.37)
+ const track=damage.capture(barn)
  plank(0x534a3d,-2.4,.052,-2,13.27,.023,.59)
  for(const s of signs)plank(zinc,-2.4,.077,-2+s*.31,13.27,.07,.049)
  for(let i=0;i<48;i++)plank(iron,4.1-i*.275,.066,-2,.04,.019,.565)
  const scraper=group(yard)
  B(iron,0,.128,-2,.061,.208,.525,scraper)
  B(straw,0,.245,-2,.068,.037,.521,scraper)
+ const conveyor=damage.part('track','Manure scraper',[-2.4,-2,13.27,.67,.28],'metal',35)
+ track(conveyor)
+ damage.tag(conveyor,scraper)
  const pellets=[-7.18,-2.5,2.47].map((x,i)=>{
   const pile=group(yard)
   for(let k=-1;k<=1;k++)oval(pile,0x67422a,k*.061,.137+(k===0?.044:0),k*.066,.122,.114,.136)
@@ -56467,30 +56563,52 @@ function buildPrairieAnimals(parent){
   return {pool,parts}
  })
 
+ // Nearby animals turn and bolt into a clear lane before easing back to
+ // their daily route. Check clearance once per impact, not every frame.
+ damage.onImpact((x,z,radius)=>{
+  for(const a of herd){
+   const p=a.g.position,dist=Math.hypot(p.x-x,p.z-z)
+   if(dist>radius+5)continue
+   const away=dist<.01?a.phase:Math.atan2(p.x-x,p.z-z)
+   let best=dist
+   for(const turn of [0,.51,-.51,1,-1,1.53,-1.53]){
+    const dx=Math.sin(away+turn),dz=Math.cos(away+turn)
+    for(let step=.2;step<=3.6;step+=.2){
+     const u=p.x+step*dx,v=p.z+step*dz
+     if(Math.abs(u)>10.62||v< -6.78||v>8)break
+     if(blocks.some(b=>!b.owner.broken&&Math.abs(u-b[0])<b[2]/2+a.radius&&Math.abs(v-b[1])<b[3]/2+a.radius))break
+     const d=Math.hypot(u-x,v-z)
+     if(d>best){best=d;a.fleeX=u;a.fleeZ=v;a.alarm=3.3+.1*a.phase}
+    }
+   }
+  }
+ })
  function move(a,dt,t,night){
   const {g,body,head,tail,limbs,range}=a
+  const alarm=a.alarm>0
+  if(alarm)a.alarm-=dt
   const h=t+a.phase,bob=t*(a.bird?1.24:.86)+a.phase
-  const dx=(night?a.homeX:a.x+range*Math.cos(bob*.65))-g.position.x
-  const dz=(night?a.homeZ:a.z+range*Math.sin(bob*.54))-g.position.z
+  const dx=(alarm?a.fleeX:night?a.homeX:a.x+range*Math.cos(bob*.65))-g.position.x
+  const dz=(alarm?a.fleeZ:night?a.homeZ:a.z+range*Math.sin(bob*.54))-g.position.z
   const d=Math.hypot(dx,dz),go=d>.047
   const aim=go?Math.atan2(dx,dz):a.fixed||night?.09*Math.sin(h*.54):g.rotation.y
   const diff=aim-g.rotation.y,turn=Math.atan2(Math.sin(diff),Math.cos(diff))
-  const yaw=(a.bird?6:3.2)*dt
+  const yaw=(alarm?9:a.bird?6:3.2)*dt
   g.rotation.y+=T.MathUtils.clamp(turn,-yaw,yaw)
-  const step=go?Math.min(d,a.pace*dt*Math.max(0,Math.cos(turn))):0
+  const step=go?Math.min(d,a.pace*dt*(alarm?3.4:1)*Math.max(0,Math.cos(turn))):0
   if(step>0){
    g.position.x+=step*dx/d;g.position.z+=step*dz/d
    a.walk+=step*(a.bird?14:6.85)/a.size
   }
   const speed=Math.min(1,step/Math.max(.01,dt*a.pace))
   const rest=night&&!go,peck=a.bird?Math.max(0,Math.sin(h*4.7))*Math.max(0,Math.sin(bob*.78)):0
-  const graze=rest?.51:(.5-.5*Math.cos(h*1.72))**2*(1-speed*.55)
+  const graze=alarm?0:rest?.51:(.5-.5*Math.cos(h*1.72))**2*(1-speed*.55)
   const hop=a.bunny?Math.max(0,Math.sin(2*a.walk))*speed:0
   const pulse=.007*Math.sin(h*3.04)
   body.position.y=pulse+.025*Math.abs(Math.sin(a.walk))*speed+.15*hop
   head.rotation.y=(rest?.05:.27)*Math.sin(h*1.87)
   head.rotation.z=.071*Math.sin(h*.9)
-  head.rotation.x=a.bird?(rest?.38:.09+1.57*peck):a.bunny?.56*graze:a.pig?1.16*graze:1.5*graze
+  head.rotation.x=alarm?-.17:a.bird?(rest?.38:.09+1.57*peck):a.bunny?.56*graze:a.pig?1.16*graze:1.5*graze
   if(!a.bunny&&!a.pig&&!a.bird)head.position.y=.748-.146*graze
   tail.rotation.y=.41*Math.sin(h*5.5)
   for(const [leg,side] of limbs){
@@ -56512,12 +56630,13 @@ function buildPrairieAnimals(parent){
  }
  function collect(t,night){
   const cycle=t%18
-  scraper.position.x=4.05-13.22*T.MathUtils.clamp((cycle-9)/8.7,0,1)
-  scraper.visible=!night
+  const running=!night&&!conveyor.broken&&!bin.broken
+  scraper.position.x=running?4.05-13.22*T.MathUtils.clamp((cycle-9)/8.7,0,1):4.05
+  scraper.visible=!night&&!conveyor.broken
   for(const {pile,x,i} of pellets){
    const elapsed=cycle-i*2.72-.82
    const X=Math.min(x,scraper.position.x-.133)
-   pile.visible=!night&&elapsed>=0&&X> -8.96
+   pile.visible=running&&elapsed>=0&&X> -8.96
    pile.position.set(X,Math.max(0,(i?.515:.34)-4.9*elapsed*elapsed),-2)
   }
  }
@@ -56525,8 +56644,9 @@ function buildPrairieAnimals(parent){
  function update(dt,t,season,night){
   if(lastSeason!==season){
    ground.material.color.setHex([0x83a24c,0x94a343,0xb19a54,0xe2edf1][season])
-   greens.visible=season!==3;snow.visible=season===3;lastSeason=season
+   greens.visible=season!==3;lastSeason=season
   }
+  snow.visible=season===3
   lamps.visible=night
   elapsed+=dt
   if(elapsed<1/30&&dt)return
@@ -56541,7 +56661,7 @@ function buildPrairieAnimals(parent){
   collect(t,night)
  }
  update(0,0,1,false)
- return {blocks,update}
+ return {blocks,update,lightOwner}
 }
 
 </script><script>
@@ -56682,7 +56802,7 @@ function buildPrairieLane(){
 
 </script><script>
 // Willow Coulee. Ground plane in metres, +Z faces the winter sun.
-function buildWillowYard(root){
+function buildWillowYard(root,damage){
  const art=group(root),blocks=[],leaves=group(root),bloom=group(root),snow=group(root)
  const buried=group(root),lamps=[],bees=[],pipes=[],pi=Math.PI
  const globe=new T.IcosahedronGeometry(1,1),cone=new T.ConeGeometry(1,1,9)
@@ -56693,6 +56813,20 @@ function buildWillowYard(root){
  const oval=(c,x,y,z,w,h,d,g=art)=>part(globe,c,x,y,z,w,h,d,g)
  const at=(x,z)=>{const g=group(root);g.position.set(x,0,z);return g}
  const block=(...rect)=>blocks.push(rect)
+ const owned=(rect,owner)=>Object.defineProperty(rect,'owner',{value:owner})
+ // Record by construction range, so seasonal meshes and colliders follow the
+ // same object without splitting the yard's instanced draw calls.
+ const starts=group(leaves)
+ function record(id,title,bounds,material,seconds){
+  const owner=damage.part(id,title,bounds,material,seconds)
+  const finish=damage.capture(root,art,leaves,bloom,starts,snow,buried,lights)
+  const from=blocks.length
+  return ()=>{
+   finish(owner)
+   for(let i=from;i<blocks.length;i++)owned(blocks[i],owner)
+   return owner
+  }
+ }
  let seed=310
  function rand(){seed=seed*16807%2147483647;return seed/2147483647}
  function sign(s,x,y,z,w,dir=0){
@@ -56703,8 +56837,10 @@ function buildWillowYard(root){
   m.rotation.y=dir;m.name=s
  }
  function marker(s,x,z,w=3.4){
+  const key=s.toLowerCase(),end=record('sign-'+key.replaceAll(' ','-'),s[0]+key.slice(1)+' sign',[x,z,w+.13,.24,1.32+.095*w],'wood',17)
   for(const side of [-1,1])Bx(wood,x+side*w*.38,.62,z,.106,1.24,.106)
   Bx(larch,x,1.26,z,w+.13,.19*w+.13,.13);sign(s,x,1.26,z+.071,w)
+  end()
  }
  function trace(colour,width,points,g=art){
   for(let i=1;i<points.length;i++)beam(g,colour,...points[i-1],...points[i],width)
@@ -56719,9 +56855,12 @@ function buildWillowYard(root){
   }
   pipes.push({curve,dots})
  }
- const glass=buildPrairieGlass(at(-22,-14)),pens=buildPrairieAnimals(at(10,-14))
- const starts=group(leaves)
- for(const [asset,x] of [[glass,-22],[pens,10]])for(const [a,z,w,d] of asset.blocks)block(x+a,z-14,w,d)
+ const glass=buildPrairieGlass(at(-22,-14),damage.scope('glass',-22,-14))
+ const pens=buildPrairieAnimals(at(10,-14),damage.scope('pens',10,-14))
+ for(const [asset,x] of [[glass,-22],[pens,10]])for(const rect of asset.blocks){
+  const [a,z,w,d]=rect
+  blocks.push(owned([x+a,z-14,w,d],rect.owner))
+ }
  // Short lanes between the buildings. Leave the grass over the drainfield undisturbed.
  const paths=[[0,14,6.8,32],[0,.6,40,4.5],[-22,-3.2,3.2,10.7],[10,-2,3,7.7],
   [-29,.35,15,2.15],[-26,5.6,2.35,10],[12,7,25,2.75],[-12,13,20,1.95],[-5,-6,2.2,11],
@@ -56736,12 +56875,16 @@ function buildWillowYard(root){
  drum(earth,0,.009,1,13,.04)
  for(const s of [-1,1])Bx(0xb69364,1.53*s,.034,17,.46,.008,26)
  for(const side of [-1,1]){
-  for(let i=0;i<8;i++){
+  for(let i=0;i<7;i++){
    const x=side*(4.3+4.7*i)
-   Bx(wood,x,.77,29,.2,1.55,.2);Bx(trim,x,1.55,29,.23,.07,.23)
-   if(i<7)for(const y of [.55,1.19])Bx(larch,x+side*2.35,y,29,4.69,.175,.095)
+   const span=[x+side*2.35,29,4.91,.22]
+   const end=record('gate-'+side+'-'+i,'South fence',[...span,1.59],'wood',20)
+   for(const post of i===6?[x,x+side*4.7]:[x]){
+    Bx(wood,post,.77,29,.2,1.55,.2);Bx(trim,post,1.55,29,.23,.07,.23)
+   }
+   for(const y of [.55,1.19])Bx(larch,x+side*2.35,y,29,4.69,.175,.095)
+   block(...span);end()
   }
-  block(side*20.75,29,33.2,.22)
  }
  marker('WILLOW COULEE',8,29.4,5.8)
  marker('AQUAPONICS',-18.5,-7.65)
@@ -56749,6 +56892,7 @@ function buildWillowYard(root){
  marker('HEAT PLANT',-8.3,-10,3.05)
  // Insulated farmhouse with a covered south porch, standing seams, wood store and rain chain.
  const hx=26
+ const endHouse=record('house','Farmhouse',[hx,0,14,9.5,8.41],'wood',126)
  block(hx,0,13.9,9.4)
  Bx(0x807868,hx,.27,0,14,.54,9.35)
  Bx(0xb4a078,hx,2.43,0,13.8,3.92,9.18)
@@ -56785,6 +56929,10 @@ function buildWillowYard(root){
  Bx(0xa74927,hx,1.72,4.91,1.59,2.48,.085)
  Bx(0x354952,hx,2.22,4.971,1.04,.94,.07)
  drum(0xedbd65,hx+.58,1.58,5.07,.115,.14)
+ Bx(rust,31.4,5.9,-1.23,.94,4.74,.92);Bx(slate,31.4,8.31,-1.23,1.16,.2,1.07)
+ trace(0x667272,.17,[[33,4.14,5.44],[17.19,4.14,5.44]])
+ const house=endHouse()
+ const endPorch=record('porch','Covered porch',[hx,6.21,14.36,3.12,4.01],'wood',60)
  for(let i=0;i<11;i++)Bx(larch,hx,.33,4.86+i*.19,13.91,.35,.18)
  for(let i=0;i<3;i++)Bx(wood,hx,.218-i*.065,7+i*.32,3.8,.43-i*.13,.31)
  Bx(slate,hx,3.6,5.95,14.36,.21,3.1).rotation.x=.26
@@ -56792,28 +56940,36 @@ function buildWillowYard(root){
   Bx(larch,x,1.83,6.95,.25,3.31,.25)
   beam(art,wood,x,2.58,6.95,x+(x<26?1:-1),3.29,6.95,.15)
  }
- Bx(rust,31.4,5.9,-1.23,.94,4.74,.92);Bx(slate,31.4,8.31,-1.23,1.16,.2,1.07)
+ for(const x of [19.46,32.54])Bx(larch,x,2.1,4.99,.25,3.74,.25)
  Bx(0x614832,26,3.18,6.98,13.58,.28,.22)
  for(const x of [21.9,30.12]){
   Bx(wood,x,.99,5.95,2.4,.22,.57)
   for(const d of [-.94,.94])Bx(wood,x+d,.73,5.95,.12,.55,.5)
  }
+ endPorch()
+ const endWood=record('firewood','Woodpile',[34.3,-.7,2,3.3,1.66],'wood',27)
  for(let l=0;l<4;l++)for(let j=0;j<7;j++){
   const log=drum(l%2?0x745038:0x654530,34.26,.24+l*.41,-2+j*.43,.395,1.77);log.rotation.z=pi/2
   drum(0xcb9660,33.36,.24+l*.41,-2+j*.43,.33,.035).rotation.z=pi/2
  }
  block(34.3,-.7,2,3.3)
+ endWood()
  // Rain capture for orchard water only. A separate treated well supplies the household.
+ const endRain=record('rain','Rain cistern',[17.2,4.4,2.92,3.03,3.14],'metal',53)
  drum(0x447e82,17.19,1.52,4.4,2.88,3)
  for(const y of [.16,.7,2.33,2.96])drum(0x29464c,17.19,y,4.4,2.97,.119)
  drum(slate,17.19,3.08,4.4,1,.12)
- trace(0x667272,.17,[[33,4.14,5.44],[17.19,4.14,5.44],[17.19,4.14,4.4],[17.19,3,4.4]])
+ trace(0x667272,.17,[[17.19,4.14,5.44],[17.19,4.14,4.4],[17.19,3,4.4]])
  sign('RAIN WATER',17.19,1.64,5.882,2.05)
  block(17.2,4.4,2.92,3.03)
+ endRain()
+ const endWell=record('well','Well head',[-36,-23,.68,.68,1.1],'metal',42)
  drum(0x688894,-36,.47,-23,.52,.92);drum(0x29464c,-36,.99,-23,.68,.19)
+ endWell()
  marker('WELL',-36,-21.95,1.7)
  // South-facing PV tables and islanded battery shed. The turbine has its own nacelle and rotor.
  function array(x,z,w){
+  const end=record('solar-'+z,'Solar array',[x,z,w,3.15,3.34],'glass',67)
   const panel=at(x,z);panel.position.y=2.03;panel.rotation.x=.654
   Bx(0xd7d4c4,0,0,0,w,.19,3.86,panel)
   for(let row=0;row<2;row++)for(let col=0;col<9;col++){
@@ -56823,10 +56979,11 @@ function buildWillowYard(root){
    Bx(0x557a98,X,.165,Z,.018,.011,1.83,panel)
   }
   for(const dx of [-w*.38,0,w*.38])Bx(slate,x+dx,1,z,.17,2.1,.17)
-  block(x,z,w,3.15);batchDetails(panel)
+  block(x,z,w,3.15);batchDetails(panel);end()
  }
  array(-30,12,13);array(-30,20,13)
  const wx=-36,wz=-5
+ const endWind=record('turbine','Wind turbine',[wx,wz,1.34,1.34,22.1],'metal',113)
  drum(0xe6e0cb,wx,8,wz,.59,16);drum(slate,wx,.28,wz,1.34,.53);block(wx,wz,1,1)
  Bx(trim,wx,16,wz,.84,.92,2.08)
  const blades=at(wx,wz+1.47)
@@ -56840,6 +56997,8 @@ function buildWillowYard(root){
   }
  }
  batchDetails(blades)
+ endWind()
+ const endPower=record('power','Power house',[-33,5.13,7.51,5.47,4.52],'metal',96)
  Bx(0x507369,-33,1.71,4.87,7.4,3.42,4.7);roof(-33,3.34,4.87,8.1,5.46,1.03,slate)
  block(-33,4.87,7.5,4.8)
  for(const dx of [-2.58,-1.68,-.78,.12]){
@@ -56850,7 +57009,9 @@ function buildWillowYard(root){
  Bx(0xeaa34d,-30.95,.95,7.45,2.23,1.64,.78)
  for(let i=0;i<7;i++)Bx(0x322c22,-30.96,.54+.122*i,7.87,1.82,.055,.06)
  sign('POWER HOUSE',-33,2.986,7.29,3.98)
+ endPower()
  // Covered manure receiver → insulated digester → gas holder / heat exchange.
+ const endGas=record('digester','Biogas digester',[-6.32,-16,7.04,7.04,5.63],'metal',97)
  const tank=0x738578
  drum(tank,-6.32,1.84,-16,6.88,3.62)
  for(let i=0;i<34;i++){
@@ -56862,35 +57023,53 @@ function buildWillowYard(root){
  cap.position.set(-6.32,3.69,-16);cap.scale.y=.56;art.add(cap)
  sign('BIOGAS',-6.32,1.91,-12.45,2.86)
  block(-6.32,-16,7,7)
+ const digester=endGas()
+ const endFeed=record('feed','Manure feed line',[-2.3,-16,1.96,.43,1.93],'metal',29)
  const feed=[[-1.48,.42,-16],[-2.22,.42,-16],[-2.22,1.7,-16],[-3.11,1.7,-16]]
  trace(0x704f39,.42,feed);flow(0xffca5c,feed)
+ const inletPipe=endFeed()
+ inletPipe.supports=[digester]
+ const endBoiler=record('boiler','Boiler',[-7.95,-21.79,3.8,3,4],'metal',70)
  Bx(slate,-7.95,1.12,-21.79,3.71,2.22,2.95);block(-7.95,-21.79,3.8,3)
  for(const x of [-8.87,-7.08])drum(0xa35432,x,3.09,-21.79,.49,1.8)
  const fuel=[[-6.32,3.32,-19.41],[-6.32,3.32,-20.73],[-7.05,3.32,-20.73],[-7.05,2.24,-20.73]]
  trace(0xf7c265,.16,fuel);flow(0xffffba,fuel)
+ sign('BOILER',-7.95,1.23,-20.27,2.86)
+ endBoiler()
+ const endHeat=record('heat','Heating loop',[-16,-21.62,12.6,.56,.84],'metal',38)
+ // Freestanding pipe saddles keep the return line up if the boiler goes.
+ for(const x of [-10.82,-14.12,-17.42,-20.72]){
+  Bx(slate,x,.42,-21.8,.13,.84,.12)
+  Bx(slate,x,.036,-21.67,.34,.072,.54)
+  for(const y of [.39,.65])Bx(slate,x,y,-21.63,.13,.05,.35)
+ }
  for(const side of [0,1]){
   const y=.49+side*.26,route=[[-9.75,y,-21.64],[-22+side*.26,y,-21.64],[-22+side*.26,y,-19.16]]
   trace(side?0x427ea4:0xdb4d29,.156,route)
   flow(side?0x80edff:0xffc478,side?route.reverse():route)
  }
  block(-16,-21.62,12.6,.56)
+ endHeat()
+ const endSolids=record('digestate','Digestate tank',[-2.7,-22.23,3.22,3.22,2.22],'metal',58)
  drum(0x566d60,-2.7,1.09,-22.23,3.16,2.08);block(-2.7,-22.23,3.2,3.2)
  drum(slate,-2.7,2.14,-22.23,3.22,.125);sign('DIGESTATE',-2.7,1.23,-20.62,2.61)
  const solids=[[-4.67,1.34,-18.99],[-4.67,1.34,-22.18],[-4.12,1.34,-22.18]]
  trace(0x744c30,.25,solids);flow(0xe2bc7d,solids)
- sign('BOILER',-7.95,1.23,-20.27,2.86)
+ endSolids()
  // A sectional view brings the underground household lines up to grade.
  // No connection to the well, fish, greenhouse, digestate or orchard.
  const turf=Bx(0x74a15b,26,.04,19,22,.044,14)
  turf.name='Septic field turf'
  marker('SEPTIC FIELD',22,25.56,3.85)
+ // Service lids and controls are the exposed parts of the buried system.
+ Bx(0x845635,26,.1,19,21.9,.14,13.4,buried)
+ Bx(0x987657,30,.11,10.56,10,.14,3.94,buried)
+ const endSeptic=record('septic','Septic system',[31.89,10.51,5.57,1.2,1.74],'stone',86)
  for(const x of [29.72,32.15]){
   drum(0x454c44,x,.13,10.51,1.19,.23);drum(0x567051,x,.272,10.51,.99,.09)
  }
  Bx(0x68685e,34.28,.77,10.55,.25,1.57,.25)
  Bx(0xe0d8bf,34.28,1.28,10.55,.78,.9,.47);Bx(0x79d485,34.28,1.44,10.8,.21,.15,.04)
- Bx(0x845635,26,.1,19,21.9,.14,13.4,buried)
- Bx(0x987657,30,.11,10.56,10,.14,3.94,buried)
  for(const x of [29.72,32.15]){
   Bx(0xbaafa0,x,.45,10.52,2.27,.6,2.68,buried)
   Bx(x>31?0x68a4a9:0x765443,x,.78,10.52,1.98,.09,2.37,buried)
@@ -56905,11 +57084,14 @@ function buildWillowYard(root){
   const run=[[x,.52,13.28],[x,.52,24.69]]
   trace(0xbce8dc,.19,run,buried);flow(0x418dae,run,buried)
  }
+ endSeptic()
  buried.visible=false
 
  // Soil garden, cold store, shelterbelt and pollination. Group by season
  // so changes reuse the same geometry and do not affect the rest of the map.
+ let bedIndex=0,compostBed
  for(const x of [-18.9,-15.45,-12,-8.55])for(const z of [8.4,16.75]){
+  const end=record('bed-'+bedIndex++,'Raised bed',[x,z,2.41,6.45,1.14],'plant',31)
   Bx(wood,x,.28,z,2.41,.55,6.27)
   Bx(0x583c2a,x,.59,z,2.15,.084,5.99)
   for(const side of [-1,1])Bx(larch,x+side*1.19,.6,z,.11,.15,6.45)
@@ -56919,9 +57101,12 @@ function buildWillowYard(root){
    oval(rand()>.5?0x7ba53c:0x3b832f,x+dx,.78,Z,.33,.34,.35,x===-8.55&&Z<7.4?starts:leaves)
    if(x< -14)oval(rand()>.4?0xfb9832:0xb33414,x+dx,.99,Z+.14,.122,.13,.115,bloom)
   }
+  const owner=end()
+  if(x===-8.55&&z===8.4)compostBed=owner
  }
  for(let i=0;i<4;i++){
   const x=-18.73+4*i,z=24
+  const end=record('apple-'+i,'Apple tree',[x,z,.74,.74,5.53],'plant',39)
   drum(wood,x,1.28,z,.41,2.55)
   for(let j=0;j<7;j++){
    const a=j*2.4,dx=Math.cos(a)*1.24,dz=Math.sin(a)*1.24
@@ -56930,13 +57115,15 @@ function buildWillowYard(root){
    oval(0xe04123,x+dx*1.6,3.52+rand()*.59,z+dz*1.61,.16,.15,.14,bloom)
   }
   block(x,z,.52,.52)
+  end().canopy=2.6
  }
  for(let i=0;i<3;i++){
   const x=-4.84,z=7.42+i*1.58
+  const end=record('hive-'+i,'Beehive',[x,z,1.38,1.15,1.49],'wood',24)
   for(let j=0;j<4;j++)Bx(j%2?0xedac32:trim,x,.26+j*.32,z,1.25,.29,1.01)
   Bx(slate,x,1.41,z,1.36,.152,1.15);Bx(black,x,.39,z+.52,.82,.082,.034)
+  block(x,z,1.38,1.15);end()
  }
- block(-4.84,9,1.38,4.64)
  for(let i=0;i<11;i++){
   const bee=group(bloom)
   oval(0xf9b437,0,0,0,.092,.064,.064,bee)
@@ -56944,8 +57131,14 @@ function buildWillowYard(root){
   for(const s of [-1,1])Bx(0xfff7d8,0,.067,s*.068,.054,.021,.098,bee).rotation.x=s*-.47
   bees.push(bee)
  }
+ // A nearby crash scatters the bees. They settle back over the garden.
+ let alarm=0,scatter=0
+ damage.onImpact((x,z,r)=>{
+  if(Math.hypot(x+7,z-9.7)<r+2.8)alarm=2.4
+ })
  marker('KITCHEN GARDEN',-13.11,3.56,3.67)
  // Earth-sheltered root cellar with timber portal, along the north bank.
+ const endCellar=record('cellar','Root cellar',[28.3,-18,12.7,11.7,4.69],'stone',94)
  oval(0x728548,28.26,0,-18.79,7.34,3.9,6.02)
  Bx(0x555849,28.26,1.56,-12.88,5.58,3.25,.52)
  for(let i=0;i<12;i++)Bx(i%2?wood:0x98603b,26.91+i*.24,1.48,-12.55,.23,2.96,.213)
@@ -56953,12 +57146,17 @@ function buildWillowYard(root){
  drum(slate,28.72,3.86,-18.73,.32,1.41)
  drum(0x696863,28.72,4.59,-18.73,.61,.15)
  sign('ROOT STORE',28.24,2.26,-12.39,2.33)
- for(const x of [25.77,30.72])for(const y of [.32,.96]){
-  Bx(larch,x,y,-11.58,1.51,.61,1.36)
-  for(const h of [-.136,.136])Bx(wood,x,y+h,-10.881,1.44,.05,.05)
-  if(y>.6)for(let j=0;j<9;j++)oval(j%2?0xe47230:0xe69d48,x-.47+j%3*.48,1.31,-11.94+.41*Math.floor(j/3),.21,.16,.19)
+ block(28.3,-18,12.7,11.7);block(28.26,-12.49,5.98,.56)
+ endCellar()
+ for(const x of [25.77,30.72]){
+  const end=record(x<28?'west-crates':'east-crates','Produce crates',[x,-11.58,1.51,1.36,1.5],'wood',19)
+  for(const y of [.32,.96]){
+   Bx(larch,x,y,-11.58,1.51,.61,1.36)
+   for(const h of [-.136,.136])Bx(wood,x,y+h,-10.881,1.44,.05,.05)
+   if(y>.6)for(let j=0;j<9;j++)oval(j%2?0xe47230:0xe69d48,x-.47+j%3*.48,1.31,-11.94+.41*Math.floor(j/3),.21,.16,.19)
+  }
+  block(x,-11.58,1.51,1.36);end()
  }
- block(28.3,-18,12.7,11.7);block(28,-12,7.2,2.28)
  // Feather the snow into the foothills, leaving the drive ploughed.
  const snowBed=new T.PlaneGeometry(122,114,74,68)
  snowBed.rotateX(-pi/2)
@@ -56979,6 +57177,7 @@ function buildWillowYard(root){
   const x=north?i*3.07-39.8:(i%2?1:-1)*(38.2+rand()*2.28)
   const z=north?-27.65+rand()*1.45:-25+(i-27)*3.2
   const h=4.9+rand()*5.68
+  const end=record('pine-'+i,'Shelterbelt tree',[x,z,.57,.57,h*1.09],'wood',32)
   drum(wood,x,h*.26,z,.35,h*.53)
   for(let k=0;k<3;k++){
    const r=h*(.244-k*.043),Y=h*(.43+k*.183)
@@ -56986,6 +57185,7 @@ function buildWillowYard(root){
    part(cone,0xdde8e7,x,Y+.57,z,r*.844,h*.477,r*.844,snow)
   }
   block(x,z,.57,.57)
+  end().canopy=h*.244
  }
  for(let i=0;i<610;i++){
   const x=rand()*78-39,z=rand()*57-28.5
@@ -57014,15 +57214,24 @@ function buildWillowYard(root){
   const patch=new T.Mesh(circle,pool)
   patch.position.set(x,.079,z);patch.rotation.x=-pi/2;patch.scale.set(w,d,1);lights.add(patch)
  }
+ const glassLights=damage.capture(lights)
  for(const x of [-29,-23,-16])glow(x,1.97,-8.1,7.74,3.68)
+ spot(-22,-7.23,14,7)
+ glassLights(glass.lightOwner)
+ const houseLights=damage.capture(lights)
  for(const x of [21.6,30.4])glow(x,2.24,5.1,5.8,4.75)
+ spot(26,7.74,12,5)
+ houseLights(house)
+ const barnLights=damage.capture(lights)
  for(const x of [3,10,17])glow(x,2.53,-17.89,3.98,3.94)
- spot(-22,-7.23,14,7);spot(26,7.74,12,5)
+ barnLights(pens.lightOwner)
  for(const [x,z] of [[5,27],[-4,19],[4,10],[-4,3],[4,-2],[-16,2.91],[-24,-5],[-27,5],[14,5],[24,8.55],[13,-4]]){
+  const end=record('lamp-'+lamps.length,'Path light',[x,z,.42,.42,1.79],'metal',18)
   Bx(slate,x,.72,z,.127,1.44,.127)
   const lamp=Bx(trim,x,1.52,z,.31,.32,.31)
   lamps.push(lamp);Bx(slate,x,1.73,z,.413,.103,.413)
   glow(x,1.53,z,2.86,2.86);spot(x,z,5.42,5.42)
+  end()
  }
  const haze=new T.BufferGeometry(),flakes=new Float32Array(720*3)
  for(let i=0;i<flakes.length;i+=3){
@@ -57056,15 +57265,18 @@ function buildWillowYard(root){
    haze.attributes.position.needsUpdate=true;falling.position.x=Math.sin(t*.46)*1.5
   }
   for(const {curve,dots} of pipes)for(let i=0;i<dots.length;i++)curve.getPoint((i+t*.69)%dots.length/dots.length,dots[i].position)
+  alarm=Math.max(0,alarm-dt)
+  scatter+=((alarm>0?1:0)-scatter)*(1-Math.exp(-dt*(alarm>0?4.5:.74)))
   for(let i=0;i<bees.length;i++){
    const bee=bees[i]
    bee.visible=!night&&season===1
-   if(bee.visible)bee.position.set(-7+Math.cos(i+t*.92)*2.76,1.26+.46*Math.cos(t*3+i),9.7+Math.sin(i+t*1.1)*1.86)
+   if(bee.visible)bee.position.set(-7+Math.cos(i+t*.92)*(2.76+3*scatter),
+    1.26+.46*Math.cos(t*3+i)+(1.6+i%4*.5)*scatter,9.7+Math.sin(i+t*1.1)*(1.86+3*scatter))
   }
   glass.update(dt,t,season,night)
   pens.update(dt,t,season,night)
  }
- return {blocks,update}
+ return {blocks,update,compostBed}
 }
 
 </script><script>
@@ -57093,6 +57305,33 @@ function buildWillowPallet(parent){
  })
  parent.add(pallet)
  return pallet
+}
+
+// Share the same bibs, cap, beard and face in the cab and at the worksite.
+// No changes to the original dealership cast or the player's saved avatar.
+function willowHomesteader(){
+ const driver=person(0x9e4124),{arms,torso}=driver.userData,head=driver.head
+ const hat=0x19413f,denim=0x324e60,skin=0xce9163
+ B(denim,0,.214,-.166,.458,.36,.038,torso)
+ B(0x47687a,0,.242,-.19,.237,.179,.026,torso)
+ B(0xe1a04c,0,.316,-.204,.213,.022,.01,torso)
+ for(const s of [-1,1]){
+  B(denim,s*.148,.478,-.166,.071,.267,.037,torso)
+  B(0xc99d51,s*.148,.361,-.19,.049,.049,.017,torso)
+  B(skin,s*.18,-.022,.001,.045,.09,.118,head)
+  B(0x4f3024,s*.086,.075,-.169,.073,.014,.015,head).rotation.z=.11*s
+  B(0x74422c,s*.145,-.069,-.159,.043,.129,.046,head)
+  for(let k=0;k<2;k++)B(0xda7c42,0,-.125-k*.188,0,.17,.032,.25,arms[s<0?0:1])
+ }
+ B(0x6b3720,0,-.121,-.139,.307,.117,.092,head)
+ B(0x542416,0,-.062,-.186,.183,.033,.03,head)
+ B(0xfbe6c9,0,-.092,-.191,.092,.014,.013,head)
+ B(hat,0,.175,.012,.396,.161,.385,head)
+ B(orange,0,.131,-.228,.427,.033,.198,head).rotation.x=-.107
+ B(0xfce8b8,0,.189,-.184,.155,.084,.014,head)
+ B(orange,0,.192,-.193,.115,.042,.011,head)
+ for(const node of [head,torso,...arms])batchDetails(node)
+ return driver
 }
 
 // The farm's own LX4020. All loader, operator and tyre motions are local
@@ -57244,39 +57483,18 @@ function buildWillowTractor(parent){
  grains.name='Willow · bucket load'
  scoop.add(grains)
 
- // Build a seated operator. Jacket, bibs, cap and face stay separate
- // from the original dealership cast and the player's saved avatar.
- const driver=person(0x9e4124),{arms,legs,torso}=driver.userData,head=driver.head
+ const driver=willowHomesteader(),{arms,legs,torso}=driver.userData,head=driver.head
  driver.name='Willow Coulee · Homesteader'
  driver.position.set(0,.428,.558)
  driver.scale.setScalar(.826);g.add(driver)
- const hat=0x19413f,denim=0x324e60,skin=0xce9163
  for(const leg of legs)leg.rotation.x=1.074
  arms[0].rotation.set(1.19,0,.191)
  arms[1].rotation.set(.652,0,.108)
- B(denim,0,.214,-.166,.458,.36,.038,torso)
- B(0x47687a,0,.242,-.19,.237,.179,.026,torso)
- B(0xe1a04c,0,.316,-.204,.213,.022,.01,torso)
- for(const s of [-1,1]){
-  B(denim,s*.148,.478,-.166,.071,.267,.037,torso)
-  B(0xc99d51,s*.148,.361,-.19,.049,.049,.017,torso)
-  B(skin,s*.18,-.022,.001,.045,.09,.118,head)
-  B(0x4f3024,s*.086,.075,-.169,.073,.014,.015,head).rotation.z=.11*s
-  B(0x74422c,s*.145,-.069,-.159,.043,.129,.046,head)
-  for(let k=0;k<2;k++)B(0xda7c42,0,-.125-k*.188,0,.17,.032,.25,arms[s<0?0:1])
- }
- B(0x6b3720,0,-.121,-.139,.307,.117,.092,head)
- B(0x542416,0,-.062,-.186,.183,.033,.03,head)
- B(0xfbe6c9,0,-.092,-.191,.092,.014,.013,head)
- B(hat,0,.175,.012,.396,.161,.385,head)
- B(orange,0,.131,-.228,.427,.033,.198,head).rotation.x=-.107
- B(0xfce8b8,0,.189,-.184,.155,.084,.014,head)
- B(orange,0,.192,-.193,.115,.042,.011,head)
  const stick=group(g)
  stick.position.set(.298,1.17,.276)
  beam(stick,frame,0,0,0,0,.148,0,.024)
  B(black,0,.16,0,.054,.059,.063,stick)
- for(const node of [head,torso,...arms,g])batchDetails(node)
+ batchDetails(g)
 
  // Work lamps use a single pool of light on the drive, with no extra
  // real-time lights or shadow passes for phone players.
@@ -57340,13 +57558,13 @@ function buildWillowTractor(parent){
   return lip
  }
  pose()
- return {g,pose,loader,ballast}
+ return {g,pose,loader,ballast,operator:driver}
 }
 
 </script><script>
 // Willow Coulee's resident operates this tractor independently of the player's
 // fleet. Coordinates are in the yard frame, with the tractor facing local -Z.
-function buildWillowChores(root){
+function buildWillowChores(root,damage,compostBed){
  const machine=buildWillowTractor(root),{g,loader,ballast}=machine
  const pi=Math.PI,{smoothstep:smooth,clamp}=T.MathUtils
  const jobs=[
@@ -57400,6 +57618,12 @@ function buildWillowChores(root){
  const bed=group(delivery)
  for(let j=0;j<35;j++)rock(bed,j%2?0x65361d:0x714731,-8.55+.257*(j%7-3),.025,5.65+Math.floor(j/7)*.232,.296,.18+.056*Math.sin(j),.26)
  bed.position.y=.6
+ const tractor=damage.part('tractor','Kubota LX4020',[0,0,1.84,4.97,2.52],'metal',85)
+ const stock=damage.part('supply-bay','Supply bay',[10.37,14.1,3.24,3.7,1.23],'wood',43)
+ const straw=damage.part('straw-pallet','Straw pallet',[7,-4.27,1.24,1.02,.93],'wood',19)
+ damage.tag(stock,...bay.children)
+ damage.tag(straw,outbound)
+ damage.tag(compostBed,bed)
  batchDetails(bay);batchDetails(pile);batchDetails(bed)
  // Each pass alters the actual road surface until the next pair of passes.
  const lane=group(root),strips=[],banks=[]
@@ -57435,6 +57659,7 @@ function buildWillowChores(root){
   strips.push({strip,ruts,drift,clods:surface(side,false),snow:surface(side,true)});banks.push(bank)
  }
  const spill=group(root)
+ damage.tag(tractor,g,spill)
  for(let i=0;i<26;i++)rock(spill,i%2?0x6b472e:0x865740,0,0,0,.059,.063,.061)
  const spray=group(blade)
  for(let i=0;i<22;i++)rock(spray,0xe4effd,0,0,0,.12,.109,.095)
@@ -57513,9 +57738,21 @@ function buildWillowChores(root){
    forward<(s.season<2?3.18:s.season===2?1.63:2.53)+r&&forward>-(s.season===2?2.47:1.79)-r
  }
  function blocked(x,z,r){
-  if(Math.abs(x-10.37)<1.56+r&&Math.abs(z-14.1)<1.76+r)return true
-  if(outbound.visible&&Math.abs(x-7)<.62+r&&Math.abs(z+4.27)<.51+r)return true
-  return footprint(x,z,r)
+  if(!stock.broken&&Math.abs(x-10.37)<1.56+r&&Math.abs(z-14.1)<1.76+r)return true
+  if(!straw.broken&&straw.active&&Math.abs(x-7)<.62+r&&Math.abs(z+4.27)<.51+r)return true
+  return !tractor.broken&&footprint(x,z,r)
+ }
+ // Follow the centre of the whole rig including the front or rear implement.
+ function updateTargets(){
+  const a=Math.sin(s.yaw),b=Math.cos(s.yaw)
+  const w=s.season===3?2.44:1.84
+  const front=s.season<2?3.18:s.season===2?1.63:2.53,rear=s.season===2?2.47:1.79
+  const mid=(rear-front)*.5,d=rear+front
+  const box=tractor.rect
+  box[0]=s.x+a*mid;box[1]=s.z+b*mid
+  box[2]=Math.abs(b)*w+Math.abs(a)*d
+  box[3]=Math.abs(a)*w+Math.abs(b)*d
+  straw.active=outbound.visible
  }
  function inWay(actor,r,reverse){
   const dx=actor.x-root.position.x-s.x,dz=actor.z-root.position.z-s.z
@@ -57596,11 +57833,14 @@ function buildWillowChores(root){
   })
   s.phase=[winter?'Splitting the drift':'Levelling the ruts','Raising the '+(winter?'blade':'scraper'),'Backing up for the next pass','Lowering the '+(winter?'blade':'scraper')][stage]
  }
+ function durations(season){
+  return season<2?[1.93,4.5,season===0?10.4:8.42,2.66,season===0?12.9:10.8,4.32]:[8.2,1.32,9.01,1.12]
+ }
  function update(dt,season,night){
   const changed=season!==s.season
   if(changed)switchJob(season)
   const handling=season<2
-  const times=handling?[1.93,4.5,season===0?10.4:8.42,2.66,season===0?12.9:10.8,4.32]:[8.2,1.32,9.01,1.12]
+  const times=durations(season)
   if(changed)clearStart(handling,times)
   const backwards=i=>handling?i===1||i===4:i===2
   const reverse=backwards(stage)
@@ -57621,6 +57861,7 @@ function buildWillowChores(root){
   const oldLift=s.lift,oldTip=s.tip
   if(handling)loaderWork(season,u)
   else roadWork(season,u)
+  updateTargets()
   s.velocity=step?Math.abs(distance)/step:0
   s.lifting=!changed&&(Math.abs(oldLift-s.lift)+Math.abs(oldTip-s.tip)>.002)
   if(wait)s.phase='Waiting for the lane to clear'
@@ -57638,7 +57879,534 @@ function buildWillowChores(root){
   const x=s.x>3?s.x-3.8:s.x+3.8,z=s.z+2.8
   return [x,z,Math.atan2(x-s.x,z-s.z)]
  }
- return {update,blocked,landing,state:s}
+ // A repair can interrupt any phase. Recreate the pose from the route so an
+ // old or edited save can never teleport the parked rig across the map.
+ function snapshot(){
+  return {season:s.season,stage,age,pass,loads:s.loads,cleared:cleared.slice()}
+ }
+ function resume(data,night=false){
+  if(!data||!Number.isInteger(data.season)||!jobs[data.season])return false
+  const times=durations(data.season)
+  if(!Number.isInteger(data.stage)||!times[data.stage]||!Number.isFinite(data.age)||
+   data.age<0||data.age>=times[data.stage]||![0,1].includes(data.pass)||
+   !Number.isSafeInteger(data.loads)||data.loads<0||!Array.isArray(data.cleared)||
+   data.cleared.length!==2||!data.cleared.every(n=>Number.isFinite(n)&&n>=0&&n<=1))return false
+  switchJob(data.season)
+  stage=data.stage;age=data.age;pass=data.pass;s.loads=data.loads
+  cleared[0]=data.cleared[0];cleared[1]=data.cleared[1]
+  update(0,data.season,night)
+  return true
+ }
+ return {update,blocked,landing,snapshot,resume,state:s,machine:{g,operator:machine.operator}}
+}
+
+</script><script>
+// Same resident as the LX4020 driver. The feet and the end of the hammer
+// follow their own arcs so walking and working can run at different rates.
+function buildWillowBuilder(root){
+ const g=group(root),worker=willowHomesteader(),{torso,legs,arms}=worker.userData
+ const head=worker.head,elbows=[],leather=0x754128,brass=0xda9b41,iron=0x465059
+ g.name='Willow Coulee · Repairs'
+ g.add(worker)
+ g.visible=false
+
+ // Riveted nail pouch, folding rule, pencils and a tape measure.
+ B(leather,0,.026,0,.516,.107,.359,torso)
+ B(brass,0,.026,-.194,.128,.078,.025,torso)
+ B(0x552919,.142,.024,.219,.214,.228,.115,torso)
+ B(0xa56136,.142,-.029,.241,.193,.134,.106,torso)
+ for(const side of [-1,1]){
+  B(brass,.141+side*.073,.018,.3,.018,.018,.013,torso)
+  B(side<0?orange:0xffd46d,.152+side*.049,.156,.221,.028,.18,.024,torso).rotation.z=-side*.17
+ }
+ B(iron,-.136,.048,.209,.169,.139,.073,torso)
+ B(0xffbd25,-.136,.048,.254,.118,.103,.035,torso)
+ B(black,-.136,.051,.276,.065,.037,.013,torso)
+ B(0xe6a04c,-.198,.226,-.195,.028,.2,.021,torso).rotation.z=.048
+ batchDetails(torso)
+
+ // Switch the cab's straight sleeves to jointed sleeves and work gloves.
+ for(const arm of arms){
+  arm.clear()
+  const fore=group(arm)
+  fore.position.y=-.286
+  elbows.push(fore)
+  B(0x9e4124,0,-.116,0,.166,.345,.235,arm)
+  B(0xda7c42,0,-.125,0,.171,.034,.24,arm)
+  B(0x732e1f,0,-.246,0,.173,.043,.241,arm)
+  B(0x9e4124,0,-.073,0,.158,.275,.192,fore)
+  B(0xda7c42,0,-.069,0,.162,.038,.2,fore)
+  B(leather,0,-.188,0,.161,.063,.186,fore)
+  B(0xe5a849,0,-.275,0,.15,.153,.162,fore)
+  B(0xae7431,0,-.271,-.079,.133,.092,.039,fore)
+  batchDetails(arm);batchDetails(fore)
+ }
+ const hammer=group(elbows[1])
+ hammer.name='Claw hammer'
+ hammer.position.set(0,-.275,0)
+ B(0xd49550,0,.154,0,.044,.493,.052,hammer)
+ B(iron,0,.015,0,.057,.227,.067,hammer)
+ B(orange,0,.113,0,.063,.036,.071,hammer)
+ B(iron,0,.354,0,.108,.105,.116,hammer)
+ B(steel,0,.355,-.081,.082,.078,.065,hammer)
+ B(0xc3cfd3,0,.355,-.124,.105,.101,.031,hammer)
+ for(const side of [-1,1]){
+  const x=.031*side
+  beam(hammer,iron,x,.383,.039,x,.371,.107,.046)
+  beam(hammer,steel,x,.371,.103,x,.317,.155,.035)
+ }
+ batchDetails(hammer)
+ worker.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true})
+ const contact=new T.Mesh(new T.CircleGeometry(1,18),new T.MeshBasicMaterial({
+  color:0x231e18,transparent:true,opacity:.22,depthWrite:false
+ }))
+ contact.rotation.x=-Math.PI/2;contact.position.y=.074;contact.scale.set(.42,.31,1)
+ g.add(contact)
+
+ let step=0,beat=0,reach=0
+ function pose(x,z,yaw,walking,working,dt=0){
+  if(walking&&g.visible)step+=Math.min(.24,Math.hypot(x-g.position.x,z-g.position.z))*4.42
+  g.position.set(x,0,z);g.rotation.y=yaw
+  // Three taps, then a brief pause to line up the next nail.
+  const prior=beat
+  beat=working?(beat+dt/.81)%4:0
+  const v=beat%1,smooth=T.MathUtils.smoothstep
+  const hit=beat<3&&v>=.69&&(prior%1<.69||Math.floor(beat)!==Math.floor(prior))
+  const draw=beat<3?smooth(v,0,.49)*(1-smooth(v,.49,.69))+.13*Math.sin(Math.PI*smooth(v,.69,.93)):0
+  reach+=((working?1:0)-reach)*Math.min(1,dt*9)
+  const stride=walking?.424*Math.sin(step):0
+  const stance=reach*.108
+  // Keep the near boot planted through the swing.
+  legs[0].rotation.x=stance-stride
+  legs[1].rotation.x=stride-stance
+  worker.position.y=.077-.84*(1-Math.cos(stride-stance))+.04*Math.abs(stride)
+  torso.rotation.set(-reach*(.201-.177*draw),.199*stride+reach*(.098-.21*draw),.036*stride)
+  head.rotation.set(reach*(-.185+.103*draw),-torso.rotation.y*.75,0)
+  arms[0].rotation.set(.79*stride+.23*reach,0,-.114)
+  elbows[0].rotation.x=.19+.79*reach
+  arms[1].rotation.set(.083-.64*stride+reach*(.39+.69*draw),0,.118-.18*reach)
+  elbows[1].rotation.x=.219+reach*(.536+.498*draw)
+  // Wrist snaps through last so the steel face meets the 1.14 m bench.
+  hammer.rotation.x=-1.937+.68*draw
+  return hit
+ }
+ return {g,pose}
+}
+
+</script><script>
+// All measurements below are in the homestead's local metre grid. A part owns
+// its collision surfaces AND the original drawing slots, even in shared batches.
+function buildWillowRepairs(root){
+ const parts=new Map(),alarms=[],queue=[],hidden=new T.Matrix4().makeScale(0,0,0)
+ const {clamp}=T.MathUtils,{x:X,z:Z}=root.position
+ let yard,chores,builder,fx,site,route=[],destination=null,returning=false
+ let x=0,z=0,yaw=0,working=false,waiting=false,stage=-1,angle=.79
+ function scope(prefix='',dx=0,dz=0){
+  function tag(part,...members){
+   for(const mesh of members){
+    if(!mesh||mesh.willowSlot)continue
+    const entry={mesh}
+    part.slots.push(entry)
+    mesh.willowSlot=entry
+   }
+  }
+  return {
+   scope:(name,u,v)=>scope(prefix+name+'/',dx+u,dz+v),
+   part(id,title,rect,kind,seconds){
+    id=prefix+id
+    if(parts.has(id))throw Error('Duplicate Willow part '+id)
+    rect[0]+=dx;rect[1]+=dz
+    const item={id,title,rect,kind,seconds,slots:[],walls:[],broken:false,done:0}
+    parts.set(id,item)
+    return item
+   },
+   tag,
+   capture(...parents){
+    const offsets=parents.map(g=>g.children.length)
+    return part=>parents.forEach((g,i)=>tag(part,...g.children.slice(offsets[i])))
+   },
+   onImpact:fn=>alarms.push((u,v,r)=>fn(u-dx,v-dz,r))
+  }
+ }
+ function connect(land,resident){
+  yard=land;chores=resident
+  for(const wall of yard.blocks)wall.owner?.walls.push(wall)
+ }
+ const eligible=item=>!item.broken&&item.active!==false
+ const touches=([a,b,w,d],u,v,r)=>Math.abs(u-a)<w/2+r&&Math.abs(v-b)<d/2+r
+ function distance([a,b,w,d],u,v){
+  return Math.hypot(Math.max(0,Math.abs(a-u)-w/2),Math.max(0,Math.abs(b-v)-d/2))
+ }
+ function surfaces(item){
+  return item.walls.length?item.walls:[item.rect]
+ }
+ function blocks(u,v,r){
+  return chores.blocked(u,v,r)||yard.blocks.some(w=>!w.owner?.broken&&touches(w,u,v,r))
+ }
+ function expose(item,fraction){
+  for(const entry of item.slots){
+   const {mesh,index,matrix}=entry
+   const shown=fraction>=1||fraction>0&&entry.at<=fraction
+   if(entry.masked===!shown)continue
+   if(matrix){
+    if(!mesh.boundingSphere)mesh.computeBoundingSphere()
+    mesh.setMatrixAt(index,shown?matrix:hidden)
+    mesh.instanceMatrix.needsUpdate=true
+   }else if(shown)mesh.visible=entry.visible
+   else{entry.visible=mesh.visible;mesh.visible=false}
+   entry.masked=!shown
+  }
+ }
+ // Seasonal groups may update their visibility every frame. Restore their
+ // current flags for animation, then mask only the unrepaired pieces again.
+ function mask(after){
+  for(const item of queue)for(const e of item.slots)if(!e.matrix&&e.masked){
+   if(after){e.visible=e.mesh.visible;e.mesh.visible=false}
+   else e.mesh.visible=e.visible
+  }
+ }
+ function breakPart(item,u,v,dx,dz,power,restored=false){
+  if(item.broken)return
+  const [a,b,w,d,h,y=0]=item.rect
+  const samples=[],matrix=new T.Matrix4(),point=new T.Vector3(),color=new T.Color()
+  let n=0
+  for(const e of item.slots){
+   const m=e.mesh
+   m.updateWorldMatrix(true,false)
+   matrix.copy(m.matrixWorld)
+   if(e.matrix)matrix.multiply(e.matrix)
+   point.setFromMatrixPosition(matrix).sub(root.position)
+   e.at=m.isGroup||m.isInstancedMesh&&!e.matrix?1:
+    clamp(.22+.68*(point.y-y)/Math.max(.2,h)+.09*((n++*.618)%1),.28,.97)
+   if(!m.isMesh||m.material?.transparent&&m.material.opacity<.15||point.y<.09)continue
+   if(e.matrix)m.getColorAt(e.index,color)
+   else color.copy(m.material.color)
+   samples.push({x:point.x,z:point.z,y:point.y,color:color.getHex()})
+  }
+  item.broken=true;item.done=0;queue.push(item)
+  expose(item,0)
+  fx??=willowRubble(root,yard.blocks)
+  fx.scatter(item,samples,u,v,dx,dz,power,restored)
+  if(!builder){
+   builder=buildWillowBuilder(root)
+   site=willowWorksite(root)
+  }
+  if(queue.length===1){
+   if(!returning){
+    const q=chores.state
+    x=q.x+1.38*Math.cos(q.yaw);z=q.z-1.38*Math.sin(q.yaw);yaw=q.yaw
+    if(blocks(x,z,.21)){x=q.x-1.42*Math.cos(q.yaw);z=q.z+1.42*Math.sin(q.yaw)}
+   }
+   returning=false;destination=null
+   chores.machine.operator.visible=false
+   builder.g.visible=true;builder.pose(x,z,yaw,false,false,0)
+  }
+ }
+ function strike(u,v,r,dx,dz,power,mode,y=0,probe=null){
+  let first=null
+  for(const item of parts.values()){
+   if(!eligible(item))continue
+   const [a,b,w,d,h,base=0]=item.rect
+   if(!probe&&(y+r<base||y-r>base+h))continue
+   let hit=false,kick=power,nx=dx,nz=dz
+   for(const wall of surfaces(item)){
+    if(probe){
+     const [cx,cz,width,depth]=wall
+     const q=probe({x:X+cx,y:base,z:Z+cz},0,width/2,depth/2,h)
+     if(!q||q.rate<.89)continue
+     nx=q.dx;nz=q.dz;kick=clamp(2+q.rate*1.8,3,18)
+    }else if(distance(wall,u,v)>r)continue
+    hit=true;break
+   }
+   if(!hit)continue
+   if(mode==='drive'){
+    const limit=item.kind==='plant'?2.2:item.kind==='glass'?3.1:item.seconds>=65?7:4.4
+    if(kick<limit)continue
+   }
+   if(mode==='cut'&&!['wood','plant'].includes(item.kind))continue
+   breakPart(item,u,v,nx,nz,kick)
+   first??=item
+  }
+  if(!first)return false
+  for(const item of parts.values()){
+   if(eligible(item)&&item.supports?.length&&item.supports.every(s=>s.broken))breakPart(item,u,v,dx,dz,power)
+  }
+  for(const alert of alarms)alert(u,v,mode==='blast'?12:7)
+  if(mode!=='blast'){
+   motor?.effect?.('thud',.58)
+   motor?.cue?.(first.kind==='metal'?'metal':'wreck',.57)
+   say(first.title+' damaged · Homesteader on the way')
+  }
+  return true
+ }
+ function rocket(u,y,v){
+  for(const item of parts.values()){
+   const [,,,,h,base=0]=item.rect
+   if(eligible(item)&&y>=base-.17&&y<=base+h+.17&&surfaces(item).some(w=>touches(w,u,v,.21)))return true
+  }
+  return false
+ }
+
+ // Only plan when switching jobs. Flood the walkable yard in half-metre
+ // steps, aiming for a reachable face of the ruin rather than its centre.
+ function plan(item){
+  const goal=item?.rect||parts.get('tractor').rect
+  const [cx,cz,width,depth]=goal
+  const cols=185,rows=145,N=cols*rows,map=new Int32Array(N),todo=new Int32Array(N)
+  const gx=i=>i%cols*.5-46,gz=i=>Math.floor(i/cols)*.5-36
+  const start=clamp(Math.round((x+46)*2),0,cols-1)+cols*clamp(Math.round((z+36)*2),0,rows-1)
+  let best=start,score=Infinity,tail=1
+  todo[0]=start;map[start]=-1
+  for(let head=0;head<tail;head++){
+   const i=todo[head],u=gx(i),v=gz(i),gap=distance(goal,u,v)
+   // Reserve space for the bench. A narrow aisle can fall back to the
+   // closest accessible point if the whole bench would not fit.
+   const corner=Math.max(width,depth)>=3&&Math.abs(u-cx)>width/2-1.32&&Math.abs(v-cz)>depth/2-1.32
+   const d=Math.abs(gap-1.44)+(corner?.8:0)
+   if(d<score){best=i;score=d}
+   if(d<.241||head>900&&score<.54)break
+   for(const j of [i-1,i+1,i-cols,i+cols]){
+    if(j<0||j>=N||map[j]||Math.abs(gx(j)-u)>1)continue
+    const a=gx(j),b=gz(j)
+    if(blocks(a,b,.21)){map[j]=-2;continue}
+    map[j]=i+1;todo[tail++]=j
+   }
+  }
+  route=[]
+  for(let i=best;i!==start;i=map[i]-1)route.push([gx(i),gz(i)])
+  destination=goal
+  angle=.79
+ }
+ // Pick an unobstructed shoulder to watch over, once per job. Check both
+ // ends of the bench so the camera doesn't sit in the next building.
+ function viewpoint(){
+  let best=-Infinity,chosen=.79
+  const trees=[]
+  for(const item of parts.values())if(!item.broken&&item.canopy)trees.push(item)
+  for(const offset of [1.17,-1.17,.91,-.91,.5,-.5,0,1.65,-1.65,2.05,-2.05]){
+   const a=Math.PI/2-yaw+offset
+   let score=-Math.abs(Math.abs(offset)-1.17)
+   for(let i=1;i<=11;i++){
+    const u=x+i*.54*Math.cos(a),v=z+i*.54*Math.sin(a)
+    if(blocks(u,v,.37)||blocks(u-Math.sin(yaw)*(1-i/11),v-Math.cos(yaw)*(1-i/11),.25))score-=3
+    if(i>2&&trees.some(t=>Math.hypot(u-t.rect[0],v-t.rect[1])<t.canopy+.38))score-=6
+    if(touches(destination,u,v,.05))score-=1
+   }
+   if(score>best){best=score;chosen=a}
+  }
+  return chosen
+ }
+ function occupied(item){
+  const inside=(q,r)=>q.y<item.rect[4]+1&&surfaces(item).some(w=>touches(w,q.x-X,q.z-Z,r))
+  return inside(p,walking?.38:kind==='bike'?.48:1.52)||
+   walking&&parked?.g.visible&&inside(parked.g.position,1.55)
+ }
+ function tick(dt,local){
+  if(!builder)return
+  fx.step(dt,local)
+  if(!queue.length&&!returning)return
+  const job=queue[0]
+  if(!destination){
+   // Replace supporting walls before a roof or overhead pipe they carried.
+   const support=job?.supports?.find(q=>q.broken)
+   if(support){
+    queue.splice(queue.indexOf(support),1);queue.unshift(support)
+    return
+   }
+   plan(job)
+  }
+  let move=dt*1.72
+  while(route.length&&move>0){
+   const [u,v]=route.at(-1),dx=u-x,dz=v-z,len=Math.hypot(dx,dz)
+   if(len>.001)yaw=Math.atan2(-dx,-dz)
+   if(len>move){x+=dx/len*move;z+=dz/len*move;break}
+   x=u;z=v;route.pop();move-=len
+  }
+  working=waiting=false
+  if(!route.length){
+   if(returning){
+    returning=false;builder.g.visible=false;chores.machine.operator.visible=true
+    return
+   }
+   const [a,b,w,d]=destination
+   const dx=clamp(x,a-w/2,a+w/2)-x,dz=clamp(z,b-d/2,b+d/2)-z
+   yaw=Math.atan2(-dx,-dz)
+   if(stage<0)angle=viewpoint()
+   waiting=job.done>=.94&&occupied(job)
+   working=!waiting
+   if(working)job.done=Math.min(1,job.done+dt/job.seconds)
+   const next=Math.floor(job.done*8)
+   if(stage!==next){
+    stage=next
+    expose(job,job.done)
+    fx.clear(job,job.done)
+   }
+   site.pose(x,z,yaw,job.done,job.kind)
+   if(job.done>=1){
+    job.broken=false;queue.shift()
+    site.g.visible=false;stage=-1;destination=null
+    returning=!queue.length
+    working=false
+   }
+  }
+  const tap=builder.pose(x,z,yaw,!!route.length,working,dt)
+  if(tap&&local){
+   const volume=Math.max(0,1-Math.hypot(C.position.x-X-x,C.position.z-Z-z)/17)
+   if(volume>.01)motor?.effect?.('thud',volume*.23)
+  }
+ }
+ function status(){
+  if(!queue.length&&!returning)return null
+  const item=queue[0]
+  return {x,z,yaw,angle,returning,working,waiting,remaining:queue.length,id:item?.id,
+   title:item?.title||'Kubota LX4020',percent:Math.floor((item?.done||0)*100),
+   phase:returning?'Back to the tractor':waiting?'Clear the site':working?'Rebuilding':'Walking to the job'}
+ }
+ function saveDamage(){
+  if(!queue.length)return null
+  return {jobs:queue.map(q=>[q.id,q.done]),x,z,tractor:chores.snapshot()}
+ }
+ function loadDamage(data){
+  for(const item of queue){
+   expose(item,1);item.broken=false;fx.clear(item,1)
+  }
+  queue.length=0;stage=-1;destination=null;returning=working=waiting=false
+  fx?.step(0,false)
+  if(builder){builder.g.visible=site.g.visible=false;chores.machine.operator.visible=true}
+  if(!Array.isArray(data?.jobs))return
+  chores.resume(data.tractor)
+  for(const pair of data.jobs.slice(0,parts.size)){
+   if(!Array.isArray(pair))continue
+   const [id,done]=pair,item=parts.get(id)
+   if(!item||item.broken)continue
+   breakPart(item,item.rect[0],item.rect[1],0,0,0,true)
+   if(Number.isFinite(done)){
+    item.done=clamp(done,0,.999)
+    expose(item,item.done);fx.clear(item,item.done)
+   }
+  }
+  if(queue.length&&Number.isFinite(data.x)&&Number.isFinite(data.z)){
+   x=clamp(data.x,-46,46);z=clamp(data.z,-36,36)
+   builder.pose(x,z,yaw,false,false,0)
+  }
+ }
+ return {damage:scope(),connect,blocks,strike,rocket,mask,tick,status,save:saveDamage,load:loadDamage,
+  tractorDown:()=>!!parts.get('tractor')?.broken,
+  busy:()=>queue.length>0||returning}
+}
+
+// A portable workbench, tool chest, striped barricade and sawn timber.
+// The home owner brings materials to the accessible side of each job.
+function willowWorksite(root){
+ const g=group(root),gold=0xffb432,wood=0xd19854,iron=0x263438
+ g.name='Willow Coulee · Repair station'
+ const stock=[],frame=group(g)
+ for(const s of [-1,1]){
+  for(const k of [-1,1])B(iron,.39*s,.48,.17*k,.065,.92,.073,frame).rotation.x=k*.23
+  B(wood,.39*s,.94,0,.115,.08,.56,frame)
+ }
+ for(let i=0;i<3;i++)B(i===1?0x96602d:wood,0,1.03,.165*(i-1),1.46,.12,.159,frame)
+ B(gold,0,.61,.21,1.08,.16,.069,frame)
+ for(let i=-2;i<=2;i++)B(iron,.199*i,.61,.25,.089,.181,.016,frame).rotation.z=-.49
+ frame.position.z=-.99
+ for(let i=0;i<5;i++)stock.push(B(i%2?wood:0xe3bd89,1.25,.135+.108*i,-1,1.02,.103,.375,g))
+ B(0xb22f19,-1.07,.24,-.89,.64,.44,.382,g)
+ B(iron,-1.07,.46,-.89,.66,.094,.41,g)
+ B(steel,-1.07,.414,-.677,.104,.12,.022,g)
+ for(const s of [-1,1])B(iron,-1.07+s*.1,.551,-.89,.045,.134,.037,g)
+ B(iron,-1.07,.61,-.89,.24,.042,.037,g)
+ batchDetails(frame)
+ g.visible=false
+ return {g,pose(x,z,yaw,fraction,kind){
+  g.visible=true;g.position.set(x,.052,z);g.rotation.y=yaw
+  for(const [i,m] of stock.entries()){
+   m.visible=i<5-fraction*5
+   m.material=materials[kind==='metal'?steel:wood]
+  }
+ }}
+}
+
+// Pool the fragments across the whole farm. The bound holds even when the
+// player levels several buildings, and settled material stops integrating.
+function willowRubble(root,walls){
+ const debris=[],limit=340,m=new T.InstancedMesh(box,new T.MeshStandardMaterial({roughness:.74}),limit)
+ const tmp=new T.Object3D(),tint=new T.Color(),{clamp}=T.MathUtils
+ let dirty=false
+ m.count=0;m.name='Willow Coulee · Salvage';m.frustumCulled=false
+ m.castShadow=m.receiveShadow=true;root.add(m)
+ const palette={
+  glass:[0x99e0ec,0xc9fbff,0x547a85],wood:[0x88411e,0xca8853,0xedb573],
+  stone:[0x756e62,0x958d80,0xd1cbaf],metal:[0x49545b,0xb5c2c8,0x384149],
+  plant:[0x476530,0x8bb14b,0x6b402c]
+ }
+ function scatter(item,samples,u,v,dx,dz,power,restored){
+  const [a,b,w,d,h,base=0]=item.rect
+  const count=Math.min(56,7+Math.ceil(2*Math.sqrt(w*d)+h*3)),colors=palette[item.kind]
+  const scale=clamp(Math.sqrt(w*d)*.29,.45,1.4)
+  // Keep the game's weather and AI random streams independent.
+  let seed=15847+Math.round(Math.abs(100*a+53*b))
+  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+  for(let i=0;i<count;i++){
+   const q=samples[Math.floor(rand()*samples.length)]
+   const x=clamp(q?.x??a+(rand()-.5)*w,a-w/2,a+w/2),z=clamp(q?.z??b+(rand()-.5)*d,b-d/2,b+d/2)
+   const y=clamp(q?.y??base+h*rand(),.17,h+base),angle=Math.atan2(z-v,x-u)+(rand()-.5)*2.9
+   const impulse=clamp(power*.42,1.2,9)*(.34+rand()*.66)/(1+Math.hypot(x-u,z-v)*.19)
+   const width=scale*(.23+rand()*1.31),height=item.kind==='glass'?.037:scale*(.11+rand()*.19)
+   const depth=scale*(.1+rand()*.38),floor=.074+height/2+rand()*.063
+   const bounce=item.kind==='metal'?.43:item.kind==='glass'?.16:item.kind==='stone'?.22:.31
+   debris.push({item,x,z,y:restored?floor:y,floor,width,height,depth,bounce,
+    tint:i%3&&q?q.color:colors[i%3],rx:0,ry:rand()*6.28,rz:0,
+    vx:(dx*.68+Math.cos(angle))*impulse,vz:(dz*.68+Math.sin(angle))*impulse,
+    vy:impulse*(.37+rand())+1.25,spin:(rand()-.5)*17,rest:restored,order:(i+1)/count})
+  }
+  if(debris.length>limit)debris.splice(0,debris.length-limit)
+  dirty=true
+ }
+ function clear(item,fraction){
+  for(let i=debris.length-1;i>=0;i--)if(debris[i].item===item&&debris[i].order<=fraction){
+   debris.splice(i,1);dirty=true
+  }
+ }
+ function step(dt,local){
+  const n=Math.max(1,Math.ceil(dt/.025)),delta=dt/n
+  let moving=false
+  for(const f of debris){
+   if(local&&!walking&&Math.abs(speed)>1.1&&f.y<1.3&&Math.hypot(f.x+root.position.x-p.x,f.z+root.position.z-p.z)<1.37){
+    f.vx=-Math.sin(player.rotation.y)*speed*.78;f.vz=-Math.cos(player.rotation.y)*speed*.78
+    f.vy=2.4;f.rest=false
+   }
+   if(f.rest)continue
+   moving=true
+   for(let j=0;j<n;j++){
+    f.vy-=9.81*delta;f.y+=f.vy*delta
+    const ox=f.x,oz=f.z
+    f.x+=f.vx*delta;f.z+=f.vz*delta
+    // Let pieces fly over low rails, ricochet off intact buildings and
+    // pass through gaps left by earlier hits in the same explosion.
+    for(const wall of walls){
+     if(wall.owner?.broken||f.y>(wall.owner?.rect[4]??2))continue
+     const dx=Math.abs(f.x-wall[0]),dz=Math.abs(f.z-wall[1])
+     if(dx>=wall[2]/2+.05||dz>=wall[3]/2+.05)continue
+     if(Math.abs(ox-wall[0])>=wall[2]/2+.05){f.x=ox;f.vx*=-f.bounce}
+     else if(Math.abs(oz-wall[1])>=wall[3]/2+.05){f.z=oz;f.vz*=-f.bounce}
+    }
+    f.rx+=f.spin*.55*delta;f.ry+=f.spin*delta;f.rz-=f.spin*.74*delta
+    if(f.y>f.floor)continue
+    f.y=f.floor;f.vy*=-f.bounce;f.vx*=.61;f.vz*=.61;f.spin*=.6
+    if(f.vy<.54){f.rest=true;f.rx=f.rz=0;break}
+   }
+  }
+  if(!moving&&!dirty)return
+  m.count=debris.length
+  for(const [i,f] of debris.entries()){
+   tmp.position.set(f.x,f.y,f.z);tmp.scale.set(f.width,f.height,f.depth)
+   tmp.rotation.set(f.rx,f.ry,f.rz);tmp.updateMatrix();m.setMatrixAt(i,tmp.matrix)
+   if(dirty)m.setColorAt(i,tint.setHex(f.tint))
+  }
+  if(dirty&&m.instanceColor)m.instanceColor.needsUpdate=true
+  dirty=false;m.instanceMatrix.needsUpdate=true
+ }
+ return {scatter,clear,step}
 }
 
 </script><script>
@@ -57658,9 +58426,10 @@ function willowEnergy(season,night){
 function createWillow(){
  const X=-233,Z=-208,origin=new T.Vector3(X,0,Z),root=group()
  root.name='Willow Coulee';root.position.copy(origin)
+ const repairs=buildWillowRepairs(root)
  buildPrairieLane()
  let yard,skyline,season=1,night=false,t=0,active=false,index=0,pan=0,drag=null
- let chores,tracking=false,lastAction=''
+ let chores,tracking=false,lastAction='',watchingRepairs=false
  const names=['Spring','Summer','Autumn','Winter'],deck=el('willowDeck'),inspect=el('willowInspect')
  const walkTo=(x,z,a=0)=>[x,z,a]
  // Camera, focus, walking spot, title, system, field notes, seasonal emphasis.
@@ -57726,9 +58495,10 @@ function createWillow(){
  const near=(x,z,w=42,d=32)=>Math.abs(x-X)<w&&Math.abs(z-Z)<d
  function ensure(){
   if(!yard){
-   yard=buildWillowYard(root)
-   chores=buildWillowChores(root)
+   yard=buildWillowYard(root,repairs.damage)
+   chores=buildWillowChores(root,repairs.damage,yard.compostBed)
    chores.update(0,season,false)
+   repairs.connect(yard,chores)
    skyline=buildCampSky()
   }
   root.visible=true
@@ -57739,7 +58509,50 @@ function createWillow(){
  function blocks(x,z,r=.34){
   if(!near(x,z,44,34))return false
   ensure()
-  return chores.blocked(x-X,z-Z,r)||yard.blocks.some(([a,b,w,d])=>Math.abs(x-X-a)<w/2+r&&Math.abs(z-Z-b)<d/2+r)
+  return repairs.blocks(x-X,z-Z,r)
+ }
+ function drive(x,z,r,yaw){
+  if(!near(x,z,48,38))return false
+  ensure()
+  const dx=-Math.sin(yaw)*Math.sign(speed),dz=-Math.cos(yaw)*Math.sign(speed)
+  const power=Math.abs(speed)*(kind==='bike'?.29:kind==='rtv'?.72:1)
+  if(power>=2&&p.y<2.4){
+   const reach=kind==='bike'?.22:kind==='rtv'?.48:.74
+   if(repairs.strike(x-X+reach*dx,z-Z+reach*dz,r+.04,dx,dz,power,'drive',p.y+.41)){
+    speed*=.42
+   }
+  }
+  return repairs.blocks(x-X,z-Z,r)
+ }
+ function rocket(q){
+  if(!near(q.x,q.z,46,37))return false
+  ensure()
+  return repairs.rocket(q.x-X,q.y,q.z-Z)
+ }
+ function blast(q){
+  if(!near(q.x,q.z,51,40))return false
+  ensure()
+  const disabled=repairs.tractorDown()
+  repairs.strike(q.x-X,q.z-Z,4.83,0,0,19,'blast',q.y)
+  return !disabled&&repairs.tractorDown()
+ }
+ function implement(q,probe){
+  if(!near(q.x,q.z,52,42))return
+  ensure()
+  return repairs.strike(q.x-X,q.z-Z,1.36,-Math.sin(player.rotation.y),-Math.cos(player.rotation.y),6,probe?'tool':'cut',q.y,probe)
+ }
+ function load(data){
+  if(!data?.jobs?.length&&!yard)return
+  ensure();repairs.load(data)
+  if(repairs.busy())season=chores.state.season
+ }
+ function animate(dt,lit,section,local=true){
+  const busy=repairs.busy()
+  if(busy&&local)repairs.mask(false)
+  else if(local)chores.update(dt,season,lit)
+  if(local)yard.update(dt,t,season,lit,section)
+  if(busy&&local)repairs.mask(true)
+  repairs.tick(dt,local)
  }
  function gravel(x,z){
   if(x> -166||x< -240||z> -80||z< -215)return false
@@ -57762,17 +58575,32 @@ function createWillow(){
  }
  function set(id,value){el('willow'+id).textContent=value}
  function jobStatus(){
+  const repair=repairs.status()
+  if(repair){
+   const signature=[repair.title,repair.remaining,repair.phase,repair.percent].join('/')
+   if(lastAction===signature)return
+   set('Topic','Willow Coulee  /  Repairs')
+   set('Number',repair.returning?'All clear':repair.remaining+(repair.remaining===1?' job':' jobs')+' left')
+   set('Title',repair.title)
+   set('Copy',repair.returning?'Repairs finished. Time to get back to the chores.':repair.waiting?
+    'Move yourself and your vehicle clear so the homesteader can finish the repair.':
+    'The LX4020 is parked. The homesteader tackles one repair at a time, then gets back to the farm chores.')
+   set('Season',repair.phase+(repair.returning?'':'   ·   '+repair.percent+'%'))
+   lastAction=signature
+   return
+  }
   const job=chores.state
   const text=job.phase+'   ·   '+job.loads+(season<2?(job.loads===1?' load':' loads'):(job.loads===1?' pass':' passes'))
   if(lastAction!==text){set('Season',text);lastAction=text}
  }
  function refresh(){
+  watchingRepairs=repairs.busy()
   const [,,,title,system,details,seasonal]=stations[index]
   set('Number',String(index+1).padStart(2,'0')+'  /  '+stations.length)
   set('Title',title);set('Topic',system);set('Copy',details);set('Season',seasonal[season])
   deck.classList.toggle('tracking',tracking)
   el('willowChores').setAttribute?.('aria-pressed',String(tracking))
-  set('ChoreText',tracking?'Back to the tour':'Follow the LX4020')
+  set('ChoreText',tracking?'Back to the tour':repairs.busy()?'Watch repairs':'Follow the LX4020')
   if(tracking){
    const job=chores.state
    set('Topic','Kubota LX4020  /  '+job.tool)
@@ -57814,14 +58642,15 @@ function createWillow(){
   active=false;drag=null;deck.hidden=true;inspect.hidden=true
   document.body.classList.toggle('willowView',false)
   keys={};thumb.x=thumb.y=0;skyline.restore();lens(58)
-  yard.update(0,t,season,false,false)
+  animate(0,false,false)
  }
  function walk(){
   close()
   horseRide.returnHorse();watchFeed('');summitCamp.cancel()
   if(!walking)leaveSeat()
   if(!walking)return
-  const [x,z,a]=tracking?chores.landing():stations[index][2]
+  const worker=repairs.status()
+  const [x,z,a]=tracking?(worker?[worker.x,worker.z+3.6,0]:chores.landing()):stations[index][2]
   // A visitor might have left their tractor right on the walking spot.
   let landing
   for(let radius=0;radius<=5&&!landing;radius+=.5){
@@ -57855,8 +58684,17 @@ function createWillow(){
  const pos=new T.Vector3(),target=new T.Vector3()
  function draw(dt){
   t+=dt
-  chores.update(dt,season,night)
-  if(tracking){
+  animate(dt,night,!tracking&&index===8)
+  if(watchingRepairs!==repairs.busy())refresh()
+  const worker=repairs.status()
+  if(tracking&&worker){
+   jobStatus()
+   const portrait=C.aspect<1,a=pan+worker.angle
+   const d=portrait?5.9:5.1
+   target.set(X+worker.x,portrait?.43:.75,Z+worker.z)
+   C.position.set(target.x+d*Math.cos(a),portrait?3.99:3.26,target.z+d*Math.sin(a))
+   lens(portrait?69:49);C.lookAt(target)
+  }else if(tracking){
    jobStatus()
    const job=chores.state,wide=C.aspect>1.5
    const distance=C.aspect<1?9.4:wide?6.44:7.41
@@ -57875,7 +58713,6 @@ function createWillow(){
   }else stationView()
   motor?.homestead?.()
   sun.position.set(X+22,48,Z+31);sun.target.position.copy(origin)
-  yard.update(dt,t,season,night,!tracking&&index===8)
   skyline.update(dt,night)
   try{R.render(S,C);pinLabels()}finally{skyline.restore()}
  }
@@ -57913,26 +58750,29 @@ function createWillow(){
   const onSite=local&&near(p.x,p.z)
   const view=onSite&&!preview&&!cellar.busy()&&!highway.pilot&&!inspection&&!west.sales.watching()&&!filming.watching()&&!summitCamp.watching()
   inspect.hidden=!view
-  if(!local)return
-  if(view){
-   const title=nearTractor()?'Follow the LX4020':'Inspect · '+stations[nearest()][3]
-   if(inspect.textContent!==title)inspect.textContent=title
+  if(!local){
+   if(repairs.busy())animate(dt,false,false,false)
+   return
   }
   t+=dt
-  chores.update(dt,season,night&&view)
-  yard.update(dt,t,season,night&&view,false)
+  animate(dt,night&&view,false)
+  if(view){
+   const task=repairs.status()
+   const title=task?task.returning?'Returning to LX4020':task.phase+' · '+task.percent+'%':nearTractor()?'Follow the LX4020':'Inspect · '+stations[nearest()][3]
+   if(inspect.textContent!==title)inspect.textContent=title
+  }
   if(view&&night)skyline.update(dt,true)
  }
  function restore(){skyline?.restore()}
  el('willowVisit').onclick=()=>open()
- inspect.onclick=()=>open(nearest(),nearTractor())
+ inspect.onclick=()=>open(nearest(),repairs.busy()||nearTractor())
  el('willowChores').onclick=()=>change(index,!tracking)
  el('willowClose').onclick=close
  el('willowWalk').onclick=walk
  el('willowPrev').onclick=()=>change(index-1)
  el('willowNext').onclick=()=>change(index+1)
  el('willowNight').onclick=()=>{night=!night;refresh()}
- for(const [i,name] of names.entries())el('willow'+name).onclick=()=>{season=i;chores.update(0,season,night);refresh()}
+ for(const [i,name] of names.entries())el('willow'+name).onclick=()=>{season=i;if(!repairs.busy())chores.update(0,season,night);refresh()}
  const dragger=el('willowView')
  dragger.onpointerdown=e=>{drag=[e.clientX,pan];dragger.setPointerCapture(e.pointerId)}
  dragger.onpointermove=e=>{
@@ -57942,12 +58782,13 @@ function createWillow(){
  }
  dragger.onpointerup=dragger.onpointercancel=()=>{drag=null}
  function audible(){
-  if(!root.visible||!chores)return null
+  if(!root.visible||!chores||repairs.busy())return null
   const q=chores.state
   const range=(C.position.x-X-q.x)**2+(C.position.z-Z-q.z)**2+C.position.y**2
   if(range<2500)return {range,velocity:q.velocity,lifting:q.lifting,load:q.load,season:q.season}
  }
- return {open,close,walk,active:()=>active,draw,update,restore,blocks,inside,gravel,radar,key,audible,work:()=>({...chores?.state})}
+ return {open,close,walk,active:()=>active,draw,update,restore,blocks,inside,gravel,radar,key,audible,
+  drive,rocket,blast,implement,save:repairs.save,load,repair:repairs.status,work:()=>({...chores?.state})}
 }
 
 </script><script>
@@ -58905,7 +59746,7 @@ function advance(dt){
  if(angel.g.visible&&!angel.slung&&Math.hypot(x-angel.g.position.x,z-angel.g.position.z)<3.35&&
     Math.hypot(x-angel.g.position.x,z-angel.g.position.z)<p.distanceTo(angel.g.position)){
   speed*=-.68;say('Protected by the Spirit of Christmas')
- }else if(x< -482||willow?.blocks(x,z,kind==='bike'?.45:kind==='rtv'?.98:1.46)||outfitter.blocks(x,z,kind==='rtv'?.98:1.46)||summitCamp.blocks(x,z,kind==='rtv'?.98:1.46)||(!mx.motion.enabled()&&coulee.block(x,z,kind==='rtv'?.98:1.46,p))||mx.film.blocks(x,z,kind==='bike'?.38:1.1)||x>275||z>(x< -115?292:210)||z< -270||ridingCentre.blocks(x,z,1.3)||northRoad.expansionBlocks(x,z,1))speed=0
+ }else if(x< -482||willow?.drive(x,z,kind==='bike'?.45:kind==='rtv'?.98:1.46,a)||outfitter.blocks(x,z,kind==='rtv'?.98:1.46)||summitCamp.blocks(x,z,kind==='rtv'?.98:1.46)||(!mx.motion.enabled()&&coulee.block(x,z,kind==='rtv'?.98:1.46,p))||mx.film.blocks(x,z,kind==='bike'?.38:1.1)||x>275||z>(x< -115?292:210)||z< -270||ridingCentre.blocks(x,z,1.3)||northRoad.expansionBlocks(x,z,1))speed=0
  else p.set(x,coulee.height(x,z),z)
  if(mx.motion.enabled()){
   mx.motion.ground(dt,oldX,oldY,oldZ,drive,rawSteering)
@@ -59346,7 +60187,7 @@ function save(){
   (current?.ranch?.venture?.awayPay||0)>(northRoad.m8Report()?.awayPay||0))return reloadFarm()
  const id=farmId??(Date.now()+'-'+Math.random())
  hours.forEach((h,i)=>localStorage.setItem(hoursKey+i,h))
- localStorage.setItem(slot,JSON.stringify({layout:2,horseback:horseRide.save(),chaos:chaos.save(),mx:mx.save(),camp:summitCamp.save(),droneHunt:droneHunt.save(),fishing:service.pond.film.save(),soil:soil.save(),pond:reservoir.save(),ranch:northRoad.save(),squares:savedSquares(),cellar:cellar.save(),saleWait,haul:haulers.save(),expandedWest:true,wrapperBays:true,front:(walking?parked?.tool:tool)?.userData?.fill||0,demoVine:idx===25&&drivenVine===demoYard.trimmer,farmId:id,station:showcase.seat(),mowed:showcase.mowed(),vineVertical,vineHeight,day,harvest,raked,bales,sold,wet,trees,planted,lawn,elapsed,selected,rewarded,fill,cash,water,moving,dir,moist,angle:pivot.rotation.y,rate:el('rate').value,idx,name,noxHead:(walking?parked.body:body)?.linkage?.nox?.index,x:walking?parked.g.position.x:p.x,z:walking?parked.g.position.z:p.z,a:walking?parked.g.rotation.y:player.rotation.y,
+ localStorage.setItem(slot,JSON.stringify({layout:2,willow:willow.save(),horseback:horseRide.save(),chaos:chaos.save(),mx:mx.save(),camp:summitCamp.save(),droneHunt:droneHunt.save(),fishing:service.pond.film.save(),soil:soil.save(),pond:reservoir.save(),ranch:northRoad.save(),squares:savedSquares(),cellar:cellar.save(),saleWait,haul:haulers.save(),expandedWest:true,wrapperBays:true,front:(walking?parked?.tool:tool)?.userData?.fill||0,demoVine:idx===25&&drivenVine===demoYard.trimmer,farmId:id,station:showcase.seat(),mowed:showcase.mowed(),vineVertical,vineHeight,day,harvest,raked,bales,sold,wet,trees,planted,lawn,elapsed,selected,rewarded,fill,cash,water,moving,dir,moist,angle:pivot.rotation.y,rate:el('rate').value,idx,name,noxHead:(walking?parked.body:body)?.linkage?.nox?.index,x:walking?parked.g.position.x:p.x,z:walking?parked.g.position.z:p.z,a:walking?parked.g.rotation.y:player.rotation.y,
  m8:tripleSaved(walking?parked?.tool:tool),vintage:(walking?parked.body:body)?.userData.vintage,
  angelSeat:drivingAngel||walking&&parked===angel,west:west.save(),dealership:west.sales.save(),snow:winter.save(),projects:projects.save(),buildings:demolition.save(),startLine,hayPace:field.pace(),swaths:field.save(),greenSwaths:field.green.save(),wrecks:impacts.save(),pivotDamage:pivotSystem.save(),
  rows:rows.filter(r=>r.qty).map(r=>[r.x,r.z,r.qty,r.m.rotation.y]),stock:stock.map(g=>{const q=g.getWorldPosition(new T.Vector3());return [q.x,q.z,g===cargo?player.rotation.y:g.rotation.y,!!g.wrapped,g.motion.radius<1,g===body?.freight,!!g.starter]}),grass:Array.from(grass,([key,g])=>[key,g.userData.flower]),drops:drops.map(({name,obj})=>{const q=obj.getWorldPosition(new T.Vector3());return [name,q.x,q.z,obj.rotation.y,...(name===tripleTool?[tripleSaved(obj)]:[])]})}))
@@ -59379,6 +60220,7 @@ function loadFarm(){
  service.pond.film.load(data.fishing)
  northRoad.collectAway(data)
  northRoad.load(data.ranch)
+ willow.load(data.willow)
  farmId=data.farmId??'legacy'
  ;({day,harvest,raked,bales,sold,wet,trees,planted,lawn,elapsed,selected,rewarded,fill,cash,water,moving,dir,moist}=data)
  soil.load(data.soil,moist)
