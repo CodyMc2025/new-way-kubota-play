@@ -1576,7 +1576,7 @@ body:has(:is(#garage,#board,#panel,#touchMenu):not([hidden])) #willowInspect,bod
 #willowWeather,#willowNights,#willowNotes,#willowMeter{border:1px solid var(--line);border-radius:15px;background:var(--wc);box-shadow:0 6px 18px #1133302b}
 #willowWeather,#willowNights{padding:5px}
 #willowDeck button[aria-pressed=true],#willowDeck #willowWalk{background:var(--sun);color:#172e28}
-#willowDeck button:hover{background:#356453}
+#willowDeck button:not([aria-pressed=true]):hover{background:#356453}
 #willowDeck #willowClose{border-left:1px solid var(--line);border-radius:0 9px 9px 0;font-size:19px;padding:6px 12px}
 #willowDeck b{color:var(--sun);font:800 11px/1.4 system-ui;letter-spacing:1.5px;text-transform:uppercase}
 #willowNotes{position:absolute;left:var(--edge);bottom:max(19px,env(safe-area-inset-bottom));width:min(394px,43vw);padding:19px 20px 16px}
@@ -1584,6 +1584,11 @@ body:has(:is(#garage,#board,#panel,#touchMenu):not([hidden])) #willowInspect,bod
 #willowTitle{font:800 clamp(22px,2.2vw,31px)/1.09 system-ui;letter-spacing:-.8px;margin:5px 0 9px}
 #willowCopy,#willowSeason{font-size:14px;margin:0 0 10px;color:#e4efec}
 #willowSeason{color:#b2e9b7;font-weight:650}
+#willowDeck #willowChores{display:flex;align-items:center;justify-content:center;gap:10px;color:#fff;width:100%;font-weight:800;padding:9px 8px;font-size:14px;letter-spacing:.1px;background:#be4718}
+#willowDeck #willowChores:hover{background:#d0541b}
+#willowDeck #willowChores[aria-pressed=true]{background:#294d41;color:#fff6d6;border:1px solid #ffffff25}
+#willowChores svg{width:25px;height:18px;fill:currentColor}
+#willowDeck.tracking #willowSeason{font-variant-numeric:tabular-nums}
 #willowPaging{margin-top:14px}
 #willowPaging button{border:1px solid var(--line);flex:1;white-space:nowrap;padding:10px}
 #willowPaging #willowPrev{flex:0 0 42px;font-size:22px;line-height:19px}
@@ -1601,6 +1606,7 @@ body:has(:is(#garage,#board,#panel,#touchMenu):not([hidden])) #willowInspect,bod
  #willowNotes{padding:12px}
  #willowCopy,#willowSeason{font-size:12px;margin:0 0 5px}
  #willowPaging{margin-top:9px}
+ #willowDeck #willowChores{font-size:12px;padding:6px}
  #willowMeter{font-size:12px}
 }
 @media(max-width:740px) and (orientation:portrait){
@@ -1615,6 +1621,7 @@ body:has(:is(#garage,#board,#panel,#touchMenu):not([hidden])) #willowInspect,bod
  #willowMeter{bottom:7px;padding:8px}
  #willowCopy,#willowSeason{font-size:11px}
  #willowPaging button{padding:6px}
+ #willowDeck.tracking #willowCopy{display:none}
  #willowMeter b{display:none}
 }
 </style>
@@ -1630,6 +1637,7 @@ body:has(:is(#garage,#board,#panel,#touchMenu):not([hidden])) #willowInspect,bod
   <div aria-live="polite"><span id="willowNumber"></span><b id="willowTopic"></b>
    <h2 id="willowTitle"></h2><p id="willowCopy"></p><p id="willowSeason"></p>
   </div>
+  <button id="willowChores" aria-pressed="false"><svg viewBox="0 0 30 21" aria-hidden="true"><path fill-rule="evenodd" d="M1 14a6.5 6.5 0 1 1 13 0 6.5 6.5 0 1 1-13 0m4 0a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M19 16a4.5 4.5 0 1 1 9 0 4.5 4.5 0 1 1-9 0m2.8 0a1.7 1.7 0 1 0 3.4 0 1.7 1.7 0 0 0-3.4 0"/><path d="M4 1h13v2h-1l1.8 5H20V4h2v4h4v2.5c-4.1-1.5-8.5.8-8.5 5H15a8 8 0 0 0-3.6-8h4L13.8 3H8v3H6V3H4Z"/></svg><span id="willowChoreText">Follow the LX4020</span></button>
   <div id="willowPaging"><button id="willowPrev" aria-label="Previous stop">‹</button><button id="willowNext">Next stop</button><button id="willowWalk">Walk here</button></div>
  </div>
  <div id="willowMeter"><b>Willow Coulee  /  Off-grid power</b><strong id="willowEnergy"></strong><small id="willowLoad"></small></div>
@@ -26083,6 +26091,7 @@ function synthesize(ctx,out){
   const d=C.position.distanceToSquared(g.position)
   if(d<nearest)nearest=d
  }
+ let toolNoise
  function fieldAudio(){
   nearest=2500
   if(typeof crew!=='undefined')crew.crew?.forEach(hear)
@@ -26092,8 +26101,25 @@ function synthesize(ctx,out){
     hear(lane.mower);hear(lane.rake);hear(lane.baler);hear(lane.wagon)
    })
   }
-  smooth(fieldBed.gain,.18*(1-nearest/2500)/(1+nearest/145),.22)
-  if(nearest<2500)smooth(tractor,1.62+.06*Math.sin(ctx.currentTime*2),.31)
+  const lx=willow?.audible(),local=lx&&lx.range<nearest
+  if(local)nearest=lx.range
+  const falloff=(1-nearest/2500)/(1+nearest/145)
+  smooth(fieldBed.gain,(local?.265:.18)*falloff,.22)
+  if(local){
+   const state=motorState(engines.tractor,lx.velocity,lx.velocity>.12,lx.lifting||lx.load>.5,6)
+   smooth(tractor,state.fire/40,.21)
+   toolNoise??=band(vehicles,2.9,1.73)
+   const scrape=lx.season>=2&&lx.load&&lx.velocity>.1
+   toolNoise(falloff*(lx.lifting?.15:scrape?.11:0),lx.lifting?787:367,.086)
+  }else{
+   toolNoise?.(0,300)
+   if(nearest<2500)smooth(tractor,1.62+.06*Math.sin(ctx.currentTime*2),.31)
+  }
+ }
+ function homestead(){
+  // The farm clock is paused during the tour. Listen from the tour camera.
+  smooth(mix.gain,0,.13)
+  fieldAudio()
  }
  const intake=band(mix,.75,.21),turbo=band(mix,3.5,.43),pump=band(mix,7,.68)
  const implement=band(mix,1,.91),tyres=band(mix,.62,1.42),wind=band(bus,.67,1.93)
@@ -26214,7 +26240,7 @@ function synthesize(ctx,out){
    implement(cutting?.31:0,720+fire*4,.23)
   }
  }
- return Object.assign(update,{prop,rotors,effect,quiet},fieldSoundboard(ctx,filter(bus,'highpass',52,.707)))
+ return Object.assign(update,{prop,rotors,effect,quiet,homestead},fieldSoundboard(ctx,filter(bus,'highpass',52,.707)))
 }
 
 function audioStart(){
@@ -39862,7 +39888,7 @@ function lawnDecal(parent,x,y,z,yaw,w){
  dealerLogo(panel,'lawn',w*.92,0,.105*w,.017)
  badge(panel,lawnPhone,0,-.108*w,.018,w*.97)
 }
-function lx4020(t){
+function lx4020(t,contractorDecals=true){
  const frame=0x22272c,red=0xe9430b,lamp=0xfff9db
  t.add(loaderSteel('LX4020 bonnet',(g,plate)=>{
   plate(orange,0,.81,[[-1.48,.74],[-1.55,1.14],[-1.36,1.26],[-.51,1.4],[-.24,1.36],[-.24,.74]])
@@ -39896,7 +39922,7 @@ function lx4020(t){
   cab(B(0,s*.588,1.81,.32,.018,1.02,1.15,t))
   B(frame,s*.588,1.11,.32,.054,.652,1.15,t)
   B(frame,s*.615,1.023,-.136,.035,.146,.034,t)
-  lawnDecal(t,s*.642,1.50,.30,s*Math.PI/2,1.08)
+  if(contractorDecals)lawnDecal(t,s*.642,1.50,.30,s*Math.PI/2,1.08)
   badge(t,'LX4020',s*.416,1.181,-1.2,.427).rotation.set(-.16,s*Math.PI/2,0,'XYZ')
   badge(t,'Kubota',s*.416,1.285,-.645,.415).rotation.set(-.16,s*Math.PI/2,0,'XYZ')
   beam(t,frame,s*.52,2.31,-.32,s*.844,2.29,-.379,.039)
@@ -39912,7 +39938,7 @@ function lx4020(t){
  cab(B(0,0,1.799,.912,1.119,1.043,.022,t))
  beam(t,black,-.427,1.358,-.302,.287,1.648,-.302,.019)
  B(frame,0,1.14,.916,1.148,.49,.07,t)
- lawnDecal(t,0,1.49,.958,0,1.166)
+ if(contractorDecals)lawnDecal(t,0,1.49,.958,0,1.166)
  B(frame,0,2.346,.315,1.337,.101,1.376,t)
  B(red,0,2.418,.315,1.378,.083,1.424,t)
  part(round,frame,.549,2.514,.834,.117,.13,.117,t)
@@ -56694,10 +56720,12 @@ function buildWillowYard(root){
   pipes.push({curve,dots})
  }
  const glass=buildPrairieGlass(at(-22,-14)),pens=buildPrairieAnimals(at(10,-14))
+ const starts=group(leaves)
  for(const [asset,x] of [[glass,-22],[pens,10]])for(const [a,z,w,d] of asset.blocks)block(x+a,z-14,w,d)
  // Short lanes between the buildings. Leave the grass over the drainfield undisturbed.
  const paths=[[0,14,6.8,32],[0,.6,40,4.5],[-22,-3.2,3.2,10.7],[10,-2,3,7.7],
-  [-29,.35,15,2.15],[-26,5.6,2.35,10],[12,7,25,2.75],[-12,13,20,1.95],[-5,-6,2.2,11]]
+  [-29,.35,15,2.15],[-26,5.6,2.35,10],[12,7,25,2.75],[-12,13,20,1.95],[-5,-6,2.2,11],
+  [6.46,14.1,7.81,3.29],[6.98,-2.25,2.63,5.42]]
  const earth=0xc5a36e
  for(const [i,[x,z,w,d]] of paths.entries()){
   Bx(earth,x,.012+i*.001,z,w,.036,d)
@@ -56888,7 +56916,7 @@ function buildWillowYard(root){
   block(x,z,2.4,6.33)
   for(let j=0;j<7;j++)for(const dx of [-.56,.1,.68]){
    const Z=z-2.67+j*.86
-   oval(rand()>.5?0x7ba53c:0x3b832f,x+dx,.78,Z,.33,.34,.35,leaves)
+   oval(rand()>.5?0x7ba53c:0x3b832f,x+dx,.78,Z,.33,.34,.35,x===-8.55&&Z<7.4?starts:leaves)
    if(x< -14)oval(rand()>.4?0xfb9832:0xb33414,x+dx,.99,Z+.14,.122,.13,.115,bloom)
   }
  }
@@ -56916,7 +56944,7 @@ function buildWillowYard(root){
   for(const s of [-1,1])Bx(0xfff7d8,0,.067,s*.068,.054,.021,.098,bee).rotation.x=s*-.47
   bees.push(bee)
  }
- marker('KITCHEN GARDEN',-10,3.56,3.67)
+ marker('KITCHEN GARDEN',-13.11,3.56,3.67)
  // Earth-sheltered root cellar with timber portal, along the north bank.
  oval(0x728548,28.26,0,-18.79,7.34,3.9,6.02)
  Bx(0x555849,28.26,1.56,-12.88,5.58,3.25,.52)
@@ -57004,7 +57032,7 @@ function buildWillowYard(root){
  const falling=new T.Points(haze,new T.PointsMaterial({color:0xf4fcff,size:.102,transparent:true,opacity:.86,depthWrite:false}))
  snow.add(falling)
  for(const lamp of lamps)lamp.name='Path light'
- for(const g of [art,bloom,leaves,snow,buried])batchDetails(g)
+ for(const g of [art,bloom,leaves,starts,snow,buried])batchDetails(g)
  root.traverse(m=>{if(m.isMesh&&!m.material.transparent){m.castShadow=true;m.receiveShadow=true}})
  let priorSeason=-1
  function update(dt,t,season,night,section){
@@ -57014,6 +57042,7 @@ function buildWillowYard(root){
    for(const mesh of leaves.children)if(mesh.isInstancedMesh)mesh.material.color.setHex([0xcaf5a5,0xffffff,0xffa15e,0xffffff][season])
   }
   snow.visible=season===3
+  starts.visible=season!==0
   lights.visible=night
   leaves.visible=!snow.visible;bloom.visible=season===1||season===2
   turf.visible=!snow.visible&&!section
@@ -57039,6 +57068,580 @@ function buildWillowYard(root){
 }
 
 </script><script>
+// Centred at the bottom of the skid. The stack at the loading area and
+// the one between the fork rails use the same geometry and tie points.
+function buildWillowPallet(parent){
+ const pallet=loaderSteel('Willow · strapped bedding',(a,plate,rod)=>{
+  for(const x of [-.53,0,.53])B(0x906239,x,.051,0,.111,.102,.96,a)
+  for(let i=0;i<6;i++)B(0xb88b52,0,.115,-.4+i*.16,1.18,.03,.134,a)
+  for(let i=0;i<2;i++)for(const side of [-1,1]){
+   const y=.323+i*.391,z=side*.229
+   B(i?0xe2ae45:0xd1a03d,0,y,z,1.093,.384,.449,a)
+   for(let j=-3;j<4;j++){
+    B(j%2?0xdbac4a:0xf2c867,0,y+.051*j,side*.456,1.103,.016,.015,a)
+    for(const s of [-1,1])B(j%2?0xeaad38:0xefbd5d,s*.55,y+.052*j,z,.026,.027,.422,a).rotation.x=.044*j
+   }
+   for(const x of [-.348,.348]){
+    B(0x975a29,x,y,z,.018,.39,.469,a)
+    B(0xffdd87,x,y+.19,z,.018,.009,.457,a)
+   }
+  }
+  for(const side of [-1,1]){
+   B(0x185957,side*.211,.912,0,.048,.017,.941,a)
+   for(const d of [-1,1])B(0x185957,side*.211,.514,d*.464,.048,.814,.014,a)
+  }
+ })
+ parent.add(pallet)
+ return pallet
+}
+
+// The farm's own LX4020. All loader, operator and tyre motions are local
+// to the tractor, with forward along -Z. The contractor keeps his V-plow.
+function buildWillowTractor(parent){
+ const g=lx4020(group(parent),false),loader=group(g),ballast=group(g)
+ const boom=group(loader),bucket=group(loader)
+ const frame=0x28343a,iron=0x414e54,edge=0xaeb9bf,red=0xce380b
+ const up=new T.Vector3(0,1,0)
+ g.name='Willow Coulee · Kubota LX4020'
+ boom.name='LX4020 lift arms'
+ loader.name='LX4020 front loader'
+ ballast.name='LX4020 counterweight'
+ bucket.name='LX4020 coupler'
+ boom.position.set(0,1.455,-.36)
+
+ // Rear ballast on a three-point frame. The mast and grille guard stay
+ // with the tractor even as the two orange lift arms swing overhead.
+ ballast.add(loaderSteel('Willow · three point ballast',(a,plate,rod)=>{
+  B(frame,0,.624,1.504,.884,.58,.48,a)
+  B(iron,0,.909,1.504,.935,.06,.49,a)
+  B(iron,0,.346,1.504,.896,.055,.49,a)
+  B(orange,0,.678,1.748,.846,.078,.008,a)
+  B(black,0,.483,1.748,.78,.094,.008,a)
+  for(const s of [-1,1]){
+   rod(black,s*.275,.487,.94,s*.347,.39,1.386,.074)
+   rod(edge,s*.275,.725,1.068,s*.336,.771,1.498,.043)
+   for(let i=0;i<2;i++)B(0xf7e2aa,s*(.335-.101*i),.678,1.754,.085,.077,.008,a)
+  }
+ }))
+ loader.add(loaderSteel('Willow · loader subframe',(a,plate,rod)=>{
+  B(frame,0,.738,-1.686,.98,.105,.087,a)
+  B(iron,0,1.212,-1.692,.902,.049,.043,a)
+  for(const s of [-1,1]){
+   rod(frame,s*.418,.75,-1.695,s*.418,1.22,-1.695,.045)
+   plate(red,s*.5,.116,[[-.49,.601],[-.49,1.426],[-.406,1.54],[-.287,1.54],[-.288,.594]])
+   plate(orange,s*.564,.028,[[-.532,.608],[-.439,1.342],[-.298,1.347],[-.281,.608]])
+   B(frame,s*.518,.609,-.356,.282,.117,.329,a)
+   for(let i=0;i<2;i++)rod(edge,s*.57,.755+i*.19,-.371,s*.594,.755+i*.19,-.371,.055)
+  }
+ }))
+ badge(g,'WILLOW COULEE',0,1.167,1.167,.84)
+ B(frame,0,1.167,1.047,.887,.194,.222,g)
+ for(const s of [-1,1]){
+  B(frame,s*.616,1.317,.302,.031,.05,1.124,g)
+  B(frame,s*.615,1.474,.72,.043,.05,.198,g)
+ }
+ boom.add(loaderSteel('Willow · loader boom',(a,plate,rod)=>{
+  rod(orange,-.514,-.927,-1.561,.514,-.927,-1.561,.13)
+  for(const s of [-1,1]){
+   const x=s*.499
+   plate(orange,x,.119,[[.014,.084],[-.985,-.143],[-1.145,-.22],[-1.883,-1.26],
+    [-1.775,-1.374],[-.943,-.379],[.049,-.091],[.095,.005]])
+   plate(red,x+s*.061,.025,[[-.884,-.169],[-1.1,-.225],[-1.304,-.527],[-1.216,-.551],[-.912,-.353]])
+   rod(frame,x,-.11,-.129,x,-.327,-.927,.028)
+   rod(frame,x,-.327,-.927,x,-1.064,-1.583,.028)
+   for(const [z,y] of [[0,0],[-1.015,-.315],[-1.8,-1.265]]){
+    rod(frame,x-s*.092,y,z,x+s*.102,y,z,.119)
+    rod(edge,x+s*.104,y,z,x+s*.112,y,z,.077)
+    rod(black,x+s*.113,y,z,x+s*.118,y,z,.038)
+   }
+   B(0xffdc7d,x+s*.061,-.124,-.56,.008,.069,.181,a).rotation.x=-.256
+  }
+ }))
+ for(const s of [-1,1]){
+  const tag=badge(boom,'Kubota',s*.562,-.107,-.393,.501)
+  tag.rotation.set(-.257,s*Math.PI/2,0,'XYZ')
+ }
+ const scoop=group(bucket),forks=group(bucket)
+ scoop.name='LX4020 bucket';forks.name='LX4020 forks'
+ scoop.add(loaderSteel('Willow · rolled bucket',(a,plate,rod)=>{
+  plate(frame,0,1.58,[[-.625,-.155],[-.184,-.155],[-.098,-.136],[-.044,-.057],[-.022,.056],
+   [-.033,.348],[-.086,.348],[-.078,.067],[-.099,-.021],[-.163,-.083],[-.609,-.098]])
+  plate(iron,0,1.606,[[-.65,-.174],[-.478,-.174],[-.478,-.096],[-.58,-.094],[-.65,-.145]])
+  plate(edge,0,1.61,[[-.651,-.174],[-.617,-.141],[-.578,-.089],[-.651,-.138]])
+  B(iron,0,.341,-.057,1.6,.052,.075,a)
+  for(let i=-4;i<=4;i++)rod(steel,.169*i,-.101,-.521,.169*i,-.079,-.521,.037)
+  for(const s of [-1,1]){
+   plate(iron,s*.774,.048,[[-.558,-.105],[-.486,.003],[-.199,.341],[-.047,.344],[-.069,-.049],[-.118,-.111]])
+   rod(steel,s*.777,-.056,-.52,s*.777,.34,-.194,.038)
+   for(const x of [.421,.574])plate(iron,s*x,.033,[[-.057,-.08],[.068,-.014],[.061,.291],[-.062,.331]])
+   rod(edge,s*.376,.269,.009,s*.623,.269,.009,.069)
+   B(orange,s*.678,.226,-.023,.111,.052,.026,a)
+  }
+ }))
+
+ // Each chrome rod follows its two actual attachment points. The cap
+ // and barrel move with the pivot, leaving the exposed stroke to vary.
+ const rams=[]
+ function ram(x,y,z,anchor,Y,Z,end,radius){
+  const body=part(round,red,0,0,0,radius,1,radius,loader)
+  const piston=part(round,0xc7d5da,0,0,0,radius*.52,1,radius*.52,loader)
+  const collar=part(round,iron,0,0,0,radius*1.1,.064,radius*1.1,loader)
+  const base=new T.Vector3(x,y,z),joint=new T.Vector3(x,Y,Z),a=new T.Vector3(),b=new T.Vector3()
+  const axis=new T.Vector3()
+  rams.push(()=>{
+   if(anchor)a.copy(base).applyQuaternion(anchor.quaternion).add(anchor.position)
+   else a.copy(base)
+   b.copy(joint).applyQuaternion(end.quaternion).add(end.position)
+   axis.subVectors(b,a)
+   const span=axis.length(),tube=Math.min(radius*6.4,span*.89)
+   axis.normalize()
+   body.quaternion.setFromUnitVectors(up,axis)
+   piston.quaternion.copy(body.quaternion);collar.quaternion.copy(body.quaternion)
+   body.position.copy(a).addScaledVector(axis,tube*.5);body.scale.y=tube
+   collar.position.copy(a).addScaledVector(axis,tube)
+   piston.position.copy(a).addScaledVector(axis,(span+tube)*.5)
+   piston.scale.y=span-tube
+  })
+ }
+ for(const s of [-1,1]){
+  ram(s*.604,.736,-.402,null,-.315,-1.015,boom,.109)
+  ram(s*.498,-.158,-.912,boom,.269,.009,bucket,.087)
+ }
+
+ // Slotted fork carriage, steel backrest and tapered tines.
+ forks.add(loaderSteel('Willow · pallet forks',(a,plate,rod)=>{
+  for(const y of [.001,.305,.728])B(frame,0,y,-.039,1.318,.067,.055,a)
+  for(let j=-4;j<=4;j++)B(iron,j*.139,.497,-.04,.025,.468,.033,a)
+  for(const s of [-1,1]){
+   B(frame,s*.631,.366,-.042,.061,.766,.049,a)
+   B(orange,s*.594,.276,.001,.078,.665,.066,a)
+   B(orange,s*.314,.31,-.056,.127,.114,.104,a)
+   plate(black,s*.314,.104,[[-1,-.139],[-.089,-.139],[-.056,-.089],[-.056,.324],[-.109,.324],[-.109,-.049],[-.146,-.09],[-.802,-.09]])
+   plate(steel,s*.314,.109,[[-1,-.14],[-.794,-.091],[-.796,-.103],[-1,-.149]])
+   for(const y of [0,.269])rod(edge,s*.412,y,.01,s*.6,y,.01,.075)
+  }
+ }))
+ const pallet=buildWillowPallet(forks)
+ pallet.position.set(0,-.19,-.56)
+
+ // Loose material is instanced and changes height inside the rolled pan.
+ const grains=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.94}),85)
+ const grainPose=new T.Object3D(),tint=new T.Color()
+ let seed=2789
+ const rand=()=>((seed=16807*seed%2147483647)/2147483647)
+ for(let n=0;n<grains.count;n++){
+  const i=n%17,j=Math.floor(n/17)
+  const x=(i-8)*.082,z=-.16-j*.077
+  const height=.134+.227*(1-Math.abs(x)*.78)*(1-j*.16)+.075*rand()
+  grainPose.position.set(x,height*.48,z)
+  grainPose.rotation.set(0,rand()-.5,0)
+  grainPose.scale.set(.106,height*.65,.094)
+  grainPose.updateMatrix()
+  grains.setMatrixAt(n,grainPose.matrix)
+  grains.setColorAt(n,tint.setScalar(.47+.53*rand()))
+ }
+ grains.position.y=-.099
+ grains.name='Willow · bucket load'
+ scoop.add(grains)
+
+ // Build a seated operator. Jacket, bibs, cap and face stay separate
+ // from the original dealership cast and the player's saved avatar.
+ const driver=person(0x9e4124),{arms,legs,torso}=driver.userData,head=driver.head
+ driver.name='Willow Coulee · Homesteader'
+ driver.position.set(0,.428,.558)
+ driver.scale.setScalar(.826);g.add(driver)
+ const hat=0x19413f,denim=0x324e60,skin=0xce9163
+ for(const leg of legs)leg.rotation.x=1.074
+ arms[0].rotation.set(1.19,0,.191)
+ arms[1].rotation.set(.652,0,.108)
+ B(denim,0,.214,-.166,.458,.36,.038,torso)
+ B(0x47687a,0,.242,-.19,.237,.179,.026,torso)
+ B(0xe1a04c,0,.316,-.204,.213,.022,.01,torso)
+ for(const s of [-1,1]){
+  B(denim,s*.148,.478,-.166,.071,.267,.037,torso)
+  B(0xc99d51,s*.148,.361,-.19,.049,.049,.017,torso)
+  B(skin,s*.18,-.022,.001,.045,.09,.118,head)
+  B(0x4f3024,s*.086,.075,-.169,.073,.014,.015,head).rotation.z=.11*s
+  B(0x74422c,s*.145,-.069,-.159,.043,.129,.046,head)
+  for(let k=0;k<2;k++)B(0xda7c42,0,-.125-k*.188,0,.17,.032,.25,arms[s<0?0:1])
+ }
+ B(0x6b3720,0,-.121,-.139,.307,.117,.092,head)
+ B(0x542416,0,-.062,-.186,.183,.033,.03,head)
+ B(0xfbe6c9,0,-.092,-.191,.092,.014,.013,head)
+ B(hat,0,.175,.012,.396,.161,.385,head)
+ B(orange,0,.131,-.228,.427,.033,.198,head).rotation.x=-.107
+ B(0xfce8b8,0,.189,-.184,.155,.084,.014,head)
+ B(orange,0,.192,-.193,.115,.042,.011,head)
+ const stick=group(g)
+ stick.position.set(.298,1.17,.276)
+ beam(stick,frame,0,0,0,0,.148,0,.024)
+ B(black,0,.16,0,.054,.059,.063,stick)
+ for(const node of [head,torso,...arms,g])batchDetails(node)
+
+ // Work lamps use a single pool of light on the drive, with no extra
+ // real-time lights or shadow passes for phone players.
+ const lights=group(g),lamp=new T.MeshBasicMaterial({color:0xffe5ad,toneMapped:false})
+ for(const x of [-.49,.49])for(const z of [-.444,1.094]){
+  const lens=part(round,white,x,2.342,z,.148,.017,.148,lights)
+  lens.rotation.x=Math.PI/2;lens.material=lamp
+ }
+ const tile=document.createElement('canvas');tile.width=tile.height=64
+ const ctx=tile.getContext('2d'),falloff=ctx.createRadialGradient(32,32,0,32,32,32)
+ falloff.addColorStop(0,'#ffdc88b0');falloff.addColorStop(.48,'#ffd19066');falloff.addColorStop(1,'#ffcb7900')
+ ctx.fillStyle=falloff;ctx.fillRect(0,0,64,64)
+ const wash=new T.Mesh(new T.PlaneGeometry(4.92,7.9),new T.MeshBasicMaterial({
+  map:new T.CanvasTexture(tile),transparent:true,blending:T.AdditiveBlending,depthWrite:false
+ }))
+ wash.rotation.x=-Math.PI/2;wash.position.set(0,.071,-4.38);lights.add(wash)
+ // Contact shade is independent of GPU shadow-map settings on phones.
+ const patch=document.createElement('canvas');patch.width=patch.height=96
+ const ink=patch.getContext('2d'),shade=ink.createRadialGradient(48,48,0,48,48,48)
+ shade.addColorStop(0,'#1a1110b0');shade.addColorStop(.52,'#1a111076');shade.addColorStop(1,'#1a111000')
+ ink.fillStyle=shade;ink.fillRect(0,0,96,96)
+ const mat=new T.MeshBasicMaterial({map:new T.CanvasTexture(patch),transparent:true,depthWrite:false})
+ const shadePlane=new T.PlaneGeometry(1,1)
+ for(const [x,z,w,d] of [[0,0,2.86,4.26],[.58,-.94,.65,1.02],[-.58,-.94,.65,1.02],[.62,.72,.82,1.36],[-.62,.72,.82,1.36]]){
+  const contact=new T.Mesh(shadePlane,mat)
+  contact.rotation.x=-Math.PI/2;contact.position.set(x,.018,z);contact.scale.set(w,d,1)
+  g.add(contact)
+ }
+ g.traverse(m=>{if(m.isMesh&&!m.material.transparent)m.castShadow=m.receiveShadow=true})
+
+ const lip=new T.Vector3()
+ const colours={compost:0x835138,gravel:0xb5a58b,snow:0xe6f2ff}
+ let clock=0
+ function pose({dt=0,distance=0,steer=0,lift=0,tip=0,load=0,night=false,reverse=false,working=false,material='compost'}={}){
+  clock+=dt
+  const curvature=Math.tan(steer)/1.663
+  rollVehicle(g,distance,steer/.46,distance*curvature,{wheelbase:1.663,curvature})
+  const height=T.MathUtils.clamp(lift,0,1),amount=T.MathUtils.clamp(load,0,1)
+  const fork=material==='bedding'
+  forks.visible=fork;scoop.visible=!fork;pallet.visible=amount>.5
+  grains.visible=amount>.001
+  grains.material.color.setHex(colours[material]??colours.compost)
+  grains.scale.y=Math.max(.01,amount)
+  boom.rotation.x=height*1.15
+  bucket.position.set(0,-1.265,-1.8).applyQuaternion(boom.quaternion).add(boom.position)
+  // The coupler pivots independently. Keep the pallet level, curl loose
+  // loads into the back of the bucket and limit tip near ground level.
+  const raised=T.MathUtils.smoothstep(height,0,.31)
+  bucket.rotation.x=fork?0:T.MathUtils.lerp(.242*T.MathUtils.smoothstep(height,0,.1),-.92*raised,T.MathUtils.clamp(tip,0,1))
+  for(const update of rams)update()
+  lip.set(0,fork?-.149:-.174,fork?-1:-.65).applyQuaternion(bucket.quaternion).add(bucket.position)
+  lights.visible=night
+  wash.position.y=material==='snow'?.256:.097
+  g.beacon.material.emissiveIntensity=working||Math.abs(distance)>.0001?.23+2.7*Math.max(0,Math.cos(clock*9))**6:.06
+  head.rotation.y+=((reverse?-1.1:steer*.85+.093*Math.sin(clock*1.26))-head.rotation.y)*Math.min(1,dt*5)
+  head.rotation.x=(working?-.187:0)+.159*height+.029*Math.sin(clock*2.23)
+  torso.rotation.y=reverse?head.rotation.y*.204:0
+  arms[0].rotation.x=1.182+.24*steer
+  arms[1].rotation.x=.652+.087*tip
+  stick.rotation.x=-.176*tip
+  return lip
+ }
+ pose()
+ return {g,pose,loader,ballast}
+}
+
+</script><script>
+// Willow Coulee's resident operates this tractor independently of the player's
+// fleet. Coordinates are in the yard frame, with the tractor facing local -Z.
+function buildWillowChores(root){
+ const machine=buildWillowTractor(root),{g,loader,ballast}=machine
+ const pi=Math.PI,{smoothstep:smooth,clamp}=T.MathUtils
+ const jobs=[
+  ['compost','Loader bucket','Preparing the beds','A bucket of finished plant compost goes from the supply bay to the first empty bed.'],
+  ['bedding','Pallet forks','Fresh bedding','The forks slide under a pallet of straw. The homesteader drops it just outside the pen, clear of the animals.'],
+  ['gravel','Box scraper','Grading the lane','The rear cutting edge pulls loose gravel over the ruts. Watch the scraper lift clear for the return pass.'],
+  ['snow','V-plow','Clearing the drive','The two wings split the drift, leaving a clear strip between the house and the gate.']
+ ]
+ const slate=0x32383c,red=0xf25212
+ const solid=new T.IcosahedronGeometry(1,0)
+ function rock(parent,col,x,y,z,w,h,d){
+  return part(solid,col,x,y,z,w,h,d,parent)
+ }
+ const frame=group(g),scraper=group(frame),blade=splitPlow(group(g))
+ blade.position.z=-2.34
+ frame.position.set(0,.41,1.03)
+ // Three-point hitch. Keep the cutting edge behind the rear wheels.
+ for(const side of [-1,1]){
+  beam(frame,slate,.29*side,0,0,.45*side,-.12,.68,.082)
+  beam(frame,slate,.45*side,-.12,.68,0,.47,.69,.081)
+  B(red,.87*side,-.083,1,.064,.536,.84,frame)
+  B(steel,.876*side,-.341,1,.076,.046,.86,frame)
+ }
+ beam(frame,slate,0,.26,.06,0,.47,.69,.078)
+ B(red,0,.13,.71,1.76,.147,.14,frame)
+ B(red,0,-.112,1.37,1.78,.432,.128,frame).rotation.x=.16
+ B(steel,0,-.296,1.34,1.76,.136,.046,frame).rotation.x=.18
+ for(let i=-2;i<=2;i++){
+  B(0x20292f,i*.329,-.087,.7,.063,.506,.081,frame).rotation.x=-.13
+  B(steel,i*.329,-.3,.67,.066,.06,.23,frame).rotation.x=-.27
+  B(steel,i*.329,-.241,1.45,.052,.047,.021,frame)
+ }
+ for(let j=0;j<18;j++)rock(scraper,j%2?0x9d8264:0x957356,.09*j-.76,-.315,1.18,.16,.15,.18)
+ batchDetails(scraper);batchDetails(frame)
+ // Stacked planks keep clean bedding or cured garden compost off the field.
+ const bay=group(root),pile=group(bay),delivery=group(root)
+ bay.position.set(10.37,0,14.1)
+ B(0x9e9b8b,0,.022,0,3.24,.053,3.7,bay)
+ for(const side of [-1,1]){
+  for(const dx of [-1.48,1.42])B(0x664535,dx,.61,side*1.71,.16,1.23,.16,bay)
+  for(let j=0;j<4;j++)B(0xb98157,0,.18+j*.264,side*1.65,3.04,.246,.088,bay)
+ }
+ for(let j=0;j<4;j++)B(0xae7953,1.5,.18+j*.264,0,.105,.246,3.38,bay)
+ for(let j=0;j<50;j++){
+  const a=j*2.391,r=Math.sqrt(j/50)
+  rock(pile,j%2?0x704830:0x5c3927,.36+Math.sin(a)*r,.1+.53*(1-r),Math.cos(a)*r*1.16,.49,.39,.43)
+ }
+ const inbound=buildWillowPallet(bay),outbound=buildWillowPallet(delivery)
+ inbound.position.y=.055;inbound.rotation.y=-pi/2
+ outbound.position.set(7,0,-4.27)
+ const bed=group(delivery)
+ for(let j=0;j<35;j++)rock(bed,j%2?0x65361d:0x714731,-8.55+.257*(j%7-3),.025,5.65+Math.floor(j/7)*.232,.296,.18+.056*Math.sin(j),.26)
+ bed.position.y=.6
+ batchDetails(bay);batchDetails(pile);batchDetails(bed)
+ // Each pass alters the actual road surface until the next pair of passes.
+ const lane=group(root),strips=[],banks=[]
+ // Draw the loose material from the far end back. Trimming the count
+ // removes only clumps already reached by the blade, without sliding them.
+ function surface(side,winter){
+  const count=124,model=new T.Object3D(),tint=new T.Color()
+  const marks=new T.InstancedMesh(solid,new T.MeshStandardMaterial({roughness:.86}),count)
+  marks.position.x=side*1.01
+  for(let i=0;i<count;i++){
+   const q=Math.sin(i*7.51+side)
+   model.position.set(.83*Math.cos(i*13.61),winter?.193:.074,25.67-20.65*(i+.5)/count)
+   if(winter)model.scale.set(.21+.05*q,.087+.031*q,.33)
+   else model.scale.set(.10+q*.043,.073,.126+.033*q)
+   model.rotation.y=q*.6;model.updateMatrix()
+   marks.setMatrixAt(i,model.matrix)
+   marks.setColorAt(i,tint.set(winter?0xdfecf6:i%3?0x9b8063:0xd7bb8b))
+  }
+  marks.computeBoundingSphere();marks.receiveShadow=true
+  lane.add(marks)
+  return marks
+ }
+ for(let i=0;i<2;i++){
+  const side=2*i-1
+  const strip=group(lane),ruts=group(strip),drift=group(strip)
+  strip.position.set(side*1.01,0,5.02)
+  B(0xb99867,0,.059,.5,1.91,.023,1,ruts)
+  B(0x856441,side*.44,.074,.5,.39,.018,1,ruts)
+  B(0xedf5ff,0,.127,.5,2.062,.172,1,drift)
+  const bank=group(lane)
+  for(let k=0;k<29;k++)rock(bank,0xe2eef9,side*(2.44+.14*Math.sin(k)),.04,5.1+k*.73,.54,.25+.17*Math.cos(7.97*k),.76)
+  for(const obj of [ruts,drift,bank])batchDetails(obj)
+  strips.push({strip,ruts,drift,clods:surface(side,false),snow:surface(side,true)});banks.push(bank)
+ }
+ const spill=group(root)
+ for(let i=0;i<26;i++)rock(spill,i%2?0x6b472e:0x865740,0,0,0,.059,.063,.061)
+ const spray=group(blade)
+ for(let i=0;i<22;i++)rock(spray,0xe4effd,0,0,0,.12,.109,.095)
+ for(const obj of [g,delivery,bay])obj.traverse(m=>{if(m.isMesh&&!m.material.transparent)m.castShadow=m.receiveShadow=true})
+ // Join lines and arcs with a continuous tangent. Reversing a leg uses the
+ // same steering angle, so the forks can slide out without a sideways skid.
+ function path(z){
+  let x=0,a=0,d=0
+  const pieces=[]
+  const sample=(x,z,a,k,u)=>k?
+   [x+(Math.cos(a+k*u)-Math.cos(a))/k,z-(Math.sin(a+k*u)-Math.sin(a))/k,a+k*u,k]:
+   [x-u*Math.sin(a),z-u*Math.cos(a),a,0]
+  function add(length,k){
+   pieces.push({x,z,a,k,d,length})
+   ;[x,z,a]=sample(x,z,a,k,length)
+   d+=length
+   return route
+  }
+  const route={line:l=>add(l,0),bend:(r,s)=>add(pi*r/2,s/r),get length(){return d},
+   at(u){
+    const it=pieces.find(p=>p.d+p.length>=u)||pieces[pieces.length-1]
+    return sample(it.x,it.z,it.a,it.k,clamp(u-it.d,0,it.length))
+   }}
+  return route
+ }
+ const supply=path(18.25).bend(4.15,-1).line(3.50)
+ const garden=path(18.25).line(15.97).bend(4.275,1).bend(4.275,1).line(.72)
+ const pens=path(18.25).line(12.8).bend(3.5,-1).bend(3.5,1)
+ const s={season:-1,loads:0,phase:'',load:0,tip:0,lift:0,x:0,z:0,yaw:0}
+ let age=0,stage=0,wait=false,t=0,pass=0
+ const cleared=[0,0]
+ function switchJob(season){
+  s.season=season
+  ;[s.material,s.tool,s.title,s.description]=jobs[season]
+  stage=pass=s.loads=0;age=season<2?1.32:.28
+  cleared.fill(0)
+  loader.visible=season<2
+  if(ballast)ballast.visible=season<2
+  blade.visible=season===3;frame.visible=season===2
+  // The timber bay stays in place, even when it is empty in winter.
+  lane.visible=season>=2;inbound.visible=false
+  pile.visible=season===0;bed.visible=season===0
+  outbound.visible=false
+  for(const {drift,ruts,clods,snow} of strips){
+   snow.visible=drift.visible=season===3
+   clods.visible=ruts.visible=season===2
+  }
+  for(const bank of banks)bank.visible=season===3
+ }
+ // Short ramps at both ends, constant speed in between.
+ function ease(u){
+  const h=.16
+  return (u<h?.5*u*u/h:u>1-h?1-h-.5*(1-u)**2/h:u-h*.5)/(1-h)
+ }
+ function routePose(season,step,u){
+  const reverse=step===2,side=pass?1:-1
+  const x=side*1.01*(reverse?1-2*smooth(u,.09,.91):step===3?-1:1)
+  const f=step===0?ease(u):step===1?1:reverse?1-ease(u):0
+  const yaw=pi+(reverse?side*.153*Math.sin(pi*clamp((u-.09)/.82,0,1)):0)
+  return [x,(season===3?2.67:6.8)+f*(season===3?21:20.34),yaw,reverse?side*.066*Math.cos(pi*u):0]
+ }
+ // Loader phases are pickup, back out, deliver, set down, return, approach.
+ function loaderPose(season,step,u){
+  const route=season===0?garden:pens
+  if(step===0)return supply.at(supply.length)
+  if(step===1)return supply.at(supply.length*(1-ease(u)))
+  if(step===2)return route.at(route.length*ease(u))
+  if(step===3)return route.at(route.length)
+  if(step===4)return route.at(route.length*(1-ease(u)))
+  return supply.at(supply.length*ease(u))
+ }
+ function footprint(x,z,r=.34){
+  const dx=x-s.x,dz=z-s.z,c=Math.cos(s.yaw),sn=Math.sin(s.yaw)
+  const lateral=dx*c-dz*sn,forward=-dx*sn-dz*c
+  return Math.abs(lateral)<(s.season===3?1.22:.92)+r&&
+   forward<(s.season<2?3.18:s.season===2?1.63:2.53)+r&&forward>-(s.season===2?2.47:1.79)-r
+ }
+ function blocked(x,z,r){
+  if(Math.abs(x-10.37)<1.56+r&&Math.abs(z-14.1)<1.76+r)return true
+  if(outbound.visible&&Math.abs(x-7)<.62+r&&Math.abs(z+4.27)<.51+r)return true
+  return footprint(x,z,r)
+ }
+ function inWay(actor,r,reverse){
+  const dx=actor.x-root.position.x-s.x,dz=actor.z-root.position.z-s.z
+  if(Math.abs(dx)>10||Math.abs(dz)>10||actor.y>3)return false
+  const c=Math.cos(s.yaw),sn=Math.sin(s.yaw)
+  const ahead=(-sn*dx-c*dz)*(reverse?-1:1)
+  const front=reverse?(s.season===2?2.5:1.8):(s.season<2?3.3:s.season===2?1.7:2.6)
+  return ahead>0&&ahead<front+.98+r&&Math.abs(dx*c-dz*sn)<(s.season===3?1.41:1.12)+r
+ }
+ function obstructed(reverse){
+  if(inWay(p,walking?.39:1.85,reverse))return true
+  if(walking&&parked?.g.visible&&inWay(parked.g.position,1.97,reverse))return true
+  return false
+ }
+ function clearStart(handling,durations){
+  // A season change can happen while the visitor stands on the first
+  // stretch of a different route. Start further along instead of trapping them.
+  const starts=handling?[[0,1.32],[2,0],[2,.84],[3,0]]:[[0,.034],[0,.52],[0,.93]]
+  for(const [i,f] of starts){
+   stage=i;age=i===0&&handling?f:f*durations[i]
+   const [x,z,yaw]=handling?loaderPose(s.season,i,age/durations[i]):routePose(s.season,i,f)
+   s.x=x;s.z=z;s.yaw=yaw
+   const occupied=(q,r)=>footprint(q.x-root.position.x,q.z-root.position.z,r)
+   if(!occupied(p,walking?.47:1.99)&&!(walking&&parked?.g.visible&&occupied(parked.g.position,2.15)))break
+  }
+ }
+ function unload(lip,u){
+  const a=g.rotation.y
+  spill.visible=true
+  spill.position.set(s.x+Math.sin(a)*lip.z,0,s.z+Math.cos(a)*lip.z)
+  spill.rotation.y=a
+  for(const [i,bit] of spill.children.entries()){
+   const v=(u-.23)*3.3-(i%11)*.075
+   bit.visible=v>0&&v<1
+   if(bit.visible)bit.position.set(.64*Math.sin(i*2.7),lip.y-(lip.y-.71)*v*v,-v*(.36+.19*Math.cos(i)))
+  }
+ }
+ function loaderWork(season,u){
+  const fork=season===1
+  const low=fork?.124:.15
+  const filling=smooth(u,.14,.47),empty=smooth(u,.35,.62)
+  s.load=stage===0?filling:stage<3?1:stage===3?1-empty:0
+  if(fork){
+   if(stage===0)s.load=1
+   if(stage===3)s.load=u<.72?1:0
+   s.lift=stage===0?low*smooth(u,.05,.86):stage<3?low:
+    stage===3?low*(1-smooth(u,.06,.67)):stage===4?.073*smooth(u,.17,.32):.073*(1-smooth(u,.48,.73))
+  }else{
+   s.lift=stage===0?low*smooth(u,.34,.88):stage===1?low:
+    stage===2?low+.72*smooth(u,.76,1):stage===3?.87:
+    stage===4?.87-.77*smooth(u,.02,.31):.10*(1-smooth(u,.57,.79))
+  }
+  s.tip=!fork&&stage===3?smooth(u,.08,.42)*(1-smooth(u,.65,.98)):0
+  inbound.visible=fork&&stage===5
+  outbound.visible=fork&&(stage===3&&s.load===0||stage===4)
+  pile.scale.y=stage===0?1-.32*filling:stage===5?.68+.32*smooth(u,.05,.4):.68
+  bed.scale.y=stage===3?.01+1.19*empty:stage===4?1.2:stage===5?1.2*(1-u)+.01:.01
+  bed.visible=!fork&&stage>=3
+  const phases=fork?['Lifting straw','Backing out','Heading to the pen','Setting down straw','Leaving the pen','Lining up the forks']:
+   ['Scooping compost','Backing out','Heading to the garden','Tipping compost','Leaving the garden','Returning to the pile']
+  s.phase=phases[stage]
+ }
+ function roadWork(season,u){
+  const winter=season===3
+  s.load=stage===0?1:0;s.tip=0
+  s.lift=stage===0?0:stage===1?smooth(u,.1,.86):stage===2?1:1-smooth(u,.1,.86)
+  frame.rotation.x=-s.lift*.265
+  blade.position.y=.024+.256*s.lift
+  scraper.visible=s.load===1
+  if(stage===0)cleared[pass]=ease(u)
+  if(stage===2&&s.loads>1)cleared[1-pass]=1-smooth(u,.04,.87)
+  strips.forEach(({strip,clods,snow},i)=>{
+   const v=cleared[i]
+   strip.visible=v<.999
+   clods.count=snow.count=Math.round((1-v)*snow.instanceMatrix.count)
+   strip.position.z=5.02+v*20.65;strip.scale.z=20.65*Math.max(.001,1-v)
+   banks[i].scale.y=.38+v*.91
+  })
+  s.phase=[winter?'Splitting the drift':'Levelling the ruts','Raising the '+(winter?'blade':'scraper'),'Backing up for the next pass','Lowering the '+(winter?'blade':'scraper')][stage]
+ }
+ function update(dt,season,night){
+  const changed=season!==s.season
+  if(changed)switchJob(season)
+  const handling=season<2
+  const times=handling?[1.93,4.5,season===0?10.4:8.42,2.66,season===0?12.9:10.8,4.32]:[8.2,1.32,9.01,1.12]
+  if(changed)clearStart(handling,times)
+  const backwards=i=>handling?i===1||i===4:i===2
+  const reverse=backwards(stage)
+  wait=!changed&&obstructed(reverse)
+  const step=wait?0:Math.min(dt,.1)
+  t+=step;age+=step
+  if(age>=times[stage]){
+   age-=times[stage]
+   if(handling?stage===3:stage===0)s.loads++
+   stage=(stage+1)%times.length
+   if(!handling&&stage===0){pass=1-pass;cleared[pass]=0}
+  }
+  const u=age/times[stage]
+  const [x,z,yaw,k]=handling?loaderPose(season,stage,u):routePose(season,stage,u)
+  const distance=changed?0:Math.hypot(s.x-x,s.z-z)*(backwards(stage)?-1:1)
+  s.x=x;s.z=z;s.yaw=yaw;s.reverse=backwards(stage)
+  g.position.set(x,.047,z);g.rotation.y=yaw
+  const oldLift=s.lift,oldTip=s.tip
+  if(handling)loaderWork(season,u)
+  else roadWork(season,u)
+  s.velocity=step?Math.abs(distance)/step:0
+  s.lifting=!changed&&(Math.abs(oldLift-s.lift)+Math.abs(oldTip-s.tip)>.002)
+  if(wait)s.phase='Waiting for the lane to clear'
+  const lip=machine.pose({dt,distance,steer:Math.atan(1.66*k),lift:s.lift,tip:s.tip,load:s.load,material:s.material,night,reverse:s.reverse,working:!wait})
+  spill.visible=false
+  if(season===0&&stage===3)unload(lip,u)
+  spray.visible=season===3&&stage===0&&!wait
+  if(spray.visible)for(const [i,bit] of spray.children.entries()){
+   const q=(t*2.95+.618*i)%1
+   bit.position.set((i%2?1:-1)*(.23+1.43*q),.17+.29*Math.sin(q*pi),.33*q-.21+.08*Math.cos(i))
+  }
+ }
+ function landing(){
+  // Always stand off to one side, facing the cab and away from the lane.
+  const x=s.x>3?s.x-3.8:s.x+3.8,z=s.z+2.8
+  return [x,z,Math.atan2(x-s.x,z-s.z)]
+ }
+ return {update,blocked,landing,state:s}
+}
+
+</script><script>
 // Field notes are a cutaway, not a change to the farm's global clock.
 // These are illustrative power balances, not measured or rated equipment.
 function willowEnergy(season,night){
@@ -57057,6 +57660,7 @@ function createWillow(){
  root.name='Willow Coulee';root.position.copy(origin)
  buildPrairieLane()
  let yard,skyline,season=1,night=false,t=0,active=false,index=0,pan=0,drag=null
+ let chores,tracking=false,lastAction=''
  const names=['Spring','Summer','Autumn','Winter'],deck=el('willowDeck'),inspect=el('willowInspect')
  const walkTo=(x,z,a=0)=>[x,z,a]
  // Camera, focus, walking spot, title, system, field notes, seasonal emphasis.
@@ -57123,6 +57727,8 @@ function createWillow(){
  function ensure(){
   if(!yard){
    yard=buildWillowYard(root)
+   chores=buildWillowChores(root)
+   chores.update(0,season,false)
    skyline=buildCampSky()
   }
   root.visible=true
@@ -57133,7 +57739,7 @@ function createWillow(){
  function blocks(x,z,r=.34){
   if(!near(x,z,44,34))return false
   ensure()
-  return yard.blocks.some(([a,b,w,d])=>Math.abs(x-X-a)<w/2+r&&Math.abs(z-Z-b)<d/2+r)
+  return chores.blocked(x-X,z-Z,r)||yard.blocks.some(([a,b,w,d])=>Math.abs(x-X-a)<w/2+r&&Math.abs(z-Z-b)<d/2+r)
  }
  function gravel(x,z){
   if(x> -166||x< -240||z> -80||z< -215)return false
@@ -57155,10 +57761,25 @@ function createWillow(){
   c.restore()
  }
  function set(id,value){el('willow'+id).textContent=value}
+ function jobStatus(){
+  const job=chores.state
+  const text=job.phase+'   ·   '+job.loads+(season<2?(job.loads===1?' load':' loads'):(job.loads===1?' pass':' passes'))
+  if(lastAction!==text){set('Season',text);lastAction=text}
+ }
  function refresh(){
   const [,,,title,system,details,seasonal]=stations[index]
   set('Number',String(index+1).padStart(2,'0')+'  /  '+stations.length)
   set('Title',title);set('Topic',system);set('Copy',details);set('Season',seasonal[season])
+  deck.classList.toggle('tracking',tracking)
+  el('willowChores').setAttribute?.('aria-pressed',String(tracking))
+  set('ChoreText',tracking?'Back to the tour':'Follow the LX4020')
+  if(tracking){
+   const job=chores.state
+   set('Topic','Kubota LX4020  /  '+job.tool)
+   set('Number',names[season])
+   set('Title',job.title);set('Copy',job.description)
+   lastAction='';jobStatus()
+  }
   for(const [i,name] of names.entries())el('willow'+name).setAttribute?.('aria-pressed',String(i===season))
   set('Night',night?'☾  Night':'☀  Day')
   el('willowNight').setAttribute?.('aria-pressed',String(night))
@@ -57168,16 +57789,17 @@ function createWillow(){
   set('Load','Modelled load  '+e.demand.toFixed(1)+' kW    /    Stored  '+e.reserve+' kWh')
   set('Prev','‹');set('Next',index===stations.length-1?'Overview ↻':'Next stop  ›')
  }
- function change(i){
+ function change(i,follow=false){
+  tracking=follow
   index=(i+stations.length)%stations.length;pan=0;refresh()
   marks.replaceChildren()
-  tags=(labels[index]||[]).map(([title,x,y,z])=>{
+  tags=(tracking?[]:labels[index]||[]).map(([title,x,y,z])=>{
    const tag=document.createElement('span')
    tag.textContent=title;tag.hidden=true;marks.append(tag)
    return {tag,spot:new T.Vector3(X+x,y,Z+z)}
   })
  }
- function open(i=0){
+ function open(i=0,follow=false){
   if(preview||testing||highway.pilot||cellar.busy()||duel.active()||ballad.active||rabbit.active()||
      mx.servicing()||mx.replay.active()||mx.flight.air||mx.flight.crashed||summitCamp.watching()||reservoir.watching()||northRoad.watching())
    return say('Return to free drive first')
@@ -57185,7 +57807,7 @@ function createWillow(){
   keys={};thumb.x=thumb.y=0;releaseDigPad();speed=0
   ensure();active=true;inspect.hidden=true;deck.hidden=false
   document.body.classList.toggle('willowView',true)
-  change(i)
+  change(i,follow)
  }
  function close(){
   if(!active)return
@@ -57199,7 +57821,7 @@ function createWillow(){
   horseRide.returnHorse();watchFeed('');summitCamp.cancel()
   if(!walking)leaveSeat()
   if(!walking)return
-  const [x,z,a]=stations[index][2]
+  const [x,z,a]=tracking?chores.landing():stations[index][2]
   // A visitor might have left their tractor right on the walking spot.
   let landing
   for(let radius=0;radius<=5&&!landing;radius+=.5){
@@ -57213,7 +57835,7 @@ function createWillow(){
   mx.clear();resetLook();eyeLevel=null;verticalSpeed=lookHeight=0
   p.set(...landing);player.rotation.set(0,a,0,'YXZ')
   notice=-1;el('toast').hidden=true
-  if(index===2)lookHeight=-.23
+  if(!tracking&&index===2)lookHeight=-.23
  }
  function key(e){
   if(!active)return false
@@ -57225,6 +57847,7 @@ function createWillow(){
    else if(e.code==='ArrowRight'||e.code==='KeyD')change(index+1)
    else if(e.code==='ArrowLeft'||e.code==='KeyA')change(index-1)
    else if(e.code==='KeyE')walk()
+   else if(e.code==='KeyF')change(index,!tracking)
    else if(e.code==='KeyN')el('willowNight').click()
   }
   return true
@@ -57232,6 +57855,31 @@ function createWillow(){
  const pos=new T.Vector3(),target=new T.Vector3()
  function draw(dt){
   t+=dt
+  chores.update(dt,season,night)
+  if(tracking){
+   jobStatus()
+   const job=chores.state,wide=C.aspect>1.5
+   const distance=C.aspect<1?9.4:wide?6.44:7.41
+   // Stay east of the drive on the long runs, away from the orchard.
+   const a=job.yaw+(season===2?Math.PI+.49:season===3?Math.PI-.51:.49)+pan
+   const front=season===2?-.47:.67
+   target.set(X+job.x-Math.sin(job.yaw)*front,1.17,Z+job.z-Math.cos(job.yaw)*front)
+   C.position.set(target.x+distance*Math.cos(a),wide?3.58:4.39,target.z-distance*Math.sin(a))
+   // Put the tool just clear of the notes on a wide screen.
+   if(wide){
+    target.x+=Math.sin(a)*.48
+    target.z+=Math.cos(a)*.48
+   }
+   target.y-=C.aspect<1?1.09:.47
+   lens(C.aspect<1?67:46);C.lookAt(target)
+  }else stationView()
+  motor?.homestead?.()
+  sun.position.set(X+22,48,Z+31);sun.target.position.copy(origin)
+  yard.update(dt,t,season,night,!tracking&&index===8)
+  skyline.update(dt,night)
+  try{R.render(S,C);pinLabels()}finally{skyline.restore()}
+ }
+ function stationView(){
   const [eye,look]=stations[index],portrait=C.aspect<1
   const indoor=index===2||index===3
   target.set(...look).add(origin)
@@ -57245,11 +57893,8 @@ function createWillow(){
   target.y-=pos.length()*(portrait?.126:.063)
   lens(portrait?(index===0?82:76):index===0?52:indoor?64:55)
   C.lookAt(target)
-  sun.position.set(X+22,48,Z+31);sun.target.position.copy(origin)
-  yard.update(dt,t,season,night,index===8)
-  skyline.update(dt,night)
-  try{R.render(S,C);pinLabels()}finally{skyline.restore()}
  }
+ function nearTractor(){return Math.hypot(p.x-X-chores.state.x,p.z-Z-chores.state.z)<5.25}
  function nearest(){
   const x=p.x-X,z=p.z-Z
   if(z>10&&x>13)return 8
@@ -57270,27 +57915,39 @@ function createWillow(){
   inspect.hidden=!view
   if(!local)return
   if(view){
-   const title='Inspect · '+stations[nearest()][3]
+   const title=nearTractor()?'Follow the LX4020':'Inspect · '+stations[nearest()][3]
    if(inspect.textContent!==title)inspect.textContent=title
   }
   t+=dt
+  chores.update(dt,season,night&&view)
   yard.update(dt,t,season,night&&view,false)
   if(view&&night)skyline.update(dt,true)
  }
  function restore(){skyline?.restore()}
  el('willowVisit').onclick=()=>open()
- inspect.onclick=()=>open(nearest())
+ inspect.onclick=()=>open(nearest(),nearTractor())
+ el('willowChores').onclick=()=>change(index,!tracking)
  el('willowClose').onclick=close
  el('willowWalk').onclick=walk
  el('willowPrev').onclick=()=>change(index-1)
  el('willowNext').onclick=()=>change(index+1)
  el('willowNight').onclick=()=>{night=!night;refresh()}
- for(const [i,name] of names.entries())el('willow'+name).onclick=()=>{season=i;refresh()}
+ for(const [i,name] of names.entries())el('willow'+name).onclick=()=>{season=i;chores.update(0,season,night);refresh()}
  const dragger=el('willowView')
  dragger.onpointerdown=e=>{drag=[e.clientX,pan];dragger.setPointerCapture(e.pointerId)}
- dragger.onpointermove=e=>{if(drag)pan=T.MathUtils.clamp(drag[1]+(e.clientX-drag[0])*.002,-.36,.36)}
+ dragger.onpointermove=e=>{
+  if(!drag)return
+  const angle=drag[1]+(e.clientX-drag[0])*(tracking?.008:.002)
+  pan=tracking?angle:T.MathUtils.clamp(angle,-.36,.36)
+ }
  dragger.onpointerup=dragger.onpointercancel=()=>{drag=null}
- return {open,close,walk,active:()=>active,draw,update,restore,blocks,inside,gravel,radar,key}
+ function audible(){
+  if(!root.visible||!chores)return null
+  const q=chores.state
+  const range=(C.position.x-X-q.x)**2+(C.position.z-Z-q.z)**2+C.position.y**2
+  if(range<2500)return {range,velocity:q.velocity,lifting:q.lifting,load:q.load,season:q.season}
+ }
+ return {open,close,walk,active:()=>active,draw,update,restore,blocks,inside,gravel,radar,key,audible,work:()=>({...chores?.state})}
 }
 
 </script><script>
@@ -59216,9 +59873,10 @@ farmers.init()
 if(testing)scriptedTour()
 frame()
 farmers.shortcut()
-if(!testing&&!preset&&location.hash==='#homestead'){
+if(!testing&&!preset&&['#homestead','#homesteader'].includes(location.hash)){
+ const follow=location.hash==='#homesteader'
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
- willow.open()
+ willow.open(0,follow)
 }
 if(!testing&&!preset&&location.hash==='#thunder'){
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
