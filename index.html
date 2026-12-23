@@ -116,8 +116,8 @@ body.cellar #prompt{bottom:6%!important;max-width:95vw;width:max-content;z-index
 body.cellar:not(.thunder):has(#shopRadio:not([hidden])) #chatter{display:none}
 body.touchMode #shopRadio{top:calc(var(--t) + 67px);padding:9px 13px}
 @media(max-height:500px){body #shopRadio,body.touchMode #shopRadio{top:calc(var(--t,0px) + 53px);font-size:14px;padding:6px 12px}#shopCaller{font-size:10px;margin-bottom:1px}}
-#garage #thunderVisit{background:#ced89d;color:#162614}
-#garage #thunderVisit kbd{color:inherit}
+#garage #thunderVisit,#garage #badgerVisit{background:#ced89d;color:#162614}
+#garage #thunderVisit kbd,#garage #badgerVisit kbd{color:inherit}
 body.thunder #touchTop{display:none!important}
 body.touchMode.thunder #ruckus{top:var(--t);right:var(--r);padding:9px 11px}
 body.touchMode.thunder #chatter{top:var(--t);left:var(--l);width:max-content;max-width:54vw}
@@ -1022,7 +1022,7 @@ body.mxRepair #mxPanel #mxActions #mxRetry{display:block}
   <button id="touchLights" data-key="KeyL">Lights</button><button id="touchHaptic" hidden>Vibration</button>
   <button id="touchJobs" data-click="jobs">Jobs</button><button id="touchAdvance" data-key="Enter">Continue job</button>
   <button data-click="ranchJob">AI ranch</button><button data-click="waterJob" class="fresh">Drone water run</button>
-  <button class="fresh" data-click="thunderVisit">M7-174 Thunder</button><button data-click="mxStart">Coulee MX</button><button class="fresh" data-click="mxFast">MX 450R · Race bike</button><button data-click="mxPitVisit">RTV pits · Walk</button><button data-click="campJob">RTV camp</button>
+  <button class="fresh" data-click="thunderVisit">M7-174 Thunder</button><button class="fresh" data-click="m7Visit">M7 teardown</button><button class="fresh" data-click="badgerVisit">SVL110-3 Badger</button><button data-click="mxStart">Coulee MX</button><button class="fresh" data-click="mxFast">MX 450R · Race bike</button><button data-click="mxPitVisit">RTV pits · Walk</button><button data-click="campJob">RTV camp</button>
   <button data-click="splashLaunch">Pond drop</button><button data-click="huntJob" class="fresh">Drone hunt</button><button data-click="rabbitJob">Rabbit chase</button>
   <button data-click="soilOpen">Soil notebook</button><button data-key="Digit0">Demo yard</button>
   <button data-key="Semicolon">Skid demos</button><button data-key="Digit3" data-shift="1">Flying car</button>
@@ -1445,6 +1445,8 @@ body:has(#prompt.fitting) #toast{visibility:hidden}
 <div hidden id="digPanel"></div><aside><div class="brandline"><img id="brand"><b>HAY DAYS <small>NEW WAY KUBOTA</small></b></div><div id="stats"></div><div id="info"></div><div id="tools"></div><div id="bearing"></div><div id="guide"></div><button id="goal"></button><progress id="progress" max="1"></progress></aside>
 <header><button id="farmPlayers" aria-haspopup="dialog">Players</button><button id="reset" title="Reset the entire farm and erase saved progress">Hard Reset</button><button hidden id="jump">Jump</button> <button id="jobs">Jobs · J</button> <button id="cam">View · C</button> <button id="sound">Sound on</button><button id="radio">Radio on</button> <button id="fleet">Fleet · V</button> <button id="phone">FieldNET · P</button></header>
 <nav hidden id="garage"><b>NEW WAY　 /　 FLEET</b><h2>Choose a machine</h2><small>Switch in place · Game attachments are fictional combinations.</small><button id="visitShop">Western Stockman · Clothing</button><div id="pins"><button id="pinRide">☆ Pin this machine</button><div id="pinnedRides"></div></div>
+<button id="m7Visit">M7-174 · Interactive teardown</button>
+<button id="badgerVisit">SVL110-3 Badger <kbd>Armored · 30 s</kbd></button>
 <button id="thunderVisit">M7-174 Thunder <kbd>30 s demo</kbd></button>
 <button id="willowVisit" style="background:#bce59b">Willow Coulee · Off-grid homestead</button>
 <button id="noahVisit">Noah’s office · Tractor Run</button>
@@ -1641,6 +1643,30 @@ body:has(:is(#garage,#board,#panel,#touchMenu):not([hidden])) #willowInspect,bod
   <div id="willowPaging"><button id="willowPrev" aria-label="Previous stop">‹</button><button id="willowNext">Next stop</button><button id="willowWalk">Walk here</button></div>
  </div>
  <div id="willowMeter"><b>Willow Coulee  /  Off-grid power</b><strong id="willowEnergy"></strong><small id="willowLoad"></small></div>
+</div>
+<style>
+body.m7Lab>:not(canvas,#m7Lab){display:none!important}
+#m7Lab{position:fixed;inset:0;z-index:10000;font:600 14px system-ui;color:#eef6fa;user-select:none}
+#m7Orbit{position:absolute;inset:0;cursor:grab;touch-action:none}
+#m7Orbit:active{cursor:grabbing}
+#m7Lab button{background:#263b46;color:#edf4f7;border:1px solid #ffffff2e;border-radius:7px;padding:9px 13px;font:600 13px system-ui}
+#m7Lab #m7Play,#m7Lab button[aria-pressed=true]{background:#ff793e;color:#121e27}
+#m7Lab .strip{position:absolute;left:3%;right:3%;display:flex;align-items:center;gap:9px}
+#m7Lab .top{top:4%;justify-content:space-between}
+#m7Lab strong{display:block;font-size:clamp(18px,2.5vw,34px);letter-spacing:-.04em}
+#m7Lab small{color:#ffa575;font:bold 11px monospace;letter-spacing:.13em}
+#m7Lab .bottom{bottom:3%;flex-wrap:wrap;padding:11px 15px;border-radius:12px;background:#101d25ed;border:1px solid #465761}
+#m7Focus{display:flex;gap:5px;flex-wrap:wrap}
+#m7Stage{margin-left:auto;font:600 13px monospace;color:#ffb38a}
+#m7Lab .transport{width:100%;display:flex;gap:10px;align-items:center}
+#m7Spread{flex:1;min-width:40px;accent-color:#ff7634;touch-action:none}
+@media(max-width:760px),(max-height:500px){#m7Lab button{font-size:11px;padding:6px}#m7Lab .bottom{padding:6px;gap:4px}#m7Lab .top{top:2%}#m7Stage{font-size:11px}#m7Lab small{font-size:9px}}
+</style>
+<div id="m7Lab" hidden>
+<div id="m7Orbit"></div>
+<div class="strip top"><div><small>KUBOTA  /  DIGITAL SHOWROOM</small><strong>M7-174 teardown</strong><span style="font-size:11px;color:#bdcfd7">Drag to orbit · Illustrated components</span></div><button id="m7Exit">Exit</button></div>
+<div class="strip bottom"><div id="m7Focus"><button>Overview</button><button>Diesel</button><button>Gearbox</button><button>Axle</button><button>Wheel</button></div><span id="m7Stage"></span>
+<div class="transport"><button id="m7Play">Pause</button><input id="m7Spread" type="range" min="0" max="1000" value="0" aria-label="Teardown progress"><button id="m7Back">Rebuild</button></div></div>
 </div>
 <pre hidden id="autotest"></pre><script>
 // Loaded first so an initialization failure is still visible to the CDP runner.
@@ -5779,8 +5805,188 @@ function buildYard() {
 }
 
 </script><script>
+// Only free-drive hits on unoccupied dealer stock start a pileup. Detached
+// pieces share the original buffers. Never put scene objects into farm saves.
+function lotPileups(){
+ const live=new Map(),hooks=new Map(),point=new T.Vector3(),rot=new T.Quaternion()
+ const signs=new Map()
+ let marker
+ function announce(v,depth){
+  if(marker&&marker.depth>depth&&marker.age<.5)return
+  if(marker)marker.tag.visible=false
+  if(!signs.has(depth)){
+   const label=depth===2?'DOMINO':depth===3?'PILEUP':'ALL HANDS!'
+   const tag=caption(S,depth+'×  '+label,0,3.8,depth<4?'#98441d':'#a52817')
+   tag.material.transparent=true
+   signs.set(depth,tag)
+  }
+  marker={v,depth,tag:signs.get(depth),age:0}
+  marker.tag.visible=true
+ }
+ const smooth=T.MathUtils.smoothstep
+ function eligible(v){
+  const {x,z}=v.g.position
+  return v.type==='display'&&dealerLot(x,z)&&[0,1,2,3,4,11,15,16,17].includes(v.g.userData.unit)&&
+   !v.station&&!v.slung&&!v.freight&&!v.constructing&&!v.powered&&v!==parked&&v!==angel
+ }
+ function start(v,contact){
+  if(!eligible(v)||v.g.parent!==S||cellar.busy()||chaos.open()||highway.pilot||walking)return
+  const strength=contact.relative
+  const job={age:0,pieces:[],depth:contact.depth||1,hood:false}
+  live.set(v,job)
+  if(job.depth>1)announce(v,job.depth)
+  if(strength<5){yardNote(v.g.position,334,.11,.13);return}
+  const g=v.g
+  job.hood=[0,1].includes(g.userData.unit)&&showDiesel(g,true)
+  g.updateMatrixWorld(true)
+  function shed(source,radius,wheel,side){
+   const m=source.clone()
+   source.matrixWorld.decompose(m.position,m.quaternion,m.scale)
+   S.add(m);source.visible=false
+   const push=Math.min(10,strength*.48)
+   const vx=contact.nx*push+side*contact.nz*2.2,vz=contact.nz*push-side*contact.nx*2.2
+   if(wheel)m.rotation.set(0,Math.atan2(vx,vz),0,'YXZ')
+   job.pieces.push({source,m,radius,wheel,vx,vz,vy:wheel?3+push*.28:4.2,spin:0,side,bounces:0})
+  }
+  if(strength<8)return
+  const wheels=[]
+  g.traverse(m=>{
+   if(m.userData.radius&&m.children[0]&&m.visible){
+    m.getWorldPosition(point)
+    wheels.push({m,dist:Math.hypot(point.x-contact.x,point.z-contact.z)})
+   }
+  })
+  wheels.sort((a,b)=>a.dist-b.dist)
+  for(const {m} of wheels.slice(0,strength>=14?2:1)){
+   shed(m.children[0],m.userData.radius*m.getWorldScale(point).y,true,Math.sign(m.position.x)||1)
+  }
+  if(job.hood&&strength>=16){
+   updateDiesel(g,1.2)
+   shed(dieselBays.get(g).engine,.17,false,-1)
+  }
+ }
+ function restore(v){
+  const job=live.get(v)
+  if(!job)return
+  for(const b of job.pieces){b.source.visible=true;b.m.removeFromParent()}
+  if(job.hood){showDiesel(v.g,false);updateDiesel(v.g,2)}
+  if(marker?.v===v){marker.tag.visible=false;marker=null}
+  live.delete(v)
+ }
+ // Project both oriented footprints on the line between their centres.
+ function extent(g,nx,nz){
+  const [w,l]=g.userData.hitBox,a=g.rotation.y
+  return w*Math.abs(nx*Math.cos(a)-nz*Math.sin(a))+Math.min(2.65,l)*Math.abs(nx*Math.sin(a)+nz*Math.cos(a))
+ }
+ function pass(v,d,props,targetable,weight,hit){
+  const job=live.get(v)
+  if(!job||job.sent||job.depth>=6||d.t<.06||d.t>.85||Math.hypot(d.vx,d.vz)<2.5)return
+  const g=v.g
+  for(const other of props){
+   const h=other.g,dx=h.position.x-d.x,dz=h.position.z-d.z
+   if(Math.abs(dx)>6||Math.abs(dz)>6||!eligible(other)||!targetable(other)||!h.userData.hitBox)continue
+   const dist=Math.hypot(dx,dz)
+   if(dist<.01)continue
+   const nx=dx/dist,nz=dz/dist,closing=nx*d.vx+nz*d.vz
+   if(closing<2.5||dist>extent(g,nx,nz)+extent(h,nx,nz))continue
+   const ratio=weight(h.userData.unit)/weight(g.userData.unit)
+   const impulse=1.68*closing/(1+ratio)
+   if(impulse<1.7)continue
+   d.vx-=nx*impulse*ratio;d.vz-=nz*impulse*ratio;job.sent=true
+   const r=extent(h,nx,nz)
+   hit(other,nx,nz,false,{contact:{nx,nz,closing,relative:closing,impulse,depth:job.depth+1,
+    x:h.position.x-r*nx,z:h.position.z-r*nz}})
+   break
+  }
+ }
+ function update(dt,damaged){
+  if(marker){
+   const {tag,v}=marker
+   marker.age+=dt
+   tag.position.copy(v.g.position);tag.position.y=3.4+.48*marker.age
+   tag.material.opacity=1-smooth(marker.age,1.6,2.4)
+   if(marker.age>=2.4){tag.visible=false;marker=null}
+  }
+  for(const [v,job] of live){
+   if(!v.g.visible||!damaged.has(v)){restore(v);continue}
+   job.age+=dt
+   if(job.hood){
+    updateDiesel(v.g,dt)
+    if(job.pieces.some(b=>!b.wheel))dieselBays.get(v.g).engine.visible=false
+   }
+   if(job.retrieving||job.age>4)continue
+   for(const b of job.pieces){
+    const {m,radius,wheel}=b,q=m.position
+    const h=Math.min(.05,dt),ground=radius+.065
+    q.x+=b.vx*h;q.z+=b.vz*h;q.y+=b.vy*h-6*h*h;b.vy-=12*h
+    if(q.y<=ground){
+     q.y=ground
+     if(b.vy< -1.8){b.bounces++;yardNote(q,wheel?95:'clang',.09,.08);b.vy*=-.42}
+     else b.vy=0
+    }
+    const drag=Math.exp(-h*(q.y>ground ? .24 : wheel?1.42:5))
+    b.vx*=drag;b.vz*=drag
+    if(wheel){
+     b.spin+=Math.hypot(b.vx,b.vz)*h/radius
+     m.rotation.x=b.spin;m.rotation.z=.085*Math.sin(b.spin*2)
+    }else m.rotation.y+=b.vy?2.1*h:0
+   }
+  }
+ }
+ // Bring the scattered components onto the recovery sled, then lift them
+ // back to their own axle or engine bed during the mechanic's repair.
+ function service(station,dt){
+  const task=station.job,job=task&&live.get(task.v)
+  let sled=hooks.get(station)
+  if(sled)sled.visible=false
+  if(!job)return
+  if(live.size>=2)job.backup=true
+  const {phase,age,v}=task,g=v.g
+  if(phase==='return'){restore(v);return}
+  if(phase!=='repair'&&phase!=='recover')return
+  if(!job.pieces.length&&!job.backup)return
+  if(!sled){
+   sled=group(S);hooks.set(station,sled);sled.name='Service recovery sled'
+   B(0xef9f22,0,.22,0,2.48,.18,3.8,sled)
+   for(const side of [-1,1]){
+    for(const z of [-1.48,1.48]){
+     wheel(side*1.16,.16,z,.32,.31,sled)
+     wheel(side*1.33,.16,z,.19,.05,sled,steel)
+    }
+    B(black,side*1.16,1.19,1.84,.09,2.03,.09,sled)
+    B(0xffdc72,side*1.16,2.16,1.84,.16,.2,.16,sled)
+    for(let i=-3;i<=3;i++)B(black,i*.311,.22,side*1.91,.14,.18,.025,sled).rotation.z=.37
+   }
+   batchDetails(sled)
+  }
+  sled.visible=true;sled.position.set(g.position.x,.055,g.position.z);sled.rotation.y=g.rotation.y
+  job.retrieving=true
+  sled.updateMatrixWorld(true);g.updateMatrixWorld(true)
+  job.pieces.forEach((b,i)=>{
+   const {m,source}=b
+   if(!b.from){b.from=m.position.clone();b.angle=m.quaternion.clone()}
+   const u=phase==='repair'?1:smooth(age,0,1.16)
+   const t=phase==='repair'?smooth(age,.25+i*.75,1.65+i*.75):0
+   point.set(b.wheel?(i?-1:1)*1.36:0,b.radius+.36,b.wheel?1.42:2.28).applyMatrix4(sled.matrixWorld)
+   m.position.lerpVectors(b.from,point,u)
+   m.position.y+=Math.sin(u*Math.PI)*2.1
+   m.quaternion.slerpQuaternions(b.angle,sled.quaternion,u)
+   source.getWorldPosition(point);source.getWorldQuaternion(rot)
+   m.position.lerp(point,t);m.position.y+=Math.sin(t*Math.PI)*1.36
+   m.quaternion.slerp(rot,t)
+  })
+ }
+ function clear(){
+  for(const v of live.keys())restore(v)
+  for(const sled of hooks.values())sled.visible=false
+ }
+ return {start,update,pass,service,restore,clear,live}
+}
+
+</script><script>
 // Keep fallen objects in the scene. They stay down until repaired or the next day.
 function buildImpacts(){
+ const pileups=lotPileups()
  const damaged=new Map(),fixtures=new Map(),Y=new T.Vector3(0,1,0)
  const axis=new T.Vector3(),twist=new T.Quaternion()
  let shake=0,previousDamage=false,grace=0,wallContact=false
@@ -6053,11 +6259,18 @@ function buildImpacts(){
   const power=Math.min(1,(contact?.closing||normalSpeed||toolStrike.kick||(fromBlast?18:Math.abs(speed)))/16)
   if(machine){
    state=wreck(v.g,false)
-   if(contact)collide(v.g,state,contact)
+   if(contact?.impulse){
+    // Secondary collisions transfer the moving wreck’s momentum, never the player's.
+    state.vx=dx*contact.impulse;state.vz=dz*contact.impulse
+    state.sign=Math.sign(dx*Math.cos(state.yaw)-dz*Math.sin(state.yaw))||1
+    state.spin=state.sign*Math.min(2.4,contact.impulse*.18)
+    state.flip=contact.impulse>5
+   }else if(contact)collide(v.g,state,contact)
    else launch(state,dx,dz,toolStrike.kick)
   }
   const timber=wood&&!v.wire
   damaged.set(v,state)
+  if(machine&&contact)pileups.start(v,contact)
   shake=Math.max(shake,(timber?.22:.37)*(.24+.76*power))
   if(!mulch&&!fromBlast)chaos.vibrate(power)
   bang(!timber,.36+.64*power)
@@ -6070,6 +6283,7 @@ function buildImpacts(){
     for(const side of [-1,1])demolition.puff(point,dx*2+side*dz*2,dz*2-side*dx*2,.9+power)
    }
   }
+  if(contact?.depth>1)return
   if(type==='pole')say('Line down · Y to restore')
   else if(type==='tree'&&mulch)say('Tree mulched')
   else crashLine(wood||type==='dumpster'?type:machine&&state.flip?'rollover':'stock')
@@ -6527,7 +6741,11 @@ function buildImpacts(){
   }
   wallContact=stoppedAtWall
   for(const [v,d] of damaged)if(d.t<2){
-   if(d.roll!=null){stepWreck(v.g,d,dt);continue}
+   if(d.roll!=null){
+    stepWreck(v.g,d,dt)
+    if(pileups.live.has(v))pileups.pass(v,d,props,targetable,weight,hit)
+    continue
+   }
    d.t+=dt
    const limit=d.flip&&v.type!=='wall'?1.64:1.54
    d.omega+=dt*(2+5*Math.sin(d.tilt))
@@ -6537,6 +6755,7 @@ function buildImpacts(){
    if(d.height<=0){d.height=0;d.vy*=-.32;d.vx*=.55}
    pose(v,d)
   }
+  pileups.update(dt,damaged)
   sprayBits(dt)
   if(damaged.size)grid.update(damaged)
  }
@@ -6560,7 +6779,7 @@ function buildImpacts(){
   return false
  }
  function blast(q){
-  let hits=0,tractor=null,kubota=!!willow?.blast(q)
+  let hits=0,tractor=null,scrapUnit=null,kubota=!!willow?.blast(q)
   for(const v of props){
    const dx=v.g.position.x-q.x,dz=v.g.position.z-q.z
    if(dx*dx+dz*dz>31||!targetable(v))continue
@@ -6568,7 +6787,7 @@ function buildImpacts(){
    if(unit&&unit[5]!=='truck')kubota=true
    const r=Math.hypot(dx,dz)||1
    if(v.g.userData.unit<5&&r<4.2&&!tractor){
-    tractor=v.g.position.clone()
+    tractor=v.g.position.clone();scrapUnit=v
     service.attend(tractor,'parts',v.g)
     damaged.set(v,{t:2,mulch:true});v.g.visible=false
     continue
@@ -6580,9 +6799,17 @@ function buildImpacts(){
    }
    if(++hits===8)break
   }
-  return {tractor,kubota}
+  return {tractor,kubota,scrapUnit}
+ }
+ // Only a mechanic at a shredded machine can collect it for transport.
+ // Use a settled wreck so saving mid-trip resumes as a normal repair.
+ function collectParts(v){
+  if(!damaged.get(v)?.mulch||v.g.userData.unit==null)return
+  v.g.visible=true
+  damaged.set(v,{...wreck(v.g,false),sign:1,t:2})
  }
  function reset(damageOnly=false){
+  pileups.clear()
   projects.resetNox?.()
   if(support)endLift(true)
   if(!damageOnly)highway.reset()
@@ -6639,11 +6866,13 @@ function buildImpacts(){
   }
  }
  function rightRTV(v){
+  pileups.restore(v)
   const f=fixtures.get(v)
   v.g.quaternion.copy(f.q);v.g.position.y=f.origin.y
   damaged.delete(v)
  }
  function restoreUnit(v){
+  pileups.restore(v)
   projects.refit(v)
   const f=fixtures.get(v)
   v.g.position.copy(f.origin);v.g.quaternion.copy(f.q)
@@ -6679,7 +6908,7 @@ function buildImpacts(){
   shake=Math.max(shake,Math.min(.45,force*.032))
   bang(true)
  }
- return {balerStrike,tipDeere,fell,touchdown,pivotCrash:impactEffects,supported:()=>!!support&&!support.falling,bang,rocketContact,blast,rebuild:()=>reset(true),moving:v=>damaged.get(v)?.t<2,trafficContact,crashCar,rightRTV,restoreUnit,damageEntries:()=>damaged.entries(),home:v=>fixtures.get(v).origin,crash(x,z){
+ return {pileups,collectParts,balerStrike,tipDeere,fell,touchdown,pivotCrash:impactEffects,supported:()=>!!support&&!support.falling,bang,rocketContact,blast,rebuild:()=>reset(true),moving:v=>damaged.get(v)?.t<2,trafficContact,crashCar,rightRTV,restoreUnit,damageEntries:()=>damaged.entries(),home:v=>fixtures.get(v).origin,crash(x,z){
   if(!walking&&!highway.pilot&&(idx<5||kind!=='truck'&&!dealerLot(p.x,p.z))&&Math.hypot(x-p.x,z-p.z)<9)service.attend(p,'collision')
   impactEffects(x,z)},displayBlocks,register,unregister:v=>{damaged.delete(v);fixtures.delete(v)},broken:v=>damaged.has(v),update,reset,save,load,shake:()=>shake}
 }
@@ -7760,12 +7989,12 @@ function moveSvlBelt(m,d){
  m.instanceMatrix.needsUpdate=true
 }
 
-function buildSvlShell(model){
+function buildSvlShell(model,woodland=false){
  const compact=model==='SVL75-3',rollers=compact?4:5
  const t=new T.Group(),arms=group(t),V=T.Vector3
  arms.name=model+' lift arms'
  const ink=0x161b20,trim=0x343b40,iron=0x535d65,silver=0xbec7c9,tyre=0x313336
- const enamel=0xf65316,edge=0xba3010,yellow=0xf4bd2b
+ const enamel=woodland?0x59653d:0xf65316,edge=woodland?0x303a28:0xba3010,yellow=0xf4bd2b
  const land=new T.CatmullRomCurve3([
   [-1.335,.05],[-.68,.05],[.25,.05],[.64,.05],[.787,.123],[.81,.27],[.69,.61],
   [.548,.932],[.44,1.03],[.29,1.058],[-.35,.928],[-1.38,.679],[-1.562,.59],[-1.65,.383],[-1.59,.167]
@@ -9386,6 +9615,7 @@ function nearestUnit(){
 }
 function blocked(x,z,r=.34,falling=false){
  if(cellar.inside())return cellar.blocked(x,z)
+ if(cellar.bayBlocks(x,z,r))return true
  if(inRecords())return recordsBlocked(x,z,r)
  return willow?.blocks(x,z,r)||reservoir.blocks(x,z,r,falling)||x< -482||mx?.film.blocks(x,z,r)||summitCamp.blocks(x,z,r)||coulee.block(x,z,r)||x>275||z>(x< -115?292:210)||z< -270||ridingCentre.blocks(x,z,r,falling)||northRoad.blocks(x,z,r)||walls.some(([l,h,b,t,v])=>x>l-r&&x<h+r&&z>b-r&&z<t+r&&(!v||v.g.visible&&!impacts.broken(v)))
 }
@@ -9512,6 +9742,8 @@ function leaveSeat(){
 function interact(preferTruck=false){
  if(!walking)return leaveSeat()
  if(horseRide.interact())return
+ const bay=cellar.chaosBay()
+ if(bay)return cellar.thunder(bay.tracked,true)
  if(noah.interact(preferTruck))return
  if(rideLift()||inRecords())return
  if(outfitter.nearby())return farmers.edit()
@@ -9640,6 +9872,12 @@ function context(){
  if(door){
   el('prompt').textContent=door.inside?'E · Leave Matco Tools':'E · Enter Matco Tools'
   unitCard(null);return
+ }
+ const bay=cellar.chaosBay()
+ if(bay){
+  unitCard(null)
+  el('prompt').textContent=(useTouch?'Tap Drive':'E')+' · '+bay.model.rig.name+' · 30 s chaos · Amy snaps at zero'
+  return
  }
  const v=walking&&nearestUnit()
  el('prompt').textContent=walking?v?'Press E to drive '+unitTitle(v):'WASD walk  ·  Shift run  ·  Drag or arrows to look':'E / F  ·  Exit vehicle'
@@ -27661,6 +27899,12 @@ function dispatchService(){
  const line="Everyone okay? I’ll get the crew. We’ve got this!"
  const shout=caption(rob,line,3.05,9,'#973827')
  shout.visible=false
+ const coffee=group(rob.userData.arms[1])
+ coffee.name="Rob’s coffee"
+ coffee.position.set(0,-.59,-.05);coffee.rotation.x=-1.22;coffee.visible=false
+ part(round,white,0,.052,0,.124,.19,.124,coffee)
+ part(round,orange,0,.047,0,.127,.083,.127,coffee)
+ part(round,black,0,.15,0,.137,.022,.137,coffee)
  const crew=['Jared','Quentin','Frasier','Alan'].map(find),welder=find('Miguel')
  const boss=find('Natasha').g
  const call=caption(boss,'Team, one machine each!',3.17,5.3,'#973827')
@@ -27864,7 +28108,7 @@ function dispatchService(){
    const {x,z}=incident
    const site=[x+1.6,z+1.6]
    const out=lotRoute({x:-9.5,z:14},{x:site[0],z:site[1]})
-   manager={phase:0,route:upstairs.slice(),out,site,wait:2,helpers:[]}
+   manager={phase:0,route:upstairs.slice(),out,site,wait:2,helpers:[],overtime:!!incident.overtime}
    incident=null
   }
   if(!manager)return rounds(dt)
@@ -27884,6 +28128,13 @@ function dispatchService(){
    case 0: rob.position.y=.13;m.route=exit.slice();break
    case 1: m.route=m.out.slice();break
    case 2:
+    if(m.overtime){
+     coffee.visible=true;rob.userData.arms[1].rotation.x=1.22
+     rob.head.rotation.y=.38*Math.sin(time*2.5)
+     if((m.wait-=dt)>0)return
+     coffee.visible=false;rob.head.rotation.y=0;m.route=[...reverse(m.out),...reverse(exit)];m.phase=6
+     return
+    }
     rob.rotation.y=.78;rob.head.rotation.y=.36*Math.sin(time*6)
     if(!shout.visible){
      shout.visible=true
@@ -27930,7 +28181,9 @@ function dispatchService(){
    B(black,0,0,0,3.84,.24,.06,meter)
   }
   meter.visible=false
-  return {worker,spot,meter,fill:i?B(0x4cdb84,0,0,.05,1,.16,.05,meter):bar,job:null}
+  const pickupTag=caption(worker.g,worker.title+' · On it!',2.77,3.2,'#14504c')
+  pickupTag.visible=false
+  return {worker,spot,meter,pickupTag,fill:i?B(0x4cdb84,0,0,.05,1,.16,.05,meter):bar,job:null}
  })
  function standDown({g,x,z}){
   g.onCall=false;g.position.set(x,.13,z);g.rotation.y=Math.PI
@@ -27938,7 +28191,7 @@ function dispatchService(){
  }
  function release(station){
   if(station.job&&station.job.phase!=='walkBack')station.job.v.inService=false
-  station.meter.visible=false;station.job=null;standDown(station.worker)
+  station.pickupTag.visible=station.meter.visible=false;station.job=null;standDown(station.worker)
  }
  // Like Reid's truck, enter the scene on the last few metres of the
  // approach. Walk the actual route back from its end to sample the run-in.
@@ -27974,17 +28227,25 @@ function dispatchService(){
  }
  function recover(station,dt){
   const {worker,spot,meter,fill}=station,driver=worker.g
+  station.pickupTag.visible=false
   const start={x:spot[0],z:spot[1]}
   if(!station.job||station.job.phase==='walkBack'){
    for(const [v,d] of impacts.damageEntries()){
     const id=v.g.userData.unit
-    if(d.mulch||v.inService||v===angel||id==null||id===guestTractor||id===14||id>=18&&id<=21||fieldJob(v,d))continue
-    const path=lotRoute(start,v.g.position,v),delivery=lotRoute(start,impacts.home(v),v)
-    station.job={v,path,delivery,phase:'dispatch',age:dt,route:[]}
+    if(v.inService||v===angel||id==null||id===guestTractor||id===14||id>=18&&id<=21||fieldJob(v,d))continue
+    // An exploded unit is hidden, just like borrowed stock. Only collect
+    // actual wrecks on the lot. Leave field salvage to the field team.
+    const home=impacts.home(v)
+    if(d.mulch?(!dealerLot(home.x,home.z)||v.g.parent!==S):!v.g.visible)continue
+    const path=lotRoute(start,v.g.position,v),delivery=lotRoute(start,home,v)
+    station.job={v,path,delivery,salvage:!!d.mulch,phase:'dispatch',age:dt,route:[]}
+    station.pickupTag.visible=true
     v.inService=true;driver.onCall=true;driver.scale.setScalar(1);driver.position.y=.13
     if(driver.bubble)driver.bubble.visible=false
     rush(driver,path,v.g.position,dt,2)
-    say('Natasha · '+worker.title+', recover the '+machines[id][0])
+    if(impacts.pileups.live.size>=2){
+     if(impacts.pileups.live.size===2&&stations.filter(s=>s.job).length===2)say('Natasha · All hands to the yard!')
+    }else say('Natasha · '+worker.title+', recover the '+machines[id][0])
     return
    }
    if(!station.job)return
@@ -27994,10 +28255,24 @@ function dispatchService(){
   function next(phase,route){job.phase=phase;job.age=0;job.route=route}
   if(phase==='walkBack'){
    if(follow(driver,job.route,dt,9.6))release(station)
-  }else if(!impacts.broken(v)||!g.visible)release(station)
+  }else if(!impacts.broken(v)||(!g.visible&&!job.salvage))release(station)
   else if(phase==='dispatch'){
+   station.pickupTag.visible=true
    rush(driver,path,g.position,job.age,2)
    if(job.age>=serviceArrival&&!impacts.moving(v)){
+    next('hookup',[])
+    serviceSound(g.position)
+   }
+  }else if(phase==='hookup'){
+   station.pickupTag.visible=true
+   if(impacts.moving(v)){next('dispatch',[]);return}
+   // Give the driver a visible moment to work beside the wreck before towing.
+   const side=station===stations[1]||station===stations[3]?1:-1
+   const reach=(g.userData.hitBox?.[0]||1)+.56
+   work(driver,g.position.x+side*reach,g.position.z,side>0?1:0)
+   if(job.age>=1.35){
+    if(job.salvage){impacts.collectParts(v);job.salvage=false}
+    station.pickupTag.visible=false
     g.rotation.set(0,0,0);g.position.y=.11
     next('recover',lotRoute(start,g.position,v).reverse())
    }
@@ -28009,7 +28284,7 @@ function dispatchService(){
    work(driver,spot[0]-1.73,spot[1],0)
    if(t===1){meter.visible=false;next('return',job.delivery.slice())}
   }else{
-   const done=follow(g,job.route,dt,phase==='recover'?11:14,!!g.userData.reverse)
+   const done=follow(g,job.route,dt,phase==='recover'?17:20,!!g.userData.reverse)
    driver.userData.torso.rotation.x=0
    driver.position.copy(g.position);driver.position.y+=machines[g.userData.unit][5]==='tractor'?1.43:.62
    driver.rotation.y=g.rotation.y+(g.userData.reverse?Math.PI:0);driver.scale.setScalar(.72)
@@ -28091,7 +28366,16 @@ function dispatchService(){
   }
  }
  function shopUpdate(dt){
-  for(const station of stations)recover(station,dt)
+  const rushSize=impacts.pileups.live.size
+  if(rushSize>=4&&!manager&&!cooldown&&!rob.delivering){
+   const {x,z}=impacts.pileups.live.keys().next().value.g.position
+   incident={x,z,overtime:true}
+  }
+  if(rushSize>=4&&manager&&manager.phase<2)manager.overtime=true
+  for(const station of stations){
+   recover(station,dt)
+   impacts.pileups.service(station,dt)
+  }
   boss.onCall=stations.some(s=>s.job)
   call.visible=stations.some(s=>s.job?.phase==='dispatch')
   if(boss.onCall&&bayTractor.g.visible&&!impacts.broken(bayTractor)){
@@ -28383,7 +28667,7 @@ function dispatchService(){
  })
  return {reid,greg,attend,pond,
   update(dt){dispatchField(dt);managerUpdate(dt);shopUpdate(dt);irrigation(dt);greg.update(dt,fieldCall)},
-  reset(){pond.reset();greg.reset();relayDue=110;clearGuest();surveyWait=5;quote=greeting=0;stopVisit();met=false;topic=0;reid.reset();if(trip)finishTrip();delay=33;manager?.helpers.forEach(standDown);stations.forEach(release);standDown(welder);checkup=weld=null;boss.onCall=call.visible=spark.visible=false;parkTruck();manager=null;shout.visible=false;incident=null;cooldown=0;rob.head.rotation.y=0;resetRob()},
+  reset(){coffee.visible=false;pond.reset();greg.reset();relayDue=110;clearGuest();surveyWait=5;quote=greeting=0;stopVisit();met=false;topic=0;reid.reset();if(trip)finishTrip();delay=33;manager?.helpers.forEach(standDown);stations.forEach(release);standDown(welder);checkup=weld=null;boss.onCall=call.visible=spark.visible=false;parkTruck();manager=null;shout.visible=false;incident=null;cooldown=0;rob.head.rotation.y=0;resetRob()},
   surveyGate:()=>(fieldCall?.survey||fieldCall?.pond)&&Math.abs(truck.position.x-lotGateX)<9&&Math.abs(truck.position.z-115)<24,
   doorOpen:()=>visitor.visible&&Math.abs(visitor.position.x+13)<3.6&&Math.abs(visitor.position.z-14)<2||Math.abs(rob.position.x+13)<4&&Math.abs(rob.position.z-14)<5||
    [welder,...crew,...stations.filter(s=>s.job).map(s=>s.job.v)].some(({g})=>Math.abs(g.position.x+13)<5&&Math.abs(g.position.z-14)<4),
@@ -34326,8 +34610,8 @@ function rotarySlasher(g,brush){
 // M7-174. The dealership photo dec15-m7174-grapple.jpg shows the LM2606 loader,
 // paired roof lamps, large right-stack heat shield and the red dished wheels.
 // Build once, then share buffers and materials between the yard and field fleet.
-function m7174(){
- if(m7174.model)return m7174.model.clone()
+function m7174(cutaway=false){
+ if(!cutaway&&m7174.model)return m7174.model.clone()
  const root=new T.Group(),body=group(root),frame=group(root)
  body.name='M7-174';frame.name='loader frame';frame.visible=false
  const paint=0xf65316,lip=0xc73b15,ink=0x171d21,iron=0x333c40,grey=0x566068,
@@ -34481,9 +34765,11 @@ function m7174(){
   }
  })
  bake(body,matte,'Chassis and cab trim',(b,strut,tube,shape)=>{
+  if(!cutaway){
   b(ink,0,.83,-.09,1.11,.58,3.81)
   b(iron,0,1.066,.643,1.506,.582,1.61)
   for(const [y,z] of [[.735,-1.58],[.99,1.14]])tube(iron,-1.07,y,z,1.07,y,z,.226)
+  }
   for(const s of [-1,1]){
    // Hinges, slim greenhouse pillars and the bent mirror stalks.
    strut(ink,s*.75,1.31,-.205,s*.823,2.99,-.126,.079)
@@ -34523,6 +34809,7 @@ function m7174(){
    tube(amber,s*.912,3.153,1.225,s*.912,3.243,1.225,.116)
   }
   for(let j=-3;j<=3;j++)b(ink,j*.101,1.202,2.035,.086,.2,.026)
+  if(!cutaway){
   for(let j=-5;j<=5;j++){
    b(iron,j*.107,.731,-2.281,.098,.403,.487)
    b(grey,j*.107,.94,-2.344,.095,.031,.263)
@@ -34531,6 +34818,7 @@ function m7174(){
   for(const s of [-1,1]){
    b(steel,.182*s,.72,-2.56,.041,.042,.013)
    b(ink,.84*s,1.085,-.179,.24,.11,.226)
+  }
   }
   shape(shell([[2.853,.848,-.235,1.584,.15],[2.962,.961,-.387,1.701,.22],
     [3.04,.979,-.406,1.738,.213]]),ink)
@@ -34627,30 +34915,21 @@ function m7174(){
   mark(frame,'LM2606',.65,s*1.107,1.586,-2.132,s,-.793)
  }
  root.traverse(m=>{if(m.isMesh)m.receiveShadow=true})
+ if(cutaway)return root
  m7174.model=root
  return root.clone()
 }
 
 // Shared service model. The M7 mounts it lengthwise and the -3 loaders
 // across the rear compartment. Nothing in the bay is built until opened.
-function kubotaDiesel(){
- if(kubotaDiesel.model)return kubotaDiesel.model.clone()
+function kubotaDiesel(split=false){
+ if(!split&&kubotaDiesel.model)return kubotaDiesel.model.clone()
  const engine=new T.Group()
  engine.name='Kubota diesel'
  const rubber=0x151b20,iron=0x353e43,cast=0x535f63,alloy=0x9eabb1,chrome=0xd5dddf,
   copper=0xb67d4c,paint=0xf15919,red=0xad300c,ochre=0xffbb19,ivory=0xfffbeb
  // A separate casting, ribbed head, injection galleries and water jacket.
- engine.add(loaderSteel('Power unit',(g,plate,rod)=>{
-  function hose(c,d,...points){
-   const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
-   part(new T.TubeGeometry(path,points.length*3,d/2,7),c,0,0,0,1,1,1,g)
-  }
-  function ring(c,x,y,z,r,w){
-   part(new T.TorusGeometry(r,w,9,24),c,x,y,z,1,1,1,g).rotation.y=Math.PI/2
-  }
-  B(iron,0,.053,.019,1.081,.106,1.539,g)
-  B(rubber,0,.17,.065,.47,.314,1.075,g)
-  B(cast,0,.37,.04,.536,.448,1.17,g)
+  function top(g,plate,rod){
   B(iron,0,.582,.051,.647,.169,1.242,g)
   B(alloy,0,.653,.042,.657,.037,1.236,g)
   B(rubber,0,.684,.051,.627,.032,1.206,g)
@@ -34661,8 +34940,22 @@ function kubotaDiesel(){
   rod(rubber,.035,.844,-.377,.035,.898,-.377,.164)
   rod(ochre,.035,.898,-.377,.035,.938,-.377,.139)
   B(ochre,.035,.937,-.377,.148,.022,.038,g)
+  }
+ if(split)engine.add(loaderSteel('Cylinder head',top))
+ engine.add(loaderSteel(split?'Cutaway block':'Power unit',(g,plate,rod)=>{
+  function hose(c,d,...points){
+   const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
+   part(new T.TubeGeometry(path,points.length*3,d/2,7),c,0,0,0,1,1,1,g)
+  }
+  function ring(c,x,y,z,r,w){
+   part(new T.TorusGeometry(r,w,9,24),c,x,y,z,1,1,1,g).rotation.y=Math.PI/2
+  }
+  B(iron,0,.053,.019,1.081,.106,1.539,g)
+  B(rubber,0,.17,.065,.47,.314,1.075,g)
+  B(cast,0,.37,.04,.536,.448,1.17,g)
+  if(!split)top(g,plate,rod)
   for(const s of [-1,1]){
-   B(rubber,s*.28,.78,.053,.018,.136,.758,g)
+   if(!split)B(rubber,s*.28,.78,.053,.018,.136,.758,g)
    for(let j=0;j<7;j++){
     const z=-.493+j*.183
     B(iron,s*.276,.364,z,.03,.293,.048,g)
@@ -34764,7 +35057,7 @@ function kubotaDiesel(){
   B(rubber,0,.421,.745,1.087,.719,.102,g)
   for(let j=0;j<7;j++)B(iron,0,.217+j*.066,.804,.943,.021,.047,g)
  }))
- for(const s of [-1,1])badge(engine,'Kubota',s*.291,.78,.05,.718).rotation.y=s*Math.PI/2
+ for(const s of [-1,1])badge(split?engine.getObjectByName('Cylinder head'):engine,'Kubota',s*.291,.78,.05,.718).rotation.y=s*Math.PI/2
  const fan=loaderSteel('Cooling fan',(g,plate,rod)=>{
   rod(iron,0,0,-.038,0,0,.038,.153)
   for(let i=0;i<7;i++){
@@ -34774,6 +35067,7 @@ function kubotaDiesel(){
  })
  fan.position.set(0,.468,-.817)
  engine.add(fan)
+ if(split)return engine
  kubotaDiesel.model=engine
  return engine.clone()
 }
@@ -37360,7 +37654,7 @@ function serviceFireworks(launcher){
  const questions=['Where’d you find that?','Wait, there are more?','Can you show us?']
  const talk=crew.map(({g},i)=>caption(g,questions[i],2.51,4.68,'#183947'))
  const nextJoke=shopRadioDeck(),radio=el('shopRadio')
- let airtime=0,queued=false
+ let airtime=0,queued=false,vehicleHits=0
  function transmit(){
   const [who,line]=nextJoke()
   el('shopCaller').textContent=who+'  /  Service'
@@ -37478,8 +37772,9 @@ function serviceFireworks(launcher){
   if(sparks.instanceColor)sparks.instanceColor.needsUpdate=true
  }
  function wreck(q){
-  // Keep the driver's view in Thunder. One line per blast, even when
-  // several units go up together. Let the previous punchline land first.
+  // One call per qualifying blast. Keep the count across demos like the deck.
+  // Skip the inspection camera as well as the radio on the two quiet hits.
+  if(++vehicleHits%3!==0)return
   if(airtime>1.5)queued=true
   else transmit()
   if(!active||!q)return
@@ -38962,10 +39257,10 @@ function partsSnap(){
 </script><script>
 // The fictional M7-174 Thunder uses the normal M7's axles, steering,
 // bonnet, cab and decals. Keep its paint off every other tractor clone.
-function buildThunder(){
- const rig=m7174(),olive=0x61703e,dark=0x2e392b,ink=0x1f2628,sand=0xb8ad7f,amber=0xff8d19
+function buildThunder(tracked=false){
+ const rig=tracked?buildSvlShell('SVL110-3',true):m7174(),olive=0x61703e,dark=0x2e392b,ink=0x1f2628,sand=0xb8ad7f,amber=0xff8d19
  const half=Math.PI/2,pods=[]
- rig.name='M7-174 Thunder'
+ rig.name=tracked?'SVL110-3 Badger':'M7-174 Thunder'
  const cloth=document.createElement('canvas')
  cloth.width=cloth.height=128
  const g=cloth.getContext('2d')
@@ -38984,6 +39279,7 @@ function buildThunder(){
   for(let i=0;i<v.count;i++)uv.push((v.getZ(i)+v.getX(i)*.63)/2,(v.getY(i)+v.getX(i)*.8)/2)
   m.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   m.material=camo
+  return m
  }
  rig.traverse(m=>{
   if(['Bonnet','Roof and fenders','Dished rim'].includes(m.name))paint(m)
@@ -38993,6 +39289,39 @@ function buildThunder(){
  const kit=group(rig)
  const panel=(...a)=>B(...a,kit)
  const armour=(...a)=>paint(panel(olive,...a))
+ if(tracked){
+  // Fixed V blade and raised cutting edge, tucked against the quick coupler.
+  const steel=0x788079
+  for(const s of [-1,1]){
+   const wing=group(kit)
+   wing.position.set(.658*s,.565,-2.365);wing.rotation.y=-s*.225
+   B(dark,0,0,0,1.36,.85,.15,wing).rotation.x=.16
+   B(steel,0,-.404,-.104,1.36,.143,.128,wing)
+   B(sand,0,.409,.046,1.36,.052,.18,wing)
+   for(let j=-2;j<=2;j++)B(ink,j*.246,-.391,-.18,.05,.05,.036,wing)
+   for(const x of [-.47,0,.47])B(olive,x,0,-.087,.072,.734,.087,wing).rotation.x=.16
+   armour(s*1.12,1.305,-.373,.132,.373,2.23)
+   for(let j=-3;j<=3;j++)panel(ink,s*1.198,1.309,j*.292-.37,.042,.34,.04).rotation.x=-.23
+   for(const z of [-.89,.146]){
+    beam(kit,ink,s*.62,2.56,z,s*1.3,2.37,z,.106)
+    beam(kit,olive,s*.86,1.85,z,s*1.3,2.37,z,.103)
+   }
+   panel(ink,s*.694,1.983,-1.364,.097,1.22,.123).rotation.x=.235
+   panel(amber,s*.676,2.635,.339,.141,.115,.142)
+   panel(0xc92e15,s*.817,1.433,1.765,.193,.115,.072)
+   part(new T.TorusGeometry(.083,.024,6,14),amber,s*.627,.416,1.844,1,1,1,kit)
+   beam(kit,ink,s*.643,2.589,.26,s*.707,3.366,.51,.022)
+  }
+  for(let i=-3;i<=3;i++){
+   panel(ink,i*.165,1.94,-1.362,.028,1.115,.041).rotation.x=.235
+   panel(0xffedbe,i*.172,2.557,-1.283,.132,.088,.041)
+   panel(dark,i*.169,2.008,.447,.044,.79,.06)
+  }
+  armour(0,2.538,-.41,1.659,.145,1.69)
+  armour(0,1.461,-1.506,1.348,.363,.103).rotation.x=.235
+  armour(0,.544,1.736,1.878,.242,.182)
+  badge(kit,'SVL110-3   /   BADGER',0,.864,1.807,1.31)
+ }else{
  armour(0,.789,-2.593,2.21,.46,.36)
  panel(ink,0,1.061,-2.581,2.175,.126,.249)
  panel(0x3a413c,0,.515,-2.512,1.811,.13,.388).rotation.x=-.32
@@ -39022,10 +39351,14 @@ function buildThunder(){
   panel(ink,.207*j,3.348,-.182,.209,.149,.159)
   panel(0xffefbc,.207*j,3.35,-.268,.151,.094,.02)
  }
+ }
  batchDetails(kit)
  for(const s of [-1,1]){
   const pod=group(rig),tube=(c,x,y,z,r,d)=>{part(round,c,x,y,z,r,d,r,pod).rotation.x=half}
-  pod.position.set(s*1.665,2.888,.492)
+  if(tracked){
+   pod.scale.setScalar(.78)
+   pod.position.set(s*1.268,2.713,-.287)
+  }else pod.position.set(s*1.665,2.888,.492)
   pod.name='Thunder · '+(s<0?'Left':'Right')+' pod'
   pod.rotation.x=-.032
   paint(B(olive,0,0,0,1.034,.842,2.711,pod))
@@ -39043,7 +39376,7 @@ function buildThunder(){
    }
   }
   for(let i=-2;i<=2;i++)B(amber,s*.529,.18,.674+.122*i,.025,.193,.077,pod).rotation.x=-.37
-  badge(pod,'THUNDER    /    0'+(s<0?1:2),s*.523,0,-.224,1.316).rotation.y=s*half
+  badge(pod,(tracked?'BADGER    /    0':'THUNDER    /    0')+(s<0?1:2),s*.523,0,-.224,1.316).rotation.y=s*half
   batchDetails(pod)
   const plume=group(pod)
   plume.position.z=1.552
@@ -39052,7 +39385,7 @@ function buildThunder(){
    flame.rotation.x=half;flame.position.z=d*.5;plume.add(flame)
   }
   plume.visible=false
-  pods.push({pod,plume,kick:0})
+  pods.push({pod,plume,kick:0,rest:pod.position.z})
  }
  rig.traverse(m=>{if(m.isMesh&&m.name!=='Panoramic cab')m.castShadow=m.receiveShadow=true})
  function fire(q,aim,round){
@@ -39066,7 +39399,7 @@ function buildThunder(){
  function update(dt){
   for(const u of pods){
    u.kick=Math.max(0,u.kick-4.9*dt)
-   u.pod.position.z=.492+.29*u.kick**2
+   u.pod.position.z=u.rest+.29*u.kick**2
    u.plume.visible=u.kick>0
    u.plume.scale.setScalar(.18+u.kick)
   }
@@ -39077,37 +39410,73 @@ function buildThunder(){
 // Borrow the vehicle controls for a short demo. Keep the actual machine,
 // its attachments and the farmer intact, including a parked vehicle on foot.
 function thunderDemo(){
+ // Standalone parking pads keep the demos out of inventory and save indices.
+ // Move the actual rig to the player on boarding, then return it after Amy.
+ const bays=[-9,-1].map((x,i)=>{
+  const pad=group(S),model=buildThunder(!!i)
+  pad.name=model.rig.name+' · Service yard'
+  pad.position.set(x,0,-97.5);pad.rotation.y=Math.PI
+  pad.add(model.rig)
+  for(const side of [-1,1]){
+   B(0xffbd49,side*2.72,.079,0,.105,.035,7,pad)
+   for(let n=0;n<4;n++)B(0xffbd49,side*(.63+n*.5),.079,-3.17,.24,.036,.61,pad).rotation.y=side*.52
+  }
+  B(0xffbd49,0,.079,3.46,5.54,.035,.1,pad)
+  const gantry=group(pad)
+  B(0x233235,0,5.41,3.58,5.39,1.02,.13,gantry)
+  B(0xffbd49,0,5.95,3.58,5.39,.075,.16,gantry)
+  for(const side of [-1,1])B(0x424846,side*2.52,2.7,3.58,.11,5.4,.11,gantry)
+  const sign=badge(gantry,(i?'BADGER':'THUNDER')+'   /   30 s CHAOS',0,5.41,3.5,4.96)
+  sign.rotation.y=Math.PI
+  batchDetails(pad)
+  return {pad,gantry,model,tracked:!!i}
+ })
  let model,prior=null
- function start(){
+ function nearby(){
+  if(!walking||prior||p.y>3)return
+  return bays.find(({pad})=>Math.abs(p.x-pad.position.x)<3.85&&Math.abs(p.z-pad.position.z)<4.65)
+ }
+ function blocks(x,z,r){
+  return bays.some(({pad,gantry,model,tracked})=>{
+   const dx=Math.abs(x-pad.position.x),dz=z-pad.position.z
+   return gantry.visible&&dx<2.7+r&&Math.abs(dz+3.58)<.1+r||
+    model.rig.parent===pad&&dx<(tracked?1.52:1.84)+r&&Math.abs(dz)<2.49+r
+  })
+ }
+ function start(tracked=false,inYard=false){
   if(prior)return
   const ride=horseRide.save()
   save()
   horseRide.returnHorse()
   watchFeed('');m8Pilot.stop();chassis.leave();releaseDigPad()
-  model??=buildThunder()
+  const slot=tracked?5:0
+  const bay=bays[Number(tracked)]
+  model=bay.model;bay.gantry.visible=false
   prior={idx,kind,body,tool,name,active,queued,walking,driver,drivingAngel,
    cabView,cabPitch,orbit,lookHeight,view,carrying,cargo,ride,
-   location:p.clone(),rotation:player.rotation.clone(),meter:hours[0],
+   location:p.clone(),rotation:player.rotation.clone(),slot,bay,meter:hours[slot],
    visible:player.children.map(m=>[m,m.visible])}
   for(const [m] of prior.visible)m.visible=false
-  body=model.rig;idx=0;kind='tractor';name=tool=driver=cargo=null
+  body=model.rig;idx=slot;kind=machines[slot][5];name=tool=driver=cargo=null
   active=queued=walking=drivingAngel=carrying=cabView=false
   speed=verticalSpeed=orbit=lookHeight=view=0
   cabPitch=null;keys={};thumb.x=thumb.y=0
   player.add(body);body.visible=true;showDriver()
-  shade.visible=true;fitVehicleShade(0)
-  p.set(-242,0,149);player.rotation.set(0,0,0,'YXZ')
+  shade.visible=true;fitVehicleShade(idx)
+  if(inYard)p.copy(bay.pad.position)
+  else p.set(-242,0,149)
+  player.rotation.set(0,inYard?Math.PI:0,0,'YXZ')
   model.update(1)
  }
  function end(){
   if(!prior)return
-  model.rig.removeFromParent()
+  model.update(1);prior.bay.pad.add(model.rig);prior.bay.gantry.visible=true
   chassis.leave();removeFarmer(driver)
   const {ride}=prior
   ;({idx,kind,body,tool,name,active,queued,walking,driver,drivingAngel,
     cabView,cabPitch,orbit,lookHeight,view,carrying,cargo}=prior)
   speed=verticalSpeed=0;keys={};thumb.x=thumb.y=0
-  p.copy(prior.location);player.rotation.copy(prior.rotation);hours[0]=prior.meter
+  p.copy(prior.location);player.rotation.copy(prior.rotation);hours[prior.slot]=prior.meter
   if(body)fitVehicleShade(idx)
   for(const [m,visible] of prior.visible)m.visible=visible
   prior=null
@@ -39115,12 +39484,13 @@ function thunderDemo(){
  }
  function camera(){
   const a=player.rotation.y+orbit,s=Math.sin(a),c=Math.cos(a)
-  const distance=C.aspect<1?13.7:15.2
+  let distance=(C.aspect<1?13.7:15.2)*(prior.slot ? .73 : 1)
+  if(p.z< -88&&p.x> -16&&p.x<6&&c<-.5)distance=Math.min(distance,10.2)
   lens(C.aspect<1?62:53)
-  C.position.set(p.x+s*distance,p.y+6.22,p.z+c*distance)
+  C.position.set(p.x+s*distance,p.y+(prior.slot?4.68:6.22),p.z+c*distance)
   C.lookAt(p.x-s*39,p.y+1.72,p.z-c*39)
  }
- return {start,end,active:()=>!!prior,fire(q,aim,round){orbit=0;model.fire(q,aim,round)},update(dt){model.update(dt)},camera}
+ return {start,end,nearby,blocks,active:()=>!!prior,fire(q,aim,round){orbit=0;model.fire(q,aim,round)},update(dt){model.update(dt)},camera}
 }
 
 </script><script>
@@ -39231,22 +39601,22 @@ function westCellar(){
  const snap=partsSnap(),hud=el('blaster'),clock=el('ruckus')
  let age=0,inside=false,armed=false,remaining=0,shots=0,cooldown=0,flight=0,flash=2,seal=0,after=0
  let savedWater=false,savedMoving=false
- let thunderRig,rounds=0
+ const thunderRig=thunderDemo()
+ let rounds=0
  const driving=()=>!!thunderRig?.active()
- function thunder(){
+ function thunder(tracked=false,inYard=false){
   if(inside||armed||driving()||snap.active()||preview||highway.pilot||duel.active()||ballad.active||rabbit.active()||
      northRoad.watching()||reservoir.watching()||mx.servicing()||mx.replay.active()||mx.flight.air||mx.flight.crashed||resetDialog.open)
    return say('Return to free drive to start Thunder')
   if(impacts.supported())return say('Lower the lifted vehicle before the demo')
-  thunderRig??=thunderDemo()
-  thunderRig.start()
-  rounds=remaining=cooldown=flight=0
+  thunderRig.start(tracked,inYard)
+  rounds=cooldown=flight=0
+  remaining=30;savedWater=water;savedMoving=moving
   flash=2;ball.visible=smoke.visible=burst.visible=false
   camera()
  }
  function firePod(){
   if(flight||cooldown>0||snap.active())return
-  if(!rounds){remaining=30;savedWater=water;savedMoving=moving}
   rounds++;flight=1.08;cooldown=.58
   thunderRig.fire(ball.position,aim,rounds)
   ball.visible=smoke.visible=true
@@ -39291,8 +39661,8 @@ function westCellar(){
   if(q.y>=7.8)willow?.blast(q)
   if(q.y<14)demolition.smash(q.x,q.z)
   if(q.y<7.8){
-   const {tractor,kubota}=impacts.blast(q)
-   if(tractor)scrap.drop(tractor)
+   const {tractor,kubota,scrapUnit}=impacts.blast(q)
+   if(tractor)scrap.drop(tractor,scrapUnit)
    if(kubota)mechanics.wreck(tractor)
    west.cut(q,3.55)
   }
@@ -39425,8 +39795,8 @@ function westCellar(){
   if(driving()){
    hud.hidden=false
    thunderRig.camera()
-   clock.textContent=remaining?'AMY   '+Math.ceil(remaining)+' s':'READY   30 s'
-   el('chatter').textContent='M7-174 THUNDER · '+(rounds?(rounds%2?'Left':'Right')+' pod · '+rounds:'First shot starts the clock')
+   clock.textContent='CHAOS   '+Math.ceil(remaining)+' s'
+   el('chatter').textContent=body.name.toUpperCase()+' · '+(rounds?(rounds%2?'Left':'Right')+' pod · '+rounds:'Amy snaps at zero')
    el('prompt').textContent=useTouch?'Steer to aim · Tap Fire':'WASD drive and aim   /   Space fire   /   E or Esc end demo'
    return true
   }
@@ -39449,7 +39819,7 @@ function westCellar(){
   }else el('prompt').textContent='E · Take launcher and go outside     /     Esc · Leave'
   return true
  }
- return {key,update,camera,floor,mechanics,spare,thunder,driving,snapping:snap.active,inside:()=>inside,busy:()=>inside||armed||snap.active()||driving(),
+ return {key,update,camera,floor,mechanics,spare,thunder,driving,chaosBay:thunderRig.nearby,bayBlocks:thunderRig.blocks,snapping:snap.active,inside:()=>inside,busy:()=>inside||armed||snap.active()||driving(),
   blocked:(X,Z)=>Math.abs(X-x)>2.66||Z<z-2.68||Z>z+4.28,
   save:()=>({age,remaining,savedWater,savedMoving}),
   load(data){
@@ -39500,9 +39870,9 @@ function tractorScrap(){
   loose(cab,.74,-2.26,-.84,3.61)
   return {base,bits,t:0}
  }
- function drop(q){
+ function drop(q,unit){
   const item=piles[count]??=pile()
-  count++;item.base.position.set(q.x,0,q.z);item.base.visible=true;item.t=0;pose(item,0)
+  count++;item.unit=unit;item.base.position.set(q.x,0,q.z);item.base.visible=true;item.t=0;pose(item,0)
  }
  function pose(item,dt){
   const t=item.t+=dt,u=T.MathUtils.smoothstep(t,0,1.8)
@@ -39512,7 +39882,11 @@ function tractorScrap(){
    m.position.set(x*(.31+.69*u),y,z*(.31+.69*u));m.rotation.set(roll*4*u,x*.37*u,Math.sin(6.28*u)*.35)
   }
  }
- return {drop,update(dt){for(let i=0;i<count;i++)if(piles[i].t<2.2)pose(piles[i],dt)},
+ return {drop,update(dt){for(let i=0;i<count;i++){
+   const item=piles[i]
+   if(item.unit.g.visible||!impacts.broken(item.unit))item.base.visible=false
+   else if(item.t<2.2)pose(item,dt)
+  }},
   clear(){for(const item of piles)item.base.visible=false;count=0}}
 }
 
@@ -39637,7 +40011,7 @@ function touchControls(){
    primary='Jump';exit='Dismount';pair('Gallop','ShiftLeft','Stop','KeyX')
   }else if(mode==='walk'){
    if(noah.nearby()&&noah.inside()){primary='Talk';action='KeyF';exit='Play'}
-   else{primary='Jump';exit=horseRide.nearby()?'Ride':outfitter.nearby()?'Change':droneHunt.nearby()?'Hunt':nearestUnit()?'Drive':'Interact'}
+   else{primary='Jump';exit=horseRide.nearby()?'Ride':outfitter.nearby()?'Change':droneHunt.nearby()?'Hunt':(cellar.chaosBay()||nearestUnit())?'Drive':'Interact'}
   }else if(mode==='cellar'){
    primary='Take';action='KeyE';exit='Leave'
   }else if(mode==='thunder'){
@@ -39847,7 +40221,7 @@ function touchControls(){
    if(el('touchBlade').textContent!==label)el('touchBlade').textContent=label
   }
   if(mode!==next){clear();mode=next;bank=0;previous=''}
-  const near=mode==='walk'?nearestUnit():null
+  const near=mode==='walk'?(cellar.chaosBay()||nearestUnit()):null
   const fitting=mode==='walk'&&outfitter.nearby()
   const hunting=mode==='walk'&&droneHunt.nearby()
   const nearbyHorse=mode==='walk'&&horseRide.nearby()
@@ -39863,11 +40237,11 @@ function touchControls(){
    if(b&&b.textContent!==label)b.textContent=label
   }
   const person=mode==='walk'&&!near&&nearbyStaff()
-  const heading=noahDesk?'Noah’s office':mode==='horse'?horseRide.name():nearbyHorse?'Ride horses':highway.pilot?(highway.air.pilot?'KX-8':'Crop duster'):hunting?'Drone hunt':near?unitTitle(near).replace(/^Kubota Kubota /,'Kubota '):fitting?'Western Stockman':walking?person?.title||'On foot':machines[idx][0]
+  const heading=noahDesk?'Noah’s office':mode==='horse'?horseRide.name():nearbyHorse?'Ride horses':highway.pilot?(highway.air.pilot?'KX-8':'Crop duster'):hunting?'Drone hunt':near?.pad?near.model.rig.name:near?unitTitle(near).replace(/^Kubota Kubota /,'Kubota '):fitting?'Western Stockman':walking?person?.title||'On foot':machines[idx][0]
   const attachment=body?.linkage?.nox?noxHeads[body.linkage.nox.index]:name||'Free drive'
   const current=kind==='excavator'&&body?.linkage?(body.linkage.nox?.index?body.linkage.nox.state:Math.ceil(body.linkage.load/body.linkage.capacity*100)+'%'):Math.round(Math.abs(speed)*3.6)+' km/h'
   const work=!walking&&tool?workStatus():''
-  const status=noahDesk?'Play or talk to Noah':mode==='horse'?horseRide.status():nearbyHorse?'Tap Ride to saddle up':highway.pilot?el('dash').textContent:hunting?'Tap Hunt to join the boys':fitting?'Tap Change to try on clothes':walking?(near?'Tap Drive to board':person?'Tap Interact to talk':'Drag to look around'):
+  const status=noahDesk?'Play or talk to Noah':mode==='horse'?horseRide.status():nearbyHorse?'Tap Ride to saddle up':highway.pilot?el('dash').textContent:hunting?'Tap Hunt to join the boys':fitting?'Tap Change to try on clothes':walking?(near?.pad?'Tap Drive · 30 s chaos':near?'Tap Drive to board':person?'Tap Interact to talk':'Drag to look around'):
    name===tripleTool?m8Pilot.equipped()?m8Pilot.title():'DMC · '+(10.2-tool.userData.pass.overlap*2).toFixed(1)+' m · '+tripleStatus():current+' · '+(work||attachment)
   if(title.textContent!==heading)title.textContent=heading
   if(detail.textContent!==status)detail.textContent=status
@@ -58792,6 +59166,190 @@ function createWillow(){
 }
 
 </script><script>
+// Component origins stay in tractor coordinates. The same kit can be posed
+// by the showroom or the shop without moving a customer's saved machine.
+function m7Assembly(){
+ const root=new T.Group(),cab=m7174(true),parts=[],rotors=[]
+ root.add(cab)
+ const iron=0x44515a,black=0x20282d,brass=0xe4ab55,silver=0xcad6db
+ function moving(object,label,start,end,x,y,z){
+  parts.push({object,label,start,end,home:object.position.clone(),offset:new T.Vector3(x,y,z)})
+  return object
+ }
+ function unit(label,start,end,x,y,z){
+  const g=group(root);g.name=label
+  return moving(g,label,start,end,x,y,z)
+ }
+ const hood=cab.getObjectByName('Bonnet hinge')
+ root.add(hood)
+ moving(hood,'Bonnet',0,.22,0,2.55,-2.04)
+ const shell=cab.getObjectByName('M7-174')
+ for(const joint of [...shell.children]){
+  if(!joint.userData.radius)continue
+  root.add(joint)
+  const side=Math.sign(joint.position.x),front=joint.userData.front
+  moving(joint,front?'Front wheel':'Rear wheel',.09,.36,side*1.69,0,front?-.86:1.42)
+  const rim=joint.getObjectByName('Dished rim')
+  moving(rim,'Rim',.31,.53,side*.56,0,0)
+ }
+ moving(cab,'Operator platform',.26,.56,0,1.82,1.01)
+ const frame=group(root);frame.name='Frame rails'
+ for(const s of [-1,1]){
+  B(iron,s*.444,.74,-.06,.123,.237,3.8,frame)
+  for(let i=0;i<14;i++)wheel(s*.511,.751,-1.81+i*.26,.058,.03,frame,silver)
+ }
+ for(const z of [-1.89,-.42,1.52])B(black,0,.68,z,1,.152,.143,frame)
+ for(let j=-5;j<=5;j++)B(iron,j*.107,.731,-2.193,.098,.403,.57,frame)
+ batchDetails(frame)
+ for(const front of [true,false]){
+  const axle=unit(front?'Front axle':'Rear axle',.46,.72,0,-.26,front?-1.24:1.25)
+  const y=front?.735:.99,z=front?-1.58:1.14
+  wheel(0,y,z,.248,1.95,axle,iron)
+  wheel(0,y,z,.577,.52,axle,black)
+  for(const s of [-1,1]){
+   wheel(s*.876,y,z,.446,.168,axle,iron)
+   wheel(s*.981,y,z,.369,.06,axle,silver)
+   wheel(s*1.046,y,z,.18,.149,axle,brass)
+   for(let i=0;i<8;i++)wheel(s*1.029,y+.146*Math.sin(i*Math.PI/4),z+.146*Math.cos(i*Math.PI/4),.036,.062,axle,black)
+  }
+  batchDetails(axle)
+ }
+ const diesel=kubotaDiesel(true)
+ const head=diesel.getObjectByName('Cylinder head')
+ moving(head,'Cylinder head',.79,1,0,.63,0)
+ for(let j=0;j<4;j++){
+  const z=-.36+j*.26,piston=group(diesel)
+  piston.name='Piston '+(j+1)
+  part(round,silver,0,.48,z,.193,.139,.193,piston)
+  for(const y of [.485,.507,.529])part(round,black,0,y,z,.197,.009,.197,piston)
+  B(iron,0,.299,z,.056,.252,.064,piston)
+  wheel(0,.205,z,.122,.087,piston,brass)
+  wheel(0,.205,z,.069,.09,piston,black)
+  batchDetails(piston)
+  moving(piston,piston.name,.83,1,0,.48+(j===1||j===2?-.08:0),0)
+  part(round,black,0,.598,z,.199,.012,.199,diesel)
+ }
+ root.add(diesel);diesel.position.set(0,1.078,-1.179)
+ moving(diesel,'Diesel',.4,.69,0,.51,-.72)
+ const fan=diesel.getObjectByName('Cooling fan')
+ moving(fan,'Cooling fan',.58,.83,0,0,-.69)
+ const transmission=unit('Transmission',.53,.82,1.36,.73,.44)
+ const cover=group(transmission)
+ moving(cover,'Side cover',.76,1,.76,-.04,-1.18)
+ const block=(c,x,y,z,w,h,l,g=transmission)=>B(c,x,y,z,w,h,l,g)
+ block(iron,-.282,1,.29,.087,.665,1.36)
+ for(const y of [.685,1.321])block(iron,0,y,.29,.635,.07,1.36)
+ for(const z of [-.361,.938])block(iron,0,1,z,.654,.7,.083)
+ for(const z of [-.405,1.023])part(round,black,0,1,z,.577,.137,.577,transmission).rotation.x=Math.PI/2
+ for(let j=0;j<4;j++){
+  const z=-.175+j*.308,shaft=group(transmission)
+  shaft.position.set(0,1,z)
+  wheel(0,0,0,.071,.718,shaft,silver)
+  for(let k=0;k<3;k++){
+   const x=(k-1)*.169,c=k===1?brass:0x9caeb7
+   wheel(x,0,0,.276,.105,shaft,c)
+   wheel(x+.061,0,0,.125,.028,shaft,black)
+   for(let i=0;i<16;i++){
+    const a=(i+(j%2)*.5)*Math.PI/8
+    B(c,x,.147*Math.cos(a),.147*Math.sin(a),.099,.034,.029,shaft).rotation.x=a
+   }
+  }
+  batchDetails(shaft);rotors.push(shaft)
+ }
+ block(iron,.36,1,.29,.08,.68,1.36,cover)
+ for(let i=0;i<11;i++){
+  const z=-.303+i*.118
+  block(black,.409,1,z,.032,.471,.043,cover)
+  for(const y of [.721,1.279])wheel(.418,y,z,.04,.048,cover,silver)
+ }
+ batchDetails(cover);batchDetails(transmission)
+ function pose(t,spin=0){
+  for(const {object,start,end,home,offset} of parts)
+   object.position.copy(home).addScaledVector(offset,T.MathUtils.smoothstep(t,start,end))
+  fan.rotation.z=t*6+spin*3
+  rotors.forEach((g,i)=>g.rotation.x=(i%2?-1:1)*(t*8+spin))
+ }
+ return {root,parts,pose}
+}
+
+function m7Gallery(){
+ let spin=0,kit,scene,cam,t=0,rate=0,yaw=-.53,pitch=.34,zoom=1,drag,focus=0
+ const ui=el('m7Lab'),slider=el('m7Spread'),play=el('m7Play'),targets=['','Diesel','Transmission','Front axle','Rear wheel']
+ function choose(n){
+  focus=n;zoom=1
+  if(n){t=1;rate=0;yaw=[0,-.48,.48,-1.04,-1.08][n];pitch=.31}
+  else{yaw=-.53;pitch=.34}
+  Array.from(el('m7Focus').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===n))
+ }
+ function start(){
+  if(cellar.busy()||walking&&horseRide.active()||highway.pilot||preview)return
+  if(!kit){
+   kit=m7Assembly();scene=new T.Scene();cam=new T.PerspectiveCamera(34,1,.04,110)
+   scene.background=new T.Color(0x19262e)
+   scene.add(kit.root,new T.HemisphereLight(0xe7f5ff,0xe6c8ae,1.85))
+   for(const [x,y,z,c,v] of [[6,9,-5,0xffecd3,3.1],[-5,4,4,0x9cdcff,3.5]]){
+    const light=new T.DirectionalLight(c,v);light.position.set(x,y,z);scene.add(light)
+   }
+   const grid=new T.GridHelper(36,72,0x4f717c,0x30434c);grid.position.y=-.025;scene.add(grid)
+   for(const j of kit.root.children){
+    if(!j.userData.radius)continue
+    const shadow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x101c21}))
+    shadow.rotation.x=-Math.PI/2;shadow.scale.set(.4,.61,1);shadow.position.y=.006-j.position.y;j.add(shadow)
+   }
+  }
+  keys={};thumb.x=thumb.y=0
+  for(const id of ['garage','board','panel','touchMenu'])el(id).hidden=true
+  t=0;rate=1;choose(0);ui.hidden=false;document.body.classList.add('m7Lab')
+  draw(0)
+ }
+ function close(){ui.hidden=true;drag=null;rate=0;keys={};document.body.classList.remove('m7Lab')}
+ function draw(dt){
+  t=T.MathUtils.clamp(t+dt*rate/9,0,1)
+  if(rate>0&&t===1||rate<0&&!t)rate=0
+  if(focus===1||focus===2)spin+=dt*1.3
+  kit.pose(t,focus?spin:0)
+  const target=focus&&kit.parts.find(a=>a.label===targets[focus]&&(focus!==4||a.home.x>0))
+  for(const g of kit.root.children)g.visible=!focus||g===target.object
+  kit.root.updateMatrixWorld(true)
+  const center=new T.Vector3(0,1.46+.38*t,-.18)
+  let distance=10.7+8.5*t
+  if(focus){
+
+   new T.Box3().setFromObject(target.object).getCenter(center)
+   distance=[0,4.8,4.6,5,5.8][focus]
+   center.y-=.12
+  }
+  cam.aspect=innerWidth/innerHeight
+  distance*=zoom*Math.max(innerHeight<500?1.16:1,1.55/cam.aspect)
+  cam.position.set(Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),Math.sin(yaw)*Math.cos(pitch)).multiplyScalar(distance).add(center)
+  cam.lookAt(center);cam.updateProjectionMatrix()
+  R.render(scene,cam)
+  slider.value=Math.round(t*1000)
+  play.textContent=rate?'Pause':t===1?'Replay':'Take apart'
+  el('m7Stage').textContent=(focus?targets[focus]:['Bonnet','Wheel hubs','Cab & fenders','Engine & axles','Transmission','Exploded view'][t===1?5:Math.floor(t*5)])+'  /  '+Math.round(t*100)+'%'
+ }
+ function key(e){
+  if(e.code==='Escape')close()
+  if(e.code==='Space'&&e.target?.tagName!=='BUTTON'){e.preventDefault();play.onclick()}
+ }
+ el('m7Visit').onclick=start;el('m7Exit').onclick=close
+ play.onclick=()=>{if(focus)choose(0);if(!rate&&t===1)t=0;rate=rate?0:1}
+ el('m7Back').onclick=()=>{choose(0);rate=-1}
+ slider.oninput=()=>{if(focus)choose(0);rate=0;t=Number(slider.value)/1000}
+ Array.from(el('m7Focus').children).forEach((b,i)=>b.onclick=()=>choose(i))
+ const pad=el('m7Orbit')
+ pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]}
+ pad.onpointermove=e=>{
+  if(!drag)return
+  yaw+=(e.clientX-drag[0])*.009;pitch=T.MathUtils.clamp(pitch+(e.clientY-drag[1])*.007,.035,1.49)
+  drag=[e.clientX,e.clientY]
+ }
+ pad.onlostpointercapture=()=>drag=null
+ pad.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.48,1.8)}
+ return {start,key,draw,active:()=>!ui.hidden}
+}
+
+</script><script>
 const T=THREE,S=new T.Scene,C=new T.PerspectiveCamera(58,innerWidth/innerHeight,.15,1580),R=new T.WebGLRenderer({antialias:!useTouch})
 let highQuality=!useTouch,cabView=false,cabPitch=null,inspection=null
 R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.1
@@ -59432,6 +59990,7 @@ function toggleGraphics(){
   highQuality=!highQuality;R.shadowMap.enabled=highQuality;onresize();say('Graphics · '+(highQuality?'High':'Low'))
 }
 onkeydown=e=>{
+ if(m7LabView.active())return m7LabView.key(e)
  if(willow?.key(e))return
  if(cellar.driving())return cellar.key(e)
  if(noah.run.key(e))return
@@ -59733,7 +60292,7 @@ function advance(dt){
  const oldX=p.x,oldY=p.y,oldZ=p.z,oldYaw=player.rotation.y
  let a=pilot?pilot.a:oldYaw+turn,s=Math.sin(a),c=Math.cos(a),x=pilot?.x??drive?.x??p.x-s*speed*dt,z=pilot?.z??drive?.z??p.z-c*speed*dt
  const pressHit=squareContact(x,z,a)
- if(pressHit||reservoir.blocks(x,z,1.2)||pivotSystem.blocks(x,z,a)||projects.blocks(x,z)||west.blocks(x,z,!!pilot)||m8Driveway.blocks(x,z,a)||crew.pair.blocks(x,z,a)||impacts.displayBlocks(x,z,a)){
+ if(pressHit||cellar.bayBlocks(x,z,1.08)||reservoir.blocks(x,z,1.2)||pivotSystem.blocks(x,z,a)||projects.blocks(x,z)||west.blocks(x,z,!!pilot)||m8Driveway.blocks(x,z,a)||crew.pair.blocks(x,z,a)||impacts.displayBlocks(x,z,a)){
   if(pilot&&m8Pilot.running())m8Pilot.toggle(true)
   speed=pressHit&&!pilot&&Math.abs(speed)>=3?-speed*.19:0
   if(drive)rollVehicle(body,0,drive.steer,0,road?drive:null)
@@ -59799,6 +60358,7 @@ function advance(dt){
 }
 function frame(){
  const delta=clock.getDelta(),dt=Math.min(delta,.05)
+ if(m7LabView.active()){m7LabView.draw(dt);requestAnimationFrame(frame);return}
  if(willow?.active()){willow.draw(Math.min(delta,.1));requestAnimationFrame(frame);return}
  if(noah.run.active()){noah.run.draw(Math.min(delta,.1));requestAnimationFrame(frame);return}
  if(droneHunt.active()){droneHunt.draw(Math.min(delta,.1));requestAnimationFrame(frame);return}
@@ -60596,6 +61156,7 @@ const wrapper=baleStation(),campUpdate=deerCamp()
 const farmPickup=display(18,-210,103,Math.PI/2)
 farmPickup.g.userData.hitBox=[1.13,2.95]
 const cellar=westCellar()
+const m7LabView=m7Gallery()
 const m8Driveway=buildM8Driveway()
 const noah=noahOffice()
 el('noahVisit').onclick=noah.visit
@@ -60619,9 +61180,9 @@ const outfitter=buildOutfitter()
 const droneHunt=codyDroneHunt()
 var willow=createWillow()
 el('mxPitVisit').onclick=mxPits.visit
-el('thunderVisit').onclick=()=>{
+for(const id of ['thunderVisit','badgerVisit'])el(id).onclick=()=>{
  el('garage').hidden=el('board').hidden=el('panel').hidden=el('touchMenu').hidden=true
- cellar.thunder()
+ cellar.thunder(id==='badgerVisit')
 }
 el('rabbitJob').onclick=rabbit.start
 // A stick drag can suppress the next synthetic click on a touch screen.
@@ -60720,9 +61281,11 @@ if(!testing&&!preset&&['#homestead','#homesteader'].includes(location.hash)){
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  willow.open(0,follow)
 }
-if(!testing&&!preset&&location.hash==='#thunder'){
+if(!testing&&!preset&&location.hash==='#teardown')m7LabView.start()
+if(!testing&&!preset&&['#thunder','#badger'].includes(location.hash)){
+ const demo=location.hash==='#badger'?'badgerVisit':'thunderVisit'
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
- el('thunderVisit').click()
+ el(demo).click()
 }
 if(!testing&&!preset&&['#hunt','#drones'].includes(location.hash)){
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
