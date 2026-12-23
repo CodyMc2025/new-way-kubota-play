@@ -4340,9 +4340,11 @@ function pivotSign(parent,x,y,z,width,yaw=0,mountain=false){
 function farmCutter(){
  return !walking&&active&&tool&&(idx===25||name==='Mulcher'||name==='Brush cutter')
 }
+// Super Stock has a separate drivetrain, but strikes steel like a tractor.
+function pivotTractor(){return kind==='tractor'||kind==='puller'}
 function farmImpact(){
  return !walking&&!drivingAngel&&Math.abs(speed)>.65&&
-  (kind==='tractor'||kind==='track'||kind==='loader'||kind==='excavator'||hardPivotHit())
+  (pivotTractor()||kind==='track'||kind==='loader'||kind==='excavator'||hardPivotHit())
 }
 // Test in the horizontal plane so rotating spans, hanging drops and
 // wheel frames can all be cut. The east corner has its own hinge.
@@ -4353,7 +4355,7 @@ function spanContact(q,base,yaw,length,r){
 }
 function hardPivotHit(){
   return !walking&&!drivingAngel&&!(active&&name==='Mulcher')&&Math.abs(speed)>=11&&
-    (kind==='tractor'||kind==='track'||kind==='excavator'||idx===13||idx===14)
+    (pivotTractor()||kind==='track'||kind==='excavator'||idx===13||idx===14)
 }
 
 // Model a rounded square guidance line in the bearing of the steerable
@@ -31808,7 +31810,7 @@ function westFarm(){
   if(original){
    if(walking||drivingAngel||Math.abs(speed)<.65||Math.abs(x-X)>45||Math.abs(z-Z)>12)return false
    if(selected===15&&name==='Dozer blade'&&s.sale>=closed)return false
-   const nose=Math.sign(speed)*(kind==='tractor'?2.35:1.7)
+   const nose=Math.sign(speed)*(kind==='puller'?body.userData.hitBox[1]:kind==='tractor'?2.35:1.7)
    const q=old.worldToLocal(point.set(x-nose*Math.sin(player.rotation.y),0,z-nose*Math.cos(player.rotation.y)))
    if(q.x>=-1&&q.x<=37&&Math.abs(q.z)<1.25)topple(x,z)
    else{
@@ -55958,8 +55960,14 @@ function robotWorkshop(scene){
    bars.forEach((m,i)=>m.visible=i<version)
    bones.forEach(({m,i,j},k)=>{
     const a=points[i],b=points[j],len=axis.subVectors(b,a).length()
-    m.position.lerpVectors(a,b,.5);m.scale.y=len
-    m.quaternion.setFromUnitVectors(up,axis.normalize())
+    // The head is a rigid pod. Never stretch it back to the neck once released.
+    if(m===head&&blast?.detached){
+     m.position.copy(b);m.scale.y=.27
+     m.rotation.set(blast.age*8,blast.age*6,blast.age*3)
+    }else{
+     m.position.lerpVectors(a,b,.5);m.scale.y=len
+     m.quaternion.setFromUnitVectors(up,axis.normalize())
+    }
     const f=shadows[k]
     f.position.set(m.position.x,.034,m.position.z);f.visible=m.position.y<3.1
    })
@@ -56067,7 +56075,7 @@ function robotFieldCrew(version,score,credit){
   const force=velocity*(1-.27*Math.abs(side)),damage=b.body.hit(force,side,0,height,dive)
   const result=score(velocity,force,damage)
   if(air){result.pay+=150;result.air=true}
-  b.blast={speed:velocity,age:0,x:b.x,z:0}
+  b.blast={detached:!!(damage&1),speed:velocity,age:0,x:b.x,z:0}
   const copy=body.clone()
   copy.visible=true
   const frames=buffer.filter(f=>f.b===b&&f.unit===body).map(f=>f.pose)
@@ -56330,7 +56338,7 @@ function createRobotLab(){
   const temp=b.wreck;b.wreck=b.body;b.body=temp
   const damage=b.wreck.hit(force,side,car.sin,car.height)
   const result=score(speed,force,damage)
-  b.blast={age:0,x:b.x,z:b.z,speed};b.down=!result.destroyed
+  b.blast={detached:!!(damage&1),age:0,x:b.x,z:b.z,speed};b.down=!result.destroyed
   b.drop=result.destroyed?1.65:2.45
   b.x=b.home;b.dodge=b.vx=b.delay=0
   const id=units.indexOf(b)
