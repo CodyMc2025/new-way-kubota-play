@@ -942,7 +942,10 @@ body:is(.harvesting,.filming,.touchSheet,.atFire,.cellar) #mxPanel,body:has(:is(
 #mxPanel button{pointer-events:auto;cursor:pointer;background:var(--ink);color:#fffaf1;font:750 13px/1.1 system-ui;border:1px solid #fff2;padding:0 15px;height:41px;min-width:42px;border-radius:9px;box-shadow:0 2px 9px #141e2830;touch-action:manipulation}
 #mxPanel button:hover{background:#194446}
 #mxPanel #mxRadio,#dashRadio{color:#ffdb86;font-variant-numeric:tabular-nums}
-@media (min-width:901px) and (max-width:1090px){header #dashRadio{display:none}}
+@media (min-width:901px) and (max-width:1110px){header{gap:4px}header button{font-size:12px;padding:8px 5px}}
+#touchPad #touchFM{color:#ffdb86;font-variant-numeric:tabular-nums}
+@media(max-width:390px){#touchTop{gap:3px}#touchPad #touchTop button:not(#touchReadout){padding:0 5px}}
+#radioStart{position:fixed;left:50%;top:26%;transform:translateX(-50%);width:max-content;max-width:86vw;z-index:35;background:#112c29;color:#ffdb86;border:1px solid #ffdb86;padding:14px 18px;border-radius:16px;font:bold 15px system-ui;box-shadow:0 4px 18px #14232050}
 #mxPanel #mxSwap{background:#ffe4ae;color:#252929}
 #garage #mxFast{background:#8bf2e6;color:#0c2834}
 #garage #mxFast kbd{color:#0c2834}
@@ -994,7 +997,7 @@ body.mxRepair #mxPanel #mxActions #mxRetry{display:block}
 <div id="touchPad" hidden>
  <div id="touchTop">
   <button id="touchReadout" aria-label="Machine tips and current job"><strong id="touchTitle"></strong><span id="touchDetail"></span></button>
-  <button id="touchFleet">Fleet</button><button id="touchBlade" hidden>Blade ↓</button><button id="touchCam">View</button><button id="touchMore">Menu</button><button id="touchClose" hidden>Done</button>
+  <button id="touchFM">FM</button><button id="touchFleet">Fleet</button><button id="touchBlade" hidden>Blade ↓</button><button id="touchCam">View</button><button id="touchMore">Menu</button><button id="touchClose" hidden>Done</button>
  </div>
  <div id="thumbstick" role="group" aria-label="Movement stick"><i></i><i></i><i></i><i></i><div id="thumbKnob"></div></div>
  <div id="thumbActions"></div>
@@ -1024,7 +1027,8 @@ body.mxRepair #mxPanel #mxActions #mxRetry{display:block}
   <button id="touchLights" data-key="KeyL">Lights</button><button id="touchHaptic" hidden>Vibration</button>
   <button id="touchJobs" data-click="jobs">Jobs</button><button id="touchAdvance" data-key="Enter">Continue job</button>
   <button data-click="ranchJob">AI ranch</button><button data-click="waterJob" class="fresh">Drone water run</button>
-  <button class="fresh" data-click="thunderVisit">M7-174 Thunder</button><button class="fresh" data-click="m7Visit">M7 teardown</button><button class="fresh" data-click="badgerVisit">SVL110-3 Badger</button><button data-click="roadsterVisit">Roadster · Jets</button><button data-click="blackoutVisit">Blackout mower</button><button data-click="mxBlackout">Blackout · MX</button><button id="touchTune" data-click="tuneRadio">Next station</button><button data-click="mxStart">Coulee MX</button><button class="fresh" data-click="mxFast">MX 450R · Race bike</button><button data-click="mxPitVisit">MX pits · Walk</button><button data-click="campJob">RTV camp</button>
+  <button class="fresh" data-click="thunderVisit">M7-174 Thunder</button><button class="fresh" data-click="m7Visit">M7 teardown</button><button class="fresh" data-click="badgerVisit">SVL110-3 Badger</button>
+  <button class="fresh" data-click="pullVisit">Super Stock</button><button class="fresh" data-click="dealerBlackout">Blackout · Dealer</button><button data-click="roadsterVisit">Roadster · Jets</button><button data-click="blackoutVisit">Blackout · Home</button><button data-click="mxBlackout">Blackout · MX</button><button id="touchTune" data-click="tuneRadio">Next station</button><button data-click="mxStart">Coulee MX</button><button class="fresh" data-click="mxFast">MX 450R · Race bike</button><button data-click="mxPitVisit">MX pits · Walk</button><button data-click="campJob">RTV camp</button>
   <button data-click="splashLaunch">Pond drop</button><button data-click="huntJob" class="fresh">Drone hunt</button><button data-click="rabbitJob">Rabbit chase</button>
   <button data-click="soilOpen">Soil notebook</button><button data-key="Digit0">Demo yard</button>
   <button data-key="Semicolon">Skid demos</button><button data-key="Digit3" data-shift="1">Flying car</button>
@@ -1323,6 +1327,8 @@ body.pondPractice :is(aside,#startChoices,#digPanel,#unit,#monitor,#demo,#prompt
 #playerMenu{overflow-wrap:anywhere}
 body:not(.touchMode) #prompt.fitting{bottom:clamp(114px,21vh,180px);background:#692830;color:#fff1c7;border:1px solid #ffca80;box-shadow:0 3px 8px #2c0f0c3d}
 body:has(#prompt.fitting) #toast{visibility:hidden}
+body:not(.touchMode) #prompt.huntInvite{bottom:clamp(116px,22vh,168px);z-index:9;background:#0b292af5;color:#fff6df;border:2px solid #ffad49;max-width:82vw;width:max-content;box-shadow:0 4px 12px #1228274d}
+body:has(#prompt.huntInvite) #toast{visibility:hidden}
 .hayChoice{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:9px 0;font-size:13px}
 #hayPace{border:1px solid #6d9087;border-radius:8px;background:#203c37;color:white;min-width:0;max-width:64%;padding:9px 4px;font:inherit}
 @media(min-width:901px) and (max-width:1279px){header{max-width:calc(100vw - 300px);flex-wrap:wrap;justify-content:flex-end}header button{font-size:12px;padding:8px}}
@@ -1445,9 +1451,12 @@ body:has(#prompt.fitting) #toast{visibility:hidden}
 <button id="cancelReset" autofocus>Cancel</button><button id="eraseFarm">Hard Reset</button>
 </dialog>
 <div hidden id="digPanel"></div><aside><div class="brandline"><img id="brand"><b>HAY DAYS <small>NEW WAY KUBOTA</small></b></div><div id="stats"></div><div id="info"></div><div id="tools"></div><div id="bearing"></div><div id="guide"></div><button id="goal"></button><progress id="progress" max="1"></progress></aside>
+<button id="radioStart" hidden></button>
 <header><button id="farmPlayers" aria-haspopup="dialog">Players</button><button id="reset" title="Reset the entire farm and erase saved progress">Hard Reset</button><button hidden id="jump">Jump</button> <button id="jobs">Jobs · J</button> <button id="cam">View · C</button> <button id="sound">Sound on</button><button id="radio">Radio on</button><button id="dashRadio">FM</button> <button id="fleet">Fleet · V</button> <button id="phone">FieldNET · P</button></header>
 <nav hidden id="garage"><b>NEW WAY　 /　 FLEET</b><h2>Choose a machine</h2><small>Switch in place · Game attachments are fictional combinations.</small><button id="visitShop">Western Stockman · Clothing</button><div id="pins"><button id="pinRide">☆ Pin this machine</button><div id="pinnedRides"></div></div>
 <button id="m7Visit">M7-174 · Interactive teardown</button>
+<button id="pullVisit">Kubota Super Stock <kbd>Drive · Optional sled</kbd></button>
+<button id="dealerBlackout">Blackout zero-turn <kbd>Dealership · Jets</kbd></button>
 <button id="roadsterVisit">Tesla Roadster <kbd>Homestead · Jets</kbd></button>
 <button id="blackoutVisit">Blackout zero-turn <kbd>Homestead · Jets</kbd></button>
 <button id="mxBlackout">Blackout · MX start <kbd>Big air</kbd></button>
@@ -1464,7 +1473,7 @@ body:has(#prompt.fitting) #toast{visibility:hidden}
 <div id="radar"><canvas id="radarMap" width="384" height="252"></canvas><div id="dash"></div></div>
 <button id="monitor"><span id="monitorStatus"></span><strong id="monitorTitle"></strong><span id="monitorHelp"></span><span id="monitorUnits"></span></button>
 <div id="watchBar"><button id="salesFeed">Sales<kbd>Shift+5</kbd></button><button id="tripleFeed">M8 crew</button><button id="m8Angle">Close-up</button><button id="bvAngle">Balers</button><button id="lotFeed">Visit M8s</button><button id="eastFeed">Glen’s farm</button><button id="westFeed">Ray’s farm</button><button id="codyFeed">Cody<kbd>2</kbd></button><button id="ownerFeed">Free films</button><button id="repairFeed">Service<kbd>Shift+6</kbd></button><button id="pivotFeed">Drone<kbd>Shift+7</kbd></button><button id="gregFeed">Greg</button><button id="djFeed">DJ</button><button id="plowFeed">Conrad</button><button id="watchKeyI" title="Mobile service · Shift+I">Reid</button><button id="watchKeyM" title="Mail run · Shift+M">Karen</button><button id="watchKeyR" title="Receipts · Shift+R">Greta</button><button id="watchKeyJ" title="FieldNET calls · Shift+J">Jen</button><button id="endFeed">Back</button></div>
-<article hidden id="unit"></article><strong id="demo" hidden>DEMO</strong><div id="prompt"></div><footer id="flightHelp" hidden><kbd>↑ ↓</kbd> Altitude <kbd>W S</kbd> Fly <kbd>A D</kbd> Turn <kbd>Space</kbd> Slow <kbd>C</kbd> View <kbd>H</kbd> Home <kbd>E</kbd> Exit <kbd>X</kbd> Crash <kbd>R</kbd> Retry</footer><footer id="help"><kbd>H</kbd> Help <kbd>G</kbd> Graphics <kbd>U</kbd> Engine <kbd>0</kbd> Demo yard <kbd>F8</kbd> Snowfall <kbd>E / F</kbd> Enter or exit <span id="horseHelp" hidden><kbd>WASD</kbd> Ride <kbd>Shift</kbd> Gallop <kbd>Space</kbd> Jump <kbd>X</kbd> Stop <kbd>C</kbd> View <kbd>E</kbd> Dismount</span><span id="footHelp" hidden><kbd>WASD</kbd> Walk <kbd>C</kbd> View <kbd>Shift</kbd> Run <kbd>Space</kbd> Jump <kbd>Drag / arrows</kbd> Look <kbd>E</kbd> Talk or flag a car</span><span id="driveHelp"><kbd>WASD</kbd> Drive <span id="vineHelp" hidden><kbd>Space</kbd> Power <kbd>T</kbd> Tilt <kbd>I / K</kbd> Height <kbd>R</kbd> Line up</span><span id="tripleHelp" hidden><kbd>Space</kbd> Cut / lift <kbd>B</kbd> Fold <kbd>N</kbd> Width <kbd>R</kbd> <span id="m8Key">Line up</span> <kbd>T</kbd> Tool <kbd>Q</kbd> Hitch</span><span id="standardHelp"><kbd>B</kbd> RTV bed <kbd>Space</kbd> Tool <kbd>T</kbd> Switch <kbd>Q</kbd> <span id="hitchHelp">Hitch</span> <kbd>R</kbd> Yard</span> <kbd>Y</kbd> Repair <kbd>C</kbd> Camera <kbd>Drag</kbd> Look</span></footer>
+<article hidden id="unit"></article><strong id="demo" hidden>DEMO</strong><div id="prompt"></div><footer id="flightHelp" hidden><kbd>↑ ↓</kbd> Altitude <kbd>W S</kbd> Fly <kbd>A D</kbd> Turn <kbd>Space</kbd> Slow <kbd>C</kbd> View <kbd>H</kbd> Home <kbd>E</kbd> Exit <kbd>X</kbd> Crash <kbd>R</kbd> Retry</footer><footer id="help"><kbd>H</kbd> Help <kbd>G</kbd> Graphics <kbd>U</kbd> Engine <kbd>0</kbd> Demo yard <kbd>F8</kbd> Snowfall <kbd>E / F</kbd> Enter or exit <span id="horseHelp" hidden><kbd>WASD</kbd> Ride <kbd>Shift</kbd> Gallop <kbd>Space</kbd> Jump <kbd>X</kbd> Stop <kbd>C</kbd> View <kbd>E</kbd> Dismount</span><span id="footHelp" hidden><kbd>WASD</kbd> Walk <kbd>C</kbd> View <kbd>Shift</kbd> Run <kbd>Space</kbd> Jump <kbd>Drag / arrows</kbd> Look <kbd>E</kbd> Talk or flag a car</span><span id="driveHelp"><kbd>WASD</kbd> Drive <span id="vineHelp" hidden><kbd>Space</kbd> Power <kbd>T</kbd> Tilt <kbd>I / K</kbd> Height <kbd>R</kbd> Line up</span><span id="tripleHelp" hidden><kbd>Space</kbd> Cut / lift <kbd>B</kbd> Fold <kbd>N</kbd> Width <kbd>R</kbd> <span id="m8Key">Line up</span> <kbd>T</kbd> Tool <kbd>Q</kbd> Hitch</span><span id="stockHelp" hidden><kbd>B</kbd> Hood <kbd>T</kbd> Sled <kbd>X</kbd> Brake <kbd>N</kbd> Horn <kbd>R</kbd> Yard</span><span id="jetHelp" hidden><kbd>Space</kbd> Lift <kbd>Z</kbd> Hover <kbd>X</kbd> Descend <span id="bladeHelp"><kbd>B</kbd> Blades</span> <kbd>R</kbd> Reset</span><span id="standardHelp"><kbd>B</kbd> RTV bed <kbd>Space</kbd> Tool <kbd>T</kbd> Switch <kbd>Q</kbd> <span id="hitchHelp">Hitch</span> <kbd>R</kbd> Yard</span> <kbd>Y</kbd> Repair <kbd>C</kbd> Camera <kbd>Drag</kbd> Look</span></footer>
 <div id="blaster" hidden><span id="ruckus"></span><div id="chatter"></div></div><div id="shutter" hidden></div>
 <div id="shopRadio" role="status" aria-live="polite" hidden><b id="shopCaller"></b><span id="shopQuip"></span></div>
 <div id="vignette"></div>
@@ -6634,7 +6643,7 @@ function buildImpacts(){
   if(!walking&&!highway.pilot&&body?.linkage)excavatorContact(body.linkage,dt)
   // Keep the chassis solid at creeping speed and after a restore.
   // During normal impacts the damage loop below handles the implements too.
-  if(!walking&&speed&&(grace||Math.abs(speed)<=.35||ram)){
+  if(!walking&&speed&&!mx.flight.roof&&(grace||Math.abs(speed)<=.35||ram)){
    for(const v of props){
     if(v.g.userData.unit==null||!v.g.visible||v.g.parent!==S||v.slung||v.constructing||
        v.g===cargo||v===support?.v||v.g===body?.linkage?.nox?.held||v===angel||damaged.has(v))continue
@@ -6647,7 +6656,7 @@ function buildImpacts(){
   }
   // The fixture sweep uses plan-view rectangles. A high pass over the
   // yard should not knock stock down on the ground underneath the jets.
-  if(!walking&&!grace&&(speed||ram)&&!(isJet()&&mx.flight.air&&mx.flight.height>3.25)){
+  if(!walking&&!grace&&(speed||ram)&&!mx.flight.roof&&!(isJet()&&mx.flight.air&&p.y-projects.floorHeight(p.x,p.z)>2.6)){
    const milling=active&&name==='Mulcher'&&!!tool&&tool.position.y<.75
    const reachDrum=milling?tool.position.z-.44:0
    const hx=p.x+s*reachDrum,hz=p.z+c*reachDrum
@@ -7581,8 +7590,13 @@ function refreshDrive(){
  if(!walking&&roadVehicle()&&idx!==23&&!speed&&!tool&&!body.freight)hint=useTouch?'Gas + Brake for a burnout':'W + X burnout · L lights · N horn'+(kind==='rtv'&&!drivingAngel?' · B bed':'')
  if(isJet()){
   el('monitorTitle').textContent=machines[idx][0]
-  el('monitorStatus').textContent=mx.flight.air?(airJets.holding?'HOVER':'AIR')+' · '+mx.flight.height.toFixed(1)+' m':idx===blackoutID?(active||queued?'BLADES ON':'BLADES OFF'):'JET READY'
+  el('monitorStatus').textContent=mx.flight.roof?'ROOFTOP · '+mx.flight.roof[0]:mx.flight.air?(airJets.holding?'HOVER':'AIR')+' · '+mx.flight.height.toFixed(1)+' m':idx===blackoutID?(active||queued?'BLADES ON':'BLADES OFF'):'JET READY'
   hint=airJets.help()
+ }
+ if(!walking&&kind==='puller'){
+  el('monitorTitle').textContent='Super Stock'
+  el('monitorStatus').textContent=superStock.sled.status()||'TRIPLE TURBO'
+  hint=superStock.help()
  }
  el('monitorHelp').textContent=hint
  el('monitorUnits').textContent=mowing?Math.round(harvest*4).toLocaleString()+' m² cut':name?.startsWith('RA')?Math.round(raked*4).toLocaleString()+' m² raked':name?.startsWith('BV')?(baleSeconds*fill/baleCapacity).toFixed(1)+' / 4.0 s  ·  '+Math.floor(fill/baleCapacity*100)+'% full':name==='Mulcher'?trees+' trees':/Snow|Bucket|V-plow/.test(name)?winter.percent()+'% cleared':''
@@ -7766,6 +7780,10 @@ function unitCard(v){
  if(!v||lastUnit===v)return
  lastUnit=v
  const [model,hp,,,,category]=machines[v.g.userData.unit]
+ if(category==='puller'){
+  card.innerHTML='<b>SUPER STOCK　/　TRIPLE TURBO</b><h2>'+unitTitle(v)+'</h2><p>'+(useTouch?'Tap Drive · Hood to inspect · Sled for a pull':'E drive · B open hood · T hitch sled')+'</p>'
+  return
+ }
  if([roadsterID,blackoutID].includes(v.g.userData.unit)){
   card.innerHTML='<b>CONCEPT   /   AIR JETS</b><h2>'+unitTitle(v)+'</h2><p>'+(useTouch?'Tap Drive · Hold Lift · Tap Hover':'E drive · Space lift · Z hover · X descend')+'</p>'
   return
@@ -9701,6 +9719,7 @@ function cabSound(){
  else if(idx===11||idx===23||kind==='track'||kind==='wheel')motor?.cue?.('latch')
 }
 function leaveSeat(){
+ if(mx.flight.roof)return say('On the roof · Fly back to ground level to get off')
  if(mx.flight.air||mx.flight.crashed&&!mx.flight.settled)return say('Wait for the landing or retry')
  const wreck=mx.flight.crashed?player.quaternion.clone():null
  releaseDigPad()
@@ -9717,6 +9736,7 @@ function leaveSeat(){
  }
  if(!spot)return say('Move to a clear area to exit')
  cabSound()
+ if(kind==='puller')superStock.reset()
  mx.clear();chassis.leave()
  duel.stop()
  if(body?.linkage?.nox)projects.releaseNox(body.linkage)
@@ -9872,13 +9892,17 @@ function walkCamera(){
 }
 function context(){
  el('prompt').classList.toggle('fitting',walking&&outfitter.nearby())
+ el('prompt').classList.toggle('huntInvite',droneHunt.nearby())
  el("demo").hidden=time>=demoUntil
  el('jump').hidden=!walking||!window.navigator?.maxTouchPoints
  el('monitor').hidden=walking
  el('driveHelp').hidden=walking
  el('vineHelp').hidden=idx!==25
  el('tripleHelp').hidden=name!==tripleTool
- el('standardHelp').hidden=idx===25||name===tripleTool
+ el('standardHelp').hidden=idx===25||name===tripleTool||kind==='puller'||isJet()
+ el('stockHelp').hidden=kind!=='puller'
+ el('jetHelp').hidden=!isJet()
+ el('bladeHelp').hidden=idx!==blackoutID
  el('footHelp').hidden=!walking
  el('cam').hidden=walking
  el('info').hidden=walking
@@ -9904,7 +9928,7 @@ function context(){
  if(walking&&outfitter.nearby())el('prompt').textContent=(useTouch?'Tap Change':'E')+' · Try on clothes'
  if(v?.station)el('prompt').textContent=showcase.prompt(v)
  if(chaos.nearby())el('prompt').textContent=(useTouch?'Tap Drive':'E')+' · Customer demo · $40'
- if(droneHunt.nearby())el('prompt').textContent=(useTouch?'Tap Hunt':'E')+' · Cody’s drone hunt with the boys'
+ if(droneHunt.nearby())el('prompt').textContent=(useTouch?'Tap Hunt':'Press E')+' · Join the boys for Drone Hunt'
 }
 const vintageTitle='Kubota B6200-style 4WD'
 function unitTitle(v){
@@ -10206,7 +10230,7 @@ function showDriver(){
   driver.traverse(m=>{if(m.isMesh)m.castShadow=true})
  }
  player.add(driver);driver.visible=walking||kind!=='bike'
- const [x,y,z,k]=walking?[0,.09,0,1]:idx===roadsterID?[-.365,-.055,.18,.60]:idx===blackoutID?[0,.24,.12,.82]:idx<5?[0,1.37,.79,.81].map(n=>n*[1,1.13,.93,.89,.57][idx]):
+ const [x,y,z,k]=walking?[0,.09,0,1]:idx===pullerID?[0,.59,.82,.82]:idx===roadsterID?[-.365,-.055,.18,.60]:idx===blackoutID?[0,.24,.12,.82]:idx<5?[0,1.37,.79,.81].map(n=>n*[1,1.13,.93,.89,.57][idx]):
  kind==='wheel'?[0,.245,-.14,.76]:
  idx===guestTractor?[1.08,2.04,-1.17,.84]:kind==='compact'?[0,.422,.51,.82]:kind==='zero'?[0,.2*body.scale.y,.12*body.scale.z,.78]:kind==='excavator'?[.53,1.45,.06,.8]:
  kind==='loader'?[0,1.16,.94,.75]:idx===14?[.45,1.64,-3.18,.71]:idx===13?[-.49,.91,-.77,.79]:kind==='truck'?[.45,.88,-.42,.61]:kind==='rtv'?[-.339,.416,-.109,.731]:[0,1,-.26,.64]
@@ -13999,7 +14023,7 @@ function construction(){
    m.position.x+=m.dx*dt;m.position.z+=m.dz*dt;m.velocity-=9.81*dt;m.position.y+=m.velocity*dt;m.rotation.x+=dt*6
    if(m.position.y<=height(m.position.x,m.position.z))m.visible=false
   }
-  if(!walking&&!mx?.motion.busy()){
+  if(!walking&&!mx?.motion.busy()&&!mx?.flight.roof){
    p.y=floorHeight(p.x,p.z)
    if(kind==='excavator'&&inside(p.x,p.z)){
     // Both tracks straddle a narrow trench. Sample the contact patches,
@@ -14243,12 +14267,17 @@ function flightDemo(){
   ['Project shed',-7,-122,4.65,5.7,6.42,Math.tan(.31),0],
   ...[43,82,178].map(x=>['North Road barn',x,-160,15.2,13,11.92,Math.tan(.19),0])
  ]
- const roofHeight=(roof,x,z)=>roof[5]-Math.abs(x-roof[1])*roof[6]-Math.abs(z-roof[2])*roof[7]
+ const roofHeight=(roof,x,z)=>roof[9]?.(x,z)??(roof[5]-Math.abs(x-roof[1])*roof[6]-Math.abs(z-roof[2])*roof[7])
+ let willowAdded=false
  function roofAt(x,z,margin=0){
+  if(!willowAdded&&willow?.roofs){
+   roofs.push(...willow.roofs)
+   willowAdded=true
+  }
   let best=null
   for(const roof of roofs){
    if(Math.abs(x-roof[1])>roof[3]+margin||Math.abs(z-roof[2])>roof[4]+margin)continue
-   if(demolition?.downAt(roof[1],roof[2]))continue
+   if(roof[8]?.()||demolition?.downAt(roof[1],roof[2]))continue
    if(roof[0]==='Project shed'&&demolition?.sites.find(s=>s.id===roof[0])?.walls[0]?.constructing!==false)continue
    if(!best||roofHeight(roof,x,z)>roofHeight(best,x,z))best=roof
   }
@@ -14708,7 +14737,7 @@ function flightDemo(){
   }else el('prompt').textContent='KX-8 demo · '+pilotNames[trip%4]+' · '+(t<6?'Boarding':t<39?'Test flight':'Landing')+' · WASD return'
   return true
  }
- return {trees,intercept,prepareDrone,chutes,get demoDown(){return demoDown},get wreck(){return wreck},own,demo,update,camera,board,control,get pilot(){return flying},get crashes(){return crashes},
+ return {roofAt,roofHeight,trees,intercept,prepareDrone,chutes,get demoDown(){return demoDown},get wreck(){return wreck},own,demo,update,camera,board,control,get pilot(){return flying},get crashes(){return crashes},
   stop(){watching=false},watch(){watching=true;speed=0},
   jump(){
    if(!walking)leaveSeat()
@@ -26098,6 +26127,7 @@ qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo=`,
 </script><script>
 // Four-stroke profiles: cylinders, idle, governed RPM, exhaust cutoff, ratios.
 const engines={
+ puller:[8,1040,5400,385,3],
  bike:[1,1600,9800,650,5],raceBike:[1,1920,11800,760,6],
  heavy:[6,670,2070,170,5],tractor:[4,810,2450,230,4],track:[4,1050,2950,330,1],
  truck:[8,730,3600,260,4],rtv:[3,1180,4350,400,2],excavator:[4,900,2350,205,1],
@@ -26326,7 +26356,9 @@ function synthesize(ctx,out){
   }
  }
  // Fade vehicle loops during side quests without muting the shared effects.
- const vehicles=gain(bus,1),mix=gain(vehicles),exhaust=filter(mix,'lowpass',240,.6)
+ const normalLevel=.76,driveLevel=gain(bus,normalLevel),vehicles=gain(driveLevel,1),mix=gain(vehicles),exhaust=filter(mix,'lowpass',240,.6)
+ // Leave service cues and the independent side-quest fade alone.
+ function radioMix(playing){smooth(driveLevel.gain,playing?.32:normalLevel,.18)}
  const pulses=makeBuffer(d=>fillMotorLoop(d,rate,true))
  const firing=loop(exhaust,pulses)
  // Injector and valve chatter carries the rhythm through small speakers.
@@ -26383,7 +26415,7 @@ function synthesize(ctx,out){
   fieldAudio()
  }
  const intake=band(mix,.75,.21),turbo=band(mix,3.5,.43),pump=band(mix,7,.68)
- const implement=band(mix,1,.91),tyres=band(mix,.62,1.42),wind=band(bus,.67,1.93)
+ const implement=band(mix,1,.91),tyres=band(mix,.62,1.42),wind=band(driveLevel,.67,1.93)
  const conditioner=band(mix,1.3,1.19)
  // The EV and pressure nozzles bypass only the combustion mix. Keep
  // both on the vehicle bus so tours and the master mute still fade them.
@@ -26520,7 +26552,7 @@ function synthesize(ctx,out){
   smooth(exhaust.frequency,profile[3]+load*260)
   smooth(mix.gain,(cabView?.36:.46)+load*.16,.086)
   intake(.34+.53*load,90+fire*1.55)
-  turbo(profile[2]<3200?.12*load*load:0,430+fire*6,.29)
+  turbo(profile===engines.puller?.165*load*load:profile[2]<3200?.12*load*load:0,430+fire*6,.29)
   if(hydraulic&&!workingArm)effect('valve',.19)
   hydraulic=workingArm
   pump(workingArm?.39:0,530+fire*4+31*Math.sin(now*7),.063)
@@ -26539,12 +26571,12 @@ function synthesize(ctx,out){
    implement(cutting?.31:0,720+fire*4,.23)
   }
  }
- return Object.assign(update,{prop,rotors,effect,quiet,homestead},fieldSoundboard(ctx,filter(bus,'highpass',52,.707)))
+ return Object.assign(update,{prop,rotors,effect,quiet,homestead,radioMix},fieldSoundboard(ctx,filter(bus,'highpass',52,.707)))
 }
 
 function audioStart(){
  if(testing||!sound||!window.AudioContext)return
- if(audio){if(audio.state==='suspended')audio.resume();return}
+ if(audio){if(audio.state==='suspended'||audio.state==='interrupted')audio.resume();return}
  audio=new AudioContext()
  master=audio.createGain();master.gain.value=.68
  const compressor=audio.createDynamicsCompressor()
@@ -29327,7 +29359,7 @@ function deerCamp(){
  const smoke=Array.from({length:7},()=>part(new T.IcosahedronGeometry(1,0),0xb1b6b7,0,0,0,1,1,1,food))
  batchDetails(camp);batchDetails(food)
  let radio=true,beat=0,age=0,rest=6,active=false
- el('radio').onclick=()=>{radio=!radio;el('radio').textContent=radio?'Radio on':'Radio off'}
+ el('radio').onclick=()=>{radio=!radio;el('radio').textContent=radio?'Radio on':'Radio off';truckRadio.update()}
  line.visible=loop.visible=false
  const road=points=>new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,.12,z)))
  // Keep rear fence IDs intact for old saves. Slide two panels aside at the trail.
@@ -31297,7 +31329,7 @@ function dealershipSales(ray){
 // The county road crosses the railway and both carriageways at Z 124.
 const lotGateX=1.5
 function countyRoad(){
- const markings=group(),gold=0xffc240
+ const markings=group(),gold=0xffc240,edgePosts=[]
  const road=B(0x666660,-168.75,.16,124,213.5,.06,14)
  road.receiveShadow=true
  road.material.map=grainTexture('#dce0e2',43000,2)
@@ -31308,11 +31340,9 @@ function countyRoad(){
  }
  for(let x=-272;x< -110;x+=8){
   B(gold,x,.2,124,4,.015,.16,markings)
-  for(const z of [116,132]){
-   B(white,x,.55,z,.11,1.1,.13,markings)
-   B(gold,x,.95,z,.13,.19,.15,markings)
-  }
+  for(const z of [116,132])edgePosts.push([x,0,z])
  }
+ coulee.addPosts(markings,'County road',edgePosts,[[.55,1.1,white,.11,.13],[.95,.19,gold,.13,.15]])
  for(const x of [-69,-67])B(steel,x,.21,124,.19,.05,14,markings)
  for(const x of [-111,-73])B(white,x,.21,124,.38,.03,12.5,markings)
  batchDetails(markings)
@@ -38441,7 +38471,7 @@ const cabRecordings={"gust": "SUQzBAAAAAIkYFRJVDIAAAAeAAADSSBNb3dlZCBNeSBMYXduIG
 // audio channel mix is retained, never the video or a path to the device.
 function pickupRadio(){
  const button=el('truckTune'),remove=el('clearTune'),file=el('radioFile')
- const cab=cabRadio()
+ const cab=cabRadio(update)
  function next(){cab.next();update()}
  el('tuneRadio').onclick=el('dashRadio').onclick=el('mxRadio').onclick=next
  let music=null,source=null,gain=null,pan=null,decoded=null,resume=0,started=0,choice=0
@@ -38606,12 +38636,12 @@ function cabInstrumental(ctx,rock){
  return buffer
 }
 
-// Cab stations take over from the world's positional pickup and crew radios
-// only while driving. A station remembers its own place across exits and mute.
-function cabRadio(){
+// Leaving the cab restores the yard soundscape. Explicitly tuning on foot
+// enables portable listening until the next time the player gets in.
+function cabRadio(refresh){
  const stations=[
   {name:'Yard radio'},
-  {id:'gust',name:'98.3 The Gust',song:'I Mowed My Lawn in Lethbridge',
+  {id:'gust',level:.95,name:'98.3 The Gust',song:'I Mowed My Lawn in Lethbridge',
    url:'https://suno.com/song/122c65e6-2c35-4187-8d27-d45a2c48a0d0',
    joke:dialogueDeck([
     'Lethbridge tower to the zero-turn. You’re cleared to land on your own lawn.',
@@ -38623,7 +38653,7 @@ function cabRadio(){
     'Lethbridge traffic is moving well in both lanes. Eastbound, even the parked ones.',
     'To whoever ordered a trampoline in Coalhurst, your neighbour’s just signed for it. In Medicine Hat.'
    ])},
-  {id:'pivot',name:'104.7 Pivot FM',song:'The Cow That Called Collect',
+  {id:'pivot',level:1.05,name:'104.7 Pivot FM',song:'The Cow That Called Collect',
    url:'https://suno.com/song/120543e4-9468-4547-8535-491e7fcb35a2',
    joke:dialogueDeck([
     'A cow in Picture Butte called collect. I accepted the charges. Turns out she just wanted to chew the cud.',
@@ -38638,15 +38668,26 @@ function cabRadio(){
  ]
  const tune=el('tuneRadio'),touch=el('touchTune'),radio=el('radio')
  let index=0,source=null,bus=null,started=0,breakAt=0,voice=null
+ let chosen=false,portable=false,paused=false
+ const playButton=el('radioStart')
+ const requested=testing?null:new URLSearchParams(location.search).get('fm')
+ const preset=stations.findIndex(s=>s.id===requested)
+ if(preset>0){
+  const s=stations[preset]
+  playButton.textContent='▶ Play '+s.name+' · '+s.song
+  playButton.hidden=false
+  playButton.onclick=()=>{audioStart();select(preset);refresh()}
+ }
  function labels(){
   const name=stations[index].name
-  tune.textContent=name+' · Next station'+(useTouch?'':'  =')
-  touch.textContent=index?name+' · Next':'Next station'
+  const action=paused?'Resume':'Next station'
+  tune.textContent=name+' · '+action+(useTouch?'':'  =')
+  touch.textContent=index?name+' · '+action:action
   radio.title=name+' · Press = to change stations'
-  for(const id of ['mxRadio','dashRadio']){
+  for(const id of ['mxRadio','dashRadio','touchFM']){
    const button=el(id)
-   button.textContent=index?name.split(' ')[0]:'FM'
-   button.title=name+' · Next station (=)'
+   button.textContent=index&&!paused?name.split(' ')[0]:'FM'
+   button.title=name+' · '+action+' (=)'
    button.setAttribute?.('aria-label',button.title)
   }
  }
@@ -38664,11 +38705,18 @@ function cabRadio(){
   s.loading=true
   const encoded=cabRecordings[s.id]
   if(encoded)try{
-   const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
+   // Avoid a multi-million-element temporary array on the first drive.
+   let bytes
+   if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(encoded)
+   else{
+    const binary=atob(encoded)
+    bytes=new Uint8Array(binary.length)
+    for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i)
+   }
    s.buffer=await audio.decodeAudioData(bytes.buffer)
-   return
   }catch{/* Unsupported audio uses the station's own instrumental. */}
-  s.instrumental=true;s.buffer=cabInstrumental(audio,s.id==='pivot')
+  if(!s.buffer){s.instrumental=true;s.buffer=cabInstrumental(audio,s.id==='pivot')}
+  if(stations[index]===s)refresh()
  }
  function stop(){
   if(voice){voice=null;window.speechSynthesis?.cancel()}
@@ -38678,15 +38726,20 @@ function cabRadio(){
   out.gain.cancelScheduledValues(current);out.gain.setTargetAtTime(0,current,.024)
   prev.onended=()=>{prev.disconnect();out.disconnect()}
   prev.stop(current+.12);source=bus=null
+  motor?.radioMix?.(false)
+ }
+ function select(i){
+  stop();index=i;chosen=true;portable=walking&&!highway.pilot;paused=false
+  playButton.hidden=true
+  labels()
+  const s=stations[index]
+  if(index&&radio.textContent==='Radio off')radio.click()
+  const status=!sound?'Sound muted':''
+  say([s.name,s.song,s.instrumental?'Instrumental':'',status].filter(Boolean).join(' · '))
  }
  function next(){
-  stop();index=(index+1)%stations.length
-  labels();audioStart()
-  const s=stations[index]
-  if(index&&audio&&!s.loading)load(s)
-  const status=!sound?'Sound muted':radio.textContent==='Radio off'?'Radio off':
-   index&&walking&&!highway.pilot?'Board a machine to listen':''
-  say([s.name,s.song,s.instrumental?'Instrumental':'',status].filter(Boolean).join(' · '))
+  audioStart()
+  select(paused?index:(index+1)%stations.length)
  }
  function stationBreak(s,now){
   const line=s.joke()
@@ -38700,26 +38753,40 @@ function cabRadio(){
   if(!local)return
   const read=voice=new SpeechSynthesisUtterance(line)
   read.voice=local;read.pitch=index===1?1.07:.85;read.volume=.48
-  bus.gain.setTargetAtTime(.094,now,.105)
+  bus.gain.setTargetAtTime(.22,now,.105)
+  // Some local voices never report completion.
+  bus.gain.setTargetAtTime(s.level,now+7,.26)
   read.onend=read.onerror=()=>{
    if(voice!==read)return
-   voice=null;bus.gain.setTargetAtTime(.39,audio.currentTime,.26)
+   voice=null;bus.gain.setTargetAtTime(s.level,audio.currentTime,.26)
   }
   speech.speak(read)
  }
- function tuned(){return index!==0&&(!walking||!!highway.pilot)}
+ function tuned(){return index!==0&&(portable||!walking||!!highway.pilot)}
  function update(enabled){
+  if(!walking||highway.pilot)portable=false
+  if(enabled&&!chosen&&!walking&&Math.abs(speed)>.25)select(preset>0?preset:1)
+  const away=!!index&&!tuned()
+  if(away!==paused){paused=away;labels()}
   if(!enabled||!tuned()){stop();return}
   const s=stations[index],now=audio.currentTime
   if(!s.loading)load(s)
   if(!s.buffer)return
   if(!source){
-   source=audio.createBufferSource();source.buffer=s.buffer;source.loop=true
+   source=audio.createBufferSource();source.buffer=s.buffer
    bus=audio.createGain();bus.gain.value=0
-   bus.gain.setTargetAtTime(.39,now,.085)
+   bus.gain.setTargetAtTime(s.level,now,.085)
    source.connect(bus).connect(master)
+   // Only a natural ending advances the playlist. stop() replaces this handler.
+   source.onended=()=>{
+    source.disconnect();bus.disconnect();source=bus=null;s.offset=0
+    motor?.radioMix?.(false)
+    select(index===1?2:1)
+    refresh()
+   }
    source.start(now,s.offset||0);started=now
-   breakAt=now+5
+   motor?.radioMix?.(true)
+   breakAt=now+38
   }
   if(now>=breakAt&&time>notice){
    stationBreak(s,now)
@@ -40283,6 +40350,10 @@ function touchControls(){
    pair(bank?'Arm':'Wrist','page',swap?'Tools':'Curl',swap?'pickHead':'KeyO')
    primary=duel.active()?'Rematch':n?.index>=3?(n.held?'Drop':n.index===5?'Cut / grip':'Grip'):n?.index===2?'Sweep':n?.index?'Grade':'Dig'
    if(duel.active())action='KeyR'
+  }else if(idx===pullerID&&!mx.flight.crashed){
+   pair('Brake','KeyX','View','KeyC')
+   pair(superStock.sled.attached?'Unhitch':'Sled','KeyT','Horn','KeyN')
+   primary='Hood';action='KeyB'
   }else if(isJet()&&!mx.flight.crashed){
    pair(airJets.holding?'Release':'Hover','KeyZ','Descend','KeyX')
    pair(idx===blackoutID?'Blades':'Horn',idx===blackoutID?'KeyB':'KeyN','View','KeyC')
@@ -40373,6 +40444,7 @@ function touchControls(){
     'Lower over a parked RTV or truck. Tap Grip when in reach, raise it and swing. Tap Drop to release.',
     'Lower the shear to the base of a tree. Hold Cut / grip, raise, swing to the trailer and tap Drop.'][n?.index||0]
   }
+  if(idx===pullerID)return 'Drive anywhere. Stop and tap Hood for a close look at the triple turbos. Tap Sled on flat ground for a pull. Drive straight, then tap Unhitch for free drive.'
   if(isJet())return 'Hold Lift to climb. Tap Hover to stay up, then steer with the stick. Descend brings you down. Tap FM to change stations.'+(idx===blackoutID?' Blades cut on the ground.':'')
   if(roadVehicle())return 'Drag the stick to drive, or hold Gas or Reverse while steering with the stick. Brake stops you. Swipe the scenery to look.'
   if(name===tripleTool)return 'Unfold, then line up and drive into standing hay. Overlap closes gaps on curves. Choose Manual to take over from Firefly.'
@@ -40427,6 +40499,7 @@ function touchControls(){
   const id=e.target.closest('button')?.id
   if(cellar.driving())return
   if(id==='touchMore')menu()
+  if(id==='touchFM')truckRadio.next()
   if(id==='touchFleet'){if(highway.pilot||cellar.busy())return;open(el('garage'))}
   if(id==='touchBlade')tap('KeyQ')
   if(id==='touchCam'){tap('KeyC');resetLook()}
@@ -40477,7 +40550,7 @@ function touchControls(){
   const hunting=mode==='walk'&&droneHunt.nearby()
   const nearbyHorse=mode==='walk'&&horseRide.nearby()
   const noahDesk=mode==='walk'&&noah.nearby()&&noah.inside()
-  const signature=[mode,horseRide.superHorse(),noahDesk,!!nearbyHorse,fitting,hunting,idx,name,mx.shown,mx.flight.crashed,airJets.holding,!!near,!!body?.freight,!!body?.linkage?.nox?.held,body?.linkage?.nox?.index,duel.active(),carrying,!!cargo,active,tool?.userData.pass?.transport,tool?.userData.pass?.narrow,m8Pilot.equipped(),m8Pilot.running()].join('/')
+  const signature=[mode,horseRide.superHorse(),noahDesk,!!nearbyHorse,fitting,hunting,idx,name,mx.shown,mx.flight.crashed,airJets.holding,idx===pullerID&&superStock.sled.attached,!!near,!!body?.freight,!!body?.linkage?.nox?.held,body?.linkage?.nox?.index,duel.active(),carrying,!!cargo,active,tool?.userData.pass?.transport,tool?.userData.pass?.narrow,m8Pilot.equipped(),m8Pilot.running()].join('/')
   if(signature!==previous){
    // Keep held actions captured while a grapple is closing or a load changes.
    if(!pointers.size){previous=signature;build()}
@@ -40489,7 +40562,7 @@ function touchControls(){
   }
   const person=mode==='walk'&&!near&&nearbyStaff()
   const heading=noahDesk?'Noah’s office':mode==='horse'?horseRide.name():nearbyHorse?'Ride horses':highway.pilot?(highway.air.pilot?'KX-8':'Crop duster'):hunting?'Drone hunt':near?.pad?near.model.rig.name:near?unitTitle(near).replace(/^Kubota Kubota /,'Kubota '):fitting?'Western Stockman':walking?person?.title||'On foot':machines[idx][0]
-  const attachment=body?.linkage?.nox?noxHeads[body.linkage.nox.index]:name||'Free drive'
+  const attachment=idx===pullerID?superStock.sled.status()||'Free drive':body?.linkage?.nox?noxHeads[body.linkage.nox.index]:name||'Free drive'
   const current=kind==='excavator'&&body?.linkage?(body.linkage.nox?.index?body.linkage.nox.state:Math.ceil(body.linkage.load/body.linkage.capacity*100)+'%'):Math.round(Math.abs(speed)*3.6)+' km/h'
   const work=!walking&&tool?workStatus():''
   const status=noahDesk?'Play or talk to Noah':mode==='horse'?horseRide.status():nearbyHorse?'Tap Ride to saddle up':highway.pilot?el('dash').textContent:hunting?'Tap Hunt to join the boys':fitting?'Tap Change to try on clothes':walking?(near?.pad?'Tap Drive · 30 s chaos':near?'Tap Drive to board':person?'Tap Interact to talk':'Drag to look around'):
@@ -47209,15 +47282,15 @@ function buildJumpTrack(height){
   }
   ctx.lineWidth=1.2;ctx.strokeStyle='#703d20';ctx.stroke()
  }
- function dress(){
+ function dress(addPosts){
   const root=group()
   root.name='Coulee MX · jump circuit'
   gradeClay(root)
-  signs(root)
+  signs(root,addPosts)
  }
  // All colours, hardware, pads and gate trusses share a box batch. The
  // boards around the course read from one locally drawn sign atlas.
- function signs(root){
+ function signs(root,addPosts){
   const ink=0x19242a,orange=0xf6540a,cream=0xffeee0,gold=0xffbb16,metal=0x778183
   const atlas=document.createElement('canvas'),c=atlas.getContext('2d')
   atlas.width=atlas.height=useTouch?1024:2048
@@ -47301,6 +47374,7 @@ function buildJumpTrack(height){
   tile(1,arch-.51,h+6.02,-244,15.93,.59,-PI/2)
   tile(15,arch+.51,h+6.62,-244,15.75,1.88,PI/2)
   // Low flexible edge delineators and alternating blocks around berms.
+  const edgePosts=[]
   for(let j=0;j<72;j++)for(const d of [-1,1]){
    const s=length*j/72
    const bend=s>straight&&s<half||s>half+straight
@@ -47317,11 +47391,9 @@ function buildJumpTrack(height){
       bar(x+Math.cos(yaw)*u+.095*Math.sin(yaw),y+2.45+edge*.26,z-Math.sin(yaw)*u+.095*Math.cos(yaw),.25,.76,.12,gold,yaw,edge*.624)
      }
     }
-   }else{
-    bar(x,y+.36,z,.115,1.06,.115,orange)
-    bar(x,y+.735,z,.126,.134,.126,cream)
-   }
+   }else edgePosts.push([x,y,z])
   }
+  addPosts(root,'Coulee MX',edgePosts,[[.36,1.06,orange],[.735,.134,cream,.126]])
   // Turn right for another lap or take the cliff straight ahead.
   board(9,-347,-236,1,4.1,1.24,-1.64,.48)
   board(3,-337,-252,1.18,5,1.4,-1.2,.76)
@@ -47564,7 +47636,8 @@ function buildCoulee(){
   return Math.max(0,a+b<=1?point[q]*(1-a-b)+point[q+3]*a+point[r]*b:
    point[r+3]*(a+b-1)+point[q+3]*(1-b)+point[r]*(1-a))
  }
- track.dress()
+ const {addPosts,updatePosts}=flexibleRoadPosts()
+ track.dress(addPosts)
  // Mark the edge of the turnout with a break for the walking path.
  for(const side of [-1,1]){
   const rail=group()
@@ -47601,11 +47674,7 @@ function buildCoulee(){
  tile(roadbed,verts,5)
  const trail=new T.Mesh(roadbed,new T.MeshLambertMaterial({vertexColors:true,map:texture(true),side:T.DoubleSide}))
  trail.receiveShadow=true;trail.name='West Farm · graded gravel switchbacks';S.add(trail)
- for(const [h,l,c] of [[.44,.87,0x59412f],[.93,.18,0xffbf51],[1.07,.1,0xfff7ce]]){
-  const marks=new T.InstancedMesh(box,new T.MeshLambertMaterial({color:c}),post.length)
-  post.forEach(([x,y,z],i)=>marks.setMatrixAt(i,new T.Matrix4().makeScale(.115,l,.115).setPosition(x,y+h,z)))
-  S.add(marks)
- }
+ addPosts(S,'Coulee Pass',post,[[.44,.87,0x59412f],[.93,.18,0xffbf51],[1.07,.1,0xfff7ce]])
  // Painted timber boards face drivers as they approach the lookout.
  for(const [t,heading,copy] of [[.014,'COULEE PASS','WEST FARM   /   GRAVEL ROAD'],[.53,'HIGH BENCH','AHEAD   /   LOOKOUT'],[.976,'THE LOOKOUT','COULEE PASS    +57 m']]){
   const q=route.getPointAt(t),f=route.getTangentAt(t)
@@ -47644,7 +47713,82 @@ function buildCoulee(){
   const d=road(x,z)
   return {d,t:along}
  }
- return {height,route,block,radar,guide,road,station,track}
+ return {height,route,block,radar,guide,road,station,track,addPosts,updatePosts}
+}
+
+// The stem and reflective bands pivot together about the embedded foot.
+// Contact is cosmetic. These flexible stakes cannot stop or wreck a rig.
+function flexibleRoadPosts(){
+ const posts=[],batches=[],matrix=new T.Matrix4(),axis=new T.Vector3(),previous=new T.Vector3()
+ function addPosts(root,name,locations,pieces){
+  const strips=[],tip=Math.max(...pieces.map(([h,l])=>h+l/2))
+  for(const [h,l,color,w=.115,d=w] of pieces){
+   const marks=new T.InstancedMesh(box,new T.MeshLambertMaterial({color}),locations.length)
+   marks.name=name+' · roadside posts '+(strips.length+1)
+   marks.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   locations.forEach(([x,y,z],i)=>marks.setMatrixAt(i,matrix.makeScale(w,l,d).setPosition(x,y+h,z)))
+   strips.push({marks,h,scale:new T.Vector3(w,l,d)})
+   root.add(marks)
+  }
+  batches.push(...strips)
+  locations.forEach(([x,y,z],i)=>posts.push({x,y,z,i,tip,strips,angle:0,rate:0,held:false}))
+ }
+ let lastRig,lastYaw=0,lastSpeed=0,flexing=false
+ function updatePosts(dt){
+  const rig=!walking&&!highway.pilot&&!mx.flight.crashed?body:null
+  const a=player.rotation.y,s=Math.sin(a),c=Math.cos(a)
+  const dx=p.x-previous.x,dz=p.z-previous.z,travel=Math.hypot(dx,dz)
+  const moving=rig&&rig===lastRig&&dt>0&&travel<.24+dt*(Math.max(lastSpeed,Math.abs(speed))+3)
+  if(flexing||moving&&travel>.0001&&p.x< -100){
+   const [w,l]=rig?.userData.hitBox||[1.2,2.1]
+   const sn=Math.sin(lastYaw),cs=Math.cos(lastYaw),steps=Math.max(1,Math.ceil(dt*100)),h=dt/steps
+   flexing=false
+   for(const m of posts){
+    const x=m.x-p.x,z=m.z-p.z
+    let hit=false
+    if(moving&&(travel>.0001||m.held)&&Math.abs(x)<l+w+travel&&Math.abs(z)<l+w+travel){
+     // Clip the stake's path in chassis space against the width, length
+     // and tip height. A fast glancing blow can miss both frame endpoints.
+     let enter=0,exit=1
+     function clip(start,end,extent){
+      if(start>extent&&end>extent)return false
+      if(start>extent)enter=Math.max(enter,(start-extent)/(start-end))
+      if(end>extent)exit=Math.min(exit,(extent-start)/(end-start))
+      return enter<=exit
+     }
+     const u=(x+dx)*cs-(z+dz)*sn,v=(x+dx)*sn+(z+dz)*cs
+     const U=x*c-z*s,V=x*s+z*c
+     hit=clip(u,U,w+.06)&&clip(-u,-U,w+.06)&&clip(v,V,l+.06)&&clip(-v,-V,l+.06)&&
+      clip(previous.y-m.y,p.y-m.y,m.tip)
+    }
+    if(!hit&&!m.angle&&!m.rate)continue
+    if(hit&&!m.held){
+     m.dx=dx/travel;m.dz=dz/travel
+     m.rate=Math.min(33,8+travel/dt)
+    }
+    m.held=hit
+    for(let j=0;j<steps;j++){
+     m.rate+=(hit?(1.48-m.angle)*900-47*m.rate:-115*m.angle-9*m.rate)*h
+     m.angle+=m.rate*h
+    }
+    if(!hit&&Math.abs(m.angle)<.002&&Math.abs(m.rate)<.025)m.angle=m.rate=0
+    else flexing=true
+    const reach=Math.sin(m.angle),up=Math.cos(m.angle)
+    axis.set(m.dz,0,-m.dx)
+    for(const strip of m.strips){
+     const {marks,h,scale}=strip
+     matrix.makeRotationAxis(axis,m.angle).scale(scale)
+     matrix.setPosition(m.x+m.dx*h*reach,m.y+h*up,m.z+m.dz*h*reach)
+     marks.setMatrixAt(m.i,matrix);strip.changed=true
+    }
+   }
+   for(const strip of batches)if(strip.changed){
+    strip.marks.instanceMatrix.needsUpdate=true;strip.changed=false
+   }
+  }
+  lastRig=rig;lastYaw=a;lastSpeed=Math.abs(speed);previous.copy(p)
+ }
+ return {addPosts,updatePosts}
 }
 
 // Put the axle line on the grade. The triple mower already samples four
@@ -49542,7 +49686,7 @@ function washBay(){
 </script><script>
 // Driver inputs for the road-going fleet. Local -Z is forward. The axle
 // locations match the +Z inventory models after the turn at boarding.
-function roadVehicle(){return kind==='rtv'||kind==='truck'||kind==='bike'||kind==='car'}
+function roadVehicle(){return kind==='rtv'||kind==='truck'||kind==='bike'||kind==='car'||kind==='puller'}
 function driverChassis(){
  const {clamp,damp}=T.MathUtils
  const wake=tireWake(),wash=washBay()
@@ -49629,6 +49773,7 @@ function driverChassis(){
  function flat(){
   if(!mount)return
   if(roadVehicle())mount.rotation.x=mount.rotation.z=0
+  if(kind==='puller')mount.position.y=0
   for(const a of axles)a.m.position.y=a.base
   pitch=lean=pv=lv=slip=angle=spin=0;wake.idle()
   braking=stop.visible=backup.visible=false
@@ -49650,7 +49795,8 @@ function driverChassis(){
   let front=0
   rear=0;tread=0
   // The Roadster is built facing forward, unlike the +Z yard inventory.
-  const car=kind==='car',model=car?body:body.children[0],axis=car?1:-1
+  const car=kind==='car',forwardRig=car||kind==='puller'
+  const model=forwardRig?body:body.children[0],axis=forwardRig?1:-1
   for(const m of model.children){
    if(!m.userData.radius)continue
    const {x,y,z}=m.position
@@ -49665,6 +49811,9 @@ function driverChassis(){
    bar(frontLamps,white,.49,.43,-2.181,.233,.024,-.29)
    bar(stop,red,.585,.756,2.193,.321,.04,.17)
    bar(backup,white,.485,.674,2.207,.105,.025,.14)
+  }else if(kind==='puller'){
+   nose=2.92
+   bar(stop,red,.702,1.778,1.812,.112,.042)
   }else if(kind==='bike'){
    bikeWheel=body.getObjectByName('MX · rear wheel')
    head(0,.906,-.646,.16,.048);bar(stop,red,0,1.039,.958,.159,.044)
@@ -49698,7 +49847,9 @@ function driverChassis(){
  function suspension(dt,accel,side){
   if(idx===23||kind==='bike')return
   const car=kind==='car'
-  const fore=clamp(accel*(car?.0009:rtv?.0045:.0024),-.055,.044)
+  const pulling=kind==='puller'
+  const wheelie=pulling&&speed>0?Math.max(0,1-speed/17):0
+  const fore=clamp(accel*(car?.0009:rtv?.0045:.0024)+wheelie*Math.max(accel,0)*.009,-.055,pulling?.17:.044)
   const bank=clamp(-side*(car?.0017:rtv?.008:.0055),-.085,.085)
   const steps=Math.max(1,Math.ceil(dt*90)),h=dt/steps
   for(let i=0;i<steps;i++){
@@ -49706,13 +49857,17 @@ function driverChassis(){
    lv+=((bank-lean)*128-lv*14)*h;lean+=lv*h
   }
   mount.rotation.x=pitch;mount.rotation.z=lean
-  for(const {m,x,z,base} of axles)m.position.y=base+z*pitch-x*lean
+  // The rear axle carries the Super Stock's weight as the nose unloads.
+  const lift=pulling?Math.max(0,pitch-.016):0
+  if(pulling)mount.position.y=rear*lift
+  for(const {m,x,z,base} of axles)m.position.y=base+z*(pitch-lift)-x*lean
  }
  function drive(dt,input,steer,limit){
   if(mount!==body)enter()
   if(Math.hypot(p.x-lastX,p.z-lastZ)>2.5)flat()
-  const snow=winter.covered(p.x,p.z),gravel=willow?.gravel(p.x,p.z)||farmRoad.contains(p.x,p.z)&&p.x>-62||p.x< -148&&p.y>0
-  const paved=!gravel&&!snow&&(winter.outdoor(p.x,p.z)||Math.abs(p.x+101)<7.6||Math.abs(p.x+82)<7.6||farmRoad.contains(p.x,p.z))
+  const snow=winter.covered(p.x,p.z),onRoad=farmRoad.contains(p.x,p.z)
+  const gravel=willow?.gravel(p.x,p.z)||(onRoad?p.x>-62:p.x< -148&&coulee.height(p.x,p.z)>0)
+  const paved=!gravel&&!snow&&(winter.outdoor(p.x,p.z)||Math.abs(p.x+101)<7.6||Math.abs(p.x+82)<7.6||onRoad)
   surface=snow?'Packed snow':gravel?'Gravel':paved?'Hard surface':'Off road'
   const grip=snow?(idx===23?.88:.66):paved?1:gravel?.855:.78
   const old=speed,v=Math.abs(old),brake=!!keys.KeyX,opposed=input*old<0
@@ -49729,6 +49884,7 @@ function driverChassis(){
   const car=kind==='car'
   const rate=car?(braking?21.5*grip:slowing?3.6+.074*v:16.8*grip*Math.min(1,27/Math.max(v,.1))):
     braking?(race?30:heavy?9.2:12.7)*grip:slowing?(3.7+.24*v):
+    kind==='puller'?(input<0?6.3:15.5)*Math.sqrt(grip)*Math.min(1,20/Math.max(v,.1)):
     (race?21.5:kind==='bike'?10:heavy?6.1:rtv?(diesel?9.3:8.65):8.1)*load*Math.sqrt(grip)*Math.min(1,(race?34:diesel?8:rtv?11:17)/Math.max(v,.1))
   const grade=Math.sin(player.rotation.x)*9.81
   const delta=target-old,force=Math.max(.8,rate-grade*Math.sign(delta))
@@ -49762,7 +49918,7 @@ function driverChassis(){
   if(!dt||!speed&&!spin||mx.flight.air){wake.idle();return}
   if(spin){
    if(kind==='bike')bikeWheel.rotation.x-=spin*dt/.342
-   else for(const {m} of axles)if(!m.userData.front)m.children[0].rotation.x+=(kind==='car'?-1:1)*spin*dt/m.userData.radius
+   else for(const {m} of axles)if(!m.userData.front)m.children[0].rotation.x+=(kind==='car'||kind==='puller'?-1:1)*spin*dt/m.userData.radius
   }
   wake.travel(dt,rear,tread,d,braking,slip)
  }
@@ -50816,12 +50972,37 @@ function jumpMotion(){
  const spin=new V(),centre=new V(),q=new T.Quaternion(),r=new V(),u=new V(),arm=new V(),kick=new V(),up=new V(),stepQ=new T.Quaternion()
  let mount,vy=0,roll=0,pitch=0,rollRate=0,pitchRate=0,settle=0,crashAge=0,first=true
  let steer=0,lean=0,turn=0,bounce=0,restDue=0,sway=0,broken=false,half,wide,long,airSpeed,axisSpeed=0
- const terrain=coulee.height,wreck=mxWreck(f)
+ // Tyres and the landing surface must agree with projects.update(). The
+ // gravel and paved roads sit 6–19 cm above the underlying terrain.
+ const terrain=projects.floorHeight,grade=coulee.height,wreck=mxWreck(f)
+ const {roofAt,roofHeight}=highway.air
+ f.roof=null
+ // Share the KX-8 collision profiles, including rooftop equipment and
+ // demolition. A vehicle inside an open bay still drives on the floor.
+ function roofNormal(roof,x,z){
+  const h=(x,z)=>roofHeight(roof,x,z)
+  return normal.set(h(x-.45,z)-h(x+.45,z),.9,h(x,z-.45)-h(x,z+.45)).normalize()
+ }
+ function sitOnRoof(roof){
+  const a=player.rotation.y,s=Math.sin(a),c=Math.cos(a)
+  const n=roofNormal(roof,p.x,p.z)
+  f.roof=roof
+  p.y=roofHeight(roof,p.x,p.z)+.035
+  player.rotation.set(Math.atan2(s*n.x+c*n.z,n.y),a,Math.atan2(-c*n.x+s*n.z,n.y),'YXZ')
+  vy=speed*(s*n.x+c*n.z)/n.y
+  v.set(-s*speed,vy,-c*speed)
+  sway=0
+ }
+ function restoreRoof(){
+  const roof=isJet()&&roofAt(p.x,p.z)
+  if(!roof)return
+  capture();sitOnRoof(roof);at.copy(p)
+ }
  const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
  const enabled=()=>!walking&&!highway.pilot&&(roadVehicle()||kind==='zero'||['tractor','compact','garden','wheel','track','loader'].includes(kind)&&!tool)
  const zone=()=>isJet()||p.x< -149&&p.z<269
  function slope(x,z){
-  return normal.set(terrain(x-.42,z)-terrain(x+.42,z),.84,terrain(x,z-.42)-terrain(x,z+.42)).normalize()
+  return normal.set(grade(x-.42,z)-grade(x+.42,z),.84,grade(x,z-.42)-grade(x,z+.42)).normalize()
  }
  const chips=[],pen=new T.Object3D()
  let fragments,shadow
@@ -50842,7 +51023,9 @@ function jumpMotion(){
    shadow=new T.Mesh(geometry,mat);shadow.name='Coulee · contact patch';shadow.frustumCulled=false;S.add(shadow)
   }
   const pos=f.crashed?centre:p
-  const h=Math.max(0,pos.y-terrain(pos.x,pos.z)-(f.crashed?half:0))
+  const roof=isJet()&&roofAt(pos.x,pos.z)
+  const above=roof&&pos.y>=roofHeight(roof,pos.x,pos.z)
+  const h=Math.max(0,pos.y-(above?roofHeight(roof,pos.x,pos.z):terrain(pos.x,pos.z))-(f.crashed?half:0))
   shadow.visible=h<22
   if(!shadow.visible)return
   shadow.material.uniforms.density.value=.41/(1+h*.3)
@@ -50850,7 +51033,8 @@ function jumpMotion(){
   for(let i=0;i<attr.position.count;i++){
    const dx=(attr.uv.getX(i)*2-1)*(wide+.46+.075*h),dz=(attr.uv.getY(i)*2-1)*(long+.3+.06*h)
    const x=pos.x+dx*c+dz*s,z=pos.z-dx*s+dz*c
-   attr.position.setXYZ(i,x,terrain(x,z)+.102,z)
+   const panel=above&&Math.abs(x-roof[1])<=roof[3]&&Math.abs(z-roof[2])<=roof[4]
+   attr.position.setXYZ(i,x,panel?roofHeight(roof,x,z)+.024:terrain(x,z)+.102,z)
   }
   attr.position.needsUpdate=true
  }
@@ -50896,9 +51080,9 @@ function jumpMotion(){
   if(mount){
    mount.mxBike?.reset()
    mount.position.y=0
-   if(f.air||f.crashed)player.rotation.set(0,f.heading,0,'YXZ')
+   if(f.air||f.crashed||f.roof)player.rotation.set(0,f.heading,0,'YXZ')
   }
-  mount=null;first=true;vy=lean=sway=bounce=turn=rollRate=pitchRate=restDue=0
+  mount=f.roof=null;first=true;vy=lean=sway=bounce=turn=rollRate=pitchRate=restDue=0
   f.crashed=f.air=f.settled=broken=false;f.shake=f.impact=0;f.compression=f.height=f.distance=f.peak=f.score=f.seconds=0
   shade.visible=!walking
   if(shadow)shadow.visible=false
@@ -51000,6 +51184,7 @@ function jumpMotion(){
   f.height=Math.max(0,p.y-terrain(p.x,p.z))
  }
  function begin(dt,last,dy){
+  f.roof=null
   launch.copy(last)
   f.air=true;f.crashed=f.settled=false
   f.peak=f.seconds=f.distance=f.score=f.height=0
@@ -51032,8 +51217,16 @@ function jumpMotion(){
   // Keep tangential momentum on the landing face. Convert part of the
   // closing energy into a short rebound instead of a second scored jump.
   v.addScaledVector(n,Math.max(0,incoming))
-  speed=clamp(-s*v.x-c*v.z,-12,idx===mxFastID?mxRaceSpeed:kind==='car'?40:32)*(1-.16*amount-.09*angle)
-  vy=v.y
+  // Jet-assisted touchdown is mostly vertical. Bleed forward speed on a
+  // hard or sideways strike, not on a level four-wheel landing.
+  const loss=assisted&&kind==='car'?.075*amount*amount:.16*amount
+  speed=clamp(-s*v.x-c*v.z,-12,idx===mxFastID?mxRaceSpeed:kind==='car'?40:32)*(1-loss-.09*angle)
+  // Let the tyres progressively take up lateral drift after a turning hop.
+  if(isJet()){
+   if(assisted&&kind==='car')sway=clamp(c*v.x-s*v.z,-12,12)
+   vy=speed*(s*n.x+c*n.z)/n.y
+   v.set(-s*speed+c*sway,vy,-c*speed-s*sway)
+  }else vy=v.y
   if(!assisted&&f.seconds>.22&&f.peak>.23){
    f.score=Math.round((f.distance*5+f.peak*13+f.seconds*44)*(1-.33*amount))
    f.clean=amount<.55&&angle<.39&&nose<.5
@@ -51078,12 +51271,14 @@ function jumpMotion(){
  }
  function fly(dt,input,departing=false){
   const steps=Math.max(1,Math.ceil(dt*90)),h=dt/steps
+  let remaining=0
   for(let j=0;j<steps&&f.air;j++){
    if(isJet()&&(airJets.powered||airJets.lifting())){
     airJets.thrust(f,input,h,gravity);airSpeed=speed
     pitchRate=rollRate=0
-    pitch=damp(pitch,clamp(.017*v.y,-.13,.13),6,h)
-    roll=damp(roll,.31*input,5,h)
+    const flare=v.y<0?T.MathUtils.smoothstep(f.height,0,1.6):1
+    pitch=damp(pitch,flare*clamp(.017*v.y,-.13,.13),6+10*(1-flare),h)
+    roll=damp(roll,flare*.31*input,5+10*(1-flare),h)
    }else{
     const torque=kind==='zero'?0:Number(!!keys.Space)-Number(!!keys.KeyX)
     const trim=clamp(Math.atan2(v.y,Math.abs(airSpeed)+.01),-.9,.65)
@@ -51102,7 +51297,11 @@ function jumpMotion(){
    }
    const hit=coulee.block.sweep(old,p,wide*.9)
    if(hit){forest(hit,false);if(f.crashed)break}
-   const floor=terrain(p.x,p.z)
+   // Catch the wheels on a panel only when crossing its upper face.
+   // A flight past a taller roof must never snap up to its ridge.
+   const roof=isJet()&&p.y>1.5&&roofAt(p.x,p.z)
+   const above=roof&&old.y>=roofHeight(roof,old.x,old.z)+.034
+   const floor=above?roofHeight(roof,p.x,p.z)+.035:terrain(p.x,p.z)
    f.seconds+=h;f.distance=Math.hypot(p.x-launch.x,p.z-launch.z)
    f.height=Math.max(0,p.y-floor)
    f.peak=Math.max(f.peak,f.height)
@@ -51119,20 +51318,51 @@ function jumpMotion(){
     }
    }
    if(p.y<=contact+.00001&&(!departing||j===steps-1)){
-    p.y=contact;land(slope(p.x,p.z))
+    p.y=contact;land(above?roofNormal(roof,p.x,p.z):slope(p.x,p.z))
+    if(above&&!f.crashed){
+     sitOnRoof(roof)
+     say(roof[0]+' roof · '+(useTouch?'Tap Lift to fly':'Space to lift off'))
+    }
+    // The race bikes and unpowered rigs use full-tick landing and scoring.
+    if(!f.crashed&&isJet())remaining=(steps-j-1)*h
    }
   }
-  rollVehicle(body,airSpeed*dt,0,0)
+  rollVehicle(body,airSpeed*(dt-remaining),0,0)
+  return remaining
  }
  function busy(){return !!mount&&(f.air||f.crashed)}
- function advance(dt,input){
-  if(mount&&(body!==mount||!enabled()||p.distanceToSquared(at)>6.25)){reset();return false}
-  if(!busy())return false
-  steer=input
-  if(f.crashed)tumble(dt)
-  else fly(dt,input)
+ // Drive on the actual roof pitch. A step down starts free flight even
+ // at walking speed. A taller wall or air unit needs a fresh lift.
+ function driveRoof(dt,x,z,a,input){
+  steer=input;f.heading=player.rotation.y=a
+  old.copy(p)
+  const next=roofAt(x,z),lift=airJets.lifting()
+  const step=next?roofHeight(next,x,z)+.035-p.y:-Infinity
+  const limit=.08+Math.abs(speed*dt)*.72
+  if(!lift&&step>limit){
+   x=p.x;z=p.z;speed=0
+  }
+  p.x=x;p.z=z
+  if(lift||step< -limit){
+   begin(dt,old,lift?Math.max(2,vy):vy)
+   fly(dt,input,true)
+  }else{
+   sitOnRoof(step>limit?f.roof:next)
+   rollVehicle(body,speed*dt,0,0)
+  }
   orient(dt)
-  return true
+ }
+ // Consume only the airborne part of the frame. The normal chassis and
+ // collision code must still drive the rest, even at a low frame rate.
+ function groundTime(dt,input){
+  if(mount&&(body!==mount||!enabled()||p.distanceToSquared(at)>6.25)){reset();return dt}
+  if(!busy())return dt
+  steer=input
+  let remaining=0
+  if(f.crashed)tumble(dt)
+  else remaining=fly(dt,input)
+  orient(dt-remaining)
+  return remaining
  }
  // Ground drive uses the ordinary axle and throttle logic. Departure is
  // detected from a change of grade, never from a trigger or a timed jump.
@@ -51147,7 +51377,9 @@ function jumpMotion(){
   const s=Math.sin(f.heading),c=Math.cos(f.heading)
   if(sway){p.x+=c*sway*dt;p.z-=s*sway*dt;sway=damp(sway,0,7,dt);p.y=terrain(p.x,p.z)}
   old.set(x,y,z)
-  const dy=dt?(p.y-y)/dt:0
+  // Only the continuous grade imparts launch velocity. A road lip or
+  // floor correction divided by a short frame is not a jump ramp.
+  const dy=dt?(grade(p.x,p.z)-grade(x,z))/dt:0
   if(first){vy=dy;first=false}
   const travel=Math.hypot(p.x-x,p.z-z)
   // The crest can pass under the axles while they are still rebounding
@@ -51177,7 +51409,7 @@ function jumpMotion(){
   }
   orient(dt)
  }
- return {f,reset,advance,ground,busy,particles,enabled,wreck}
+ return {f,reset,groundTime,ground,driveRoof,restoreRoof,busy,particles,enabled,wreck}
 }
 
 </script><script>
@@ -51830,6 +52062,9 @@ function couleeMX(){
  const text=(id,s)=>{const e=el(id);if(e.textContent!==s)e.textContent=s}
  const inside=()=>track.contains(p.x,p.z)
  function near(){return running||inside()}
+ // Keep suspension-sized hops physical without swapping the HUD or chase rig.
+ // Peak height stays latched for the descent, unlike ground clearance.
+ function inFlight(){return flight.air&&(airJets.powered||flight.peak>.23)}
  function valid(){return !walking&&!highway.pilot&&motion.enabled()}
  function start(id=17,drop=false){
   if(highway.pilot||cellar.busy()||ballad.active||duel.active()||rabbit.active()||reservoir.watching()||northRoad.watching())return say('Return to free drive first')
@@ -51949,12 +52184,15 @@ function couleeMX(){
    return
   }
   motion.particles(dt)
+  if(running&&f.roof&&!inside()){
+   running=cliff=false;startTime=gate=points=0
+  }
   if(!valid()||preview||running&&!motion.busy()&&(p.x> -163||p.z> -153||p.z< -267)){
    if(screen||running||motion.busy())clear()
    return
   }
   if(inside()&&!running){running=true;cliff=false}
-  const show=near()||f.air||f.crashed||time<until
+  const show=near()||inFlight()||f.crashed||time<until||(wasAir&&!f.air&&f.score>0)
   if(!show&&!screen)return
   if(show!==screen){
    screen=show
@@ -51964,7 +52202,7 @@ function couleeMX(){
   const onsite=running&&p.x< -210&&p.z< -153
   if(onsite||wasIn)film.update(dt,onsite,f)
   wasIn=onsite
-  if(!screen)return
+  if(!screen){wasAir=wasCrash=false;return}
   if(f.crashed&&!wasCrash){
    if(!cliff&&inside())motor?.cue?.('groan')
    const lines=['Cody got that one.','That skid plate just earned its keep.','Service would like a word.','Cody says the horizon looked better the other way.','Cody · “That was the before photo.”','Reid · “You kept the receipt, right?”']
@@ -52017,9 +52255,11 @@ function couleeMX(){
  function camera(dt){
   if(crew.active())return crew.camera()
   const f=flight
-  if(!valid()||(!near()&&!f.air&&!f.crashed&&time>=until))return false
+  // Outside the course, follow the vehicle with the selected road camera
+  // through takeoff and touchdown. The crash camera still follows a wreck.
+  if(!valid()||(!near()&&!f.crashed)){cam=false;return false}
   if(film.camera())return true
-  if(!motion.busy()&&(view===1||cabView)){cam=false;return false}
+  if(!f.crashed&&!inFlight()&&(view===1||cabView)){cam=false;return false}
   if(f.crashed||f.air){driver.visible=!f.bike;cabView=false}
   const yaw=(f.crashed||f.air?f.heading:player.rotation.y)+orbit+(f.settled&&!f.bike?.86:0)
   const s=Math.sin(yaw),c=Math.cos(yaw),bike=kind==='bike',truck=kind==='truck'
@@ -54663,7 +54903,49 @@ function codyDroneHunt(){
  function load(data){
   record={best:clean(data?.best),wins:clean(data?.wins),paid:clean(data?.paid)}
  }
- const nearby=()=>walking&&Math.hypot(p.x+29,p.z+103)<3.25
+ // Keep the service bays clear for repairs. The painted pad has no collider.
+ const shop=group(),radius=1.3
+ shop.name='Bay 3 · Drone Hunt';shop.position.set(-23.95,.15,-78.9)
+ const pad=document.createElement('canvas')
+ pad.width=pad.height=512
+ const ink=pad.getContext('2d')
+ ink.translate(256,256)
+ function circle(x,y,r,color,width=0){
+  ink.beginPath();ink.arc(x,y,r,0,2*pi)
+  if(width){ink.strokeStyle=color;ink.lineWidth=width;ink.stroke()}
+  else{ink.fillStyle=color;ink.fill()}
+ }
+ const amber='#ff972e',cream='#fff5cd'
+ circle(0,0,242,'#09292bec');circle(0,0,230,amber,19);circle(0,0,206,cream,3)
+ // Four rotor discs, arms and a camera lens above the lettering.
+ for(const x of [-84,84])for(const y of [-59,59]){
+  ink.strokeStyle=cream;ink.lineWidth=15
+  ink.beginPath();ink.moveTo(0,-42);ink.lineTo(x,y-42);ink.stroke()
+  circle(x,y-42,39,cream,8);circle(x,y-42,11,amber)
+ }
+ circle(0,-42,40,cream);circle(0,-42,26,'#112f32');circle(0,-42,14,amber)
+ ink.textAlign='center';ink.font='900 44px Arial';ink.fillStyle=cream
+ ink.fillText('DRONE HUNT',0,126,305)
+ const map=new T.CanvasTexture(pad);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ const spot=new T.Mesh(new T.PlaneGeometry(2*radius,2*radius),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}))
+ spot.rotation.x=-pi/2;shop.add(spot)
+ const glow=new T.Mesh(new T.RingGeometry(radius-.05,radius,64),new T.MeshBasicMaterial({color:0xffb944,transparent:true,depthWrite:false,toneMapped:false}))
+ glow.rotation.x=-pi/2;shop.add(glow)
+ const tag=caption(shop,'DRONE HUNT',1.6,2.45,'#123734')
+ const shopDistance=()=>(p.x-shop.position.x)**2+(p.z-shop.position.z)**2
+ const atPad=()=>walking&&Math.abs(p.y-shop.position.y)<.85&&shopDistance()<=radius*radius
+ const nearby=()=>atPad()||walking&&Math.hypot(p.x+29,p.z+103)<3.25
+ function updateMarker(){
+  shop.visible=shopDistance()<36*36
+  if(!shop.visible)return
+  const join=atPad()
+  tag.visible=walking&&!join&&shopDistance()<15*15
+  tag.position.y=1.56+.06*Math.sin(time*3)
+  const pulse=.5+.5*Math.sin(time*3.6)
+  glow.scale.setScalar(join?1:1+.12*pulse)
+  glow.material.opacity=join?1:.42+.55*(1-pulse)
+  glow.material.color.setHex(join?0x73ffca:0xffb944)
+ }
  function clear(){
   trigger=null;held.clear();heldLetters.clear();releaseDigPad();keys={};thumb.x=thumb.y=0
  }
@@ -55105,7 +55387,7 @@ function codyDroneHunt(){
  el('huntSound').onclick=()=>{el('huntSound').blur();el('sound').click();soundIcon()}
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)})
  window.addEventListener('blur',()=>pause(true))
- return {active:()=>!!stage,nearby,open,draw,key,keyUp(e){held.delete(e.code);return !!stage},save:()=>({...record}),load}
+ return {active:()=>!!stage,nearby,updateMarker,open,draw,key,keyUp(e){held.delete(e.code);return !!stage},save:()=>({...record}),load}
 }
 
 </script><script>
@@ -59178,9 +59460,37 @@ function createWillow(){
   }
  }
  const near=(x,z,w=42,d=32)=>Math.abs(x-X)<w&&Math.abs(z-Z)<d
+ // Keep roof queries independent of the lazy yard build. Bind the actual
+ // repair parts once, so a roof follows damage and repairs even after load.
+ const roofParts=new Map()
+ function down(id){
+  roofParts.set(id,null)
+  return ()=>!!roofParts.get(id)?.broken
+ }
+ function roofDamage(source){
+  return {...source,scope:(...args)=>roofDamage(source.scope(...args)),part(...args){
+   const part=source.part(...args)
+   if(roofParts.has(part.id))roofParts.set(part.id,part)
+   return part
+  }}
+ }
+ const houseDown=down('house')
+ const roofs=[
+  ['Farmhouse',X+26,Z,7.625,5.36,7.49,0,3.18/5.36,houseDown],
+  ['Chimney',X+31.4,Z-1.23,.58,.535,8.41,0,0,houseDown],
+  ['Covered porch',X+26,Z+5.95,7.18,1.5,4.11,0,0,down('porch'),
+   (x,z)=>3.71-(z-Z-5.95)*Math.tan(.26)],
+  ['Power house',X-33,Z+4.87,4.05,2.73,4.51,0,1.03/2.73,down('power')],
+  ['Barn roof',X+10,Z-19.99,10.65,2.68,3.41,0,0,down('pens/frame'),
+   (x,z)=>3.07+(z-Z+19.99)*Math.tan(.124)],
+  ['Greenhouse',X-22,Z-14,9.55,5,6.02,0,0,down('glass/roof'),(x,z)=>{
+   const dz=z-Z+15.35
+   return 6.02-Math.abs(dz)*(dz<0?2.07/3.65:3.36/6.35)
+  }]
+ ]
  function ensure(){
   if(!yard){
-   yard=buildWillowYard(root,repairs.damage)
+   yard=buildWillowYard(root,roofDamage(repairs.damage))
    chores=buildWillowChores(root,repairs.damage,yard.compostBed)
    chores.update(0,season,false)
    repairs.connect(yard,chores)
@@ -59473,7 +59783,7 @@ function createWillow(){
   if(range<2500)return {range,velocity:q.velocity,lifting:q.lifting,load:q.load,season:q.season}
  }
  return {open,close,walk,active:()=>active,draw,update,restore,blocks,inside,gravel,radar,key,audible,
-  drive,rocket,blast,implement,save:repairs.save,load,repair:repairs.status,work:()=>({...chores?.state})}
+  roofs,drive,rocket,blast,implement,save:repairs.save,load,repair:repairs.status,work:()=>({...chores?.state})}
 }
 
 </script><script>
@@ -60174,7 +60484,9 @@ function buildJetMower(){
 // field starts at X -218. Keep both stalls and the apron west of it.
 const jetPads=[
  {x:-224,z:-188,a:Math.PI/2},
- {x:-224,z:-184,a:Math.PI/2}
+ {x:-224,z:-184,a:Math.PI/2},
+ // South of the dealership vine trimmer, pointing out toward the field.
+ {x:-1,z:53.15,a:-Math.PI/2,dealer:true}
 ]
 
 function buildJetParking(){
@@ -60183,9 +60495,14 @@ function buildJetParking(){
  root.position.set(jetPads[0].x,0,(jetPads[0].z+jetPads[1].z)/2)
  // Gravel from the ploughed lane to both pads, flush with the winter drive.
  B(0xc5a36e,-1.1,.009,0,9.04,.032,8.42,root).receiveShadow=true
- for(const [i,{x,z,a}] of jetPads.entries()){
-  const bay=group(root)
-  bay.position.set(x-root.position.x,0,z-root.position.z)
+ for(const [i,{x,z,a,dealer}] of jetPads.entries()){
+  const bay=group(dealer?S:root)
+  if(dealer){
+   // Keep the inset lights and paint above the lot's 6.5 cm snow plane.
+   bay.name='New Way · Blackout jet mower'
+   bay.position.set(x,.043,z)
+   B(0x313b3f,0,-.012,0,3.82,.084,6.34,bay).receiveShadow=true
+  }else bay.position.set(x-root.position.x,0,z-root.position.z)
   bay.rotation.y=a+Math.PI
   // The paint, aggregate and inset brass nameplate share one surface.
   const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
@@ -60208,6 +60525,10 @@ function buildJetParking(){
   c.fillStyle='#15362f';c.fillRect(107,706,266,71)
   c.fillStyle='#fedaa0';c.font='900 44px Arial';c.textAlign='center'
   c.fillText(i?'JET MOWER':'ROADSTER',240,757,244)
+  if(dealer){
+   c.fillStyle='#ff9c45';c.font='900 46px Arial'
+   c.fillText('BLACKOUT',240,76,276)
+  }
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   const slab=new T.Mesh(new T.PlaneGeometry(3.78,6.3),new T.MeshStandardMaterial({map,roughness:.94}))
@@ -60243,14 +60564,29 @@ function jetDisplay(id,x,z,a){
  S.add(g);impacts.register(v)
  return v
 }
-function jetVisit(id){
+// Stepping off a display leaves a separate parked vehicle in its place.
+function parkedJetAt(v){
+ return props.find(u=>u.type==='parked'&&u.g.visible&&u.g.userData.unit===v.g.userData.unit&&u.g.position.distanceTo(v.g.position)<2.6)
+}
+function hideOccupiedPads(){
+ for(const v of [...jetHomes,...mxPits.extras,superStock.pad]){
+  if(!walking&&v.g.userData.unit===idx&&p.distanceTo(v.g.position)<2.6||parkedJetAt(v))v.g.visible=false
+ }
+}
+function jetVisit(id,v=jetHomes[id===roadsterID?0:1]){
  if(highway.pilot||cellar.busy()||ballad.active||duel.active()||rabbit.active()||reservoir.watching()||northRoad.watching())return say('Return to free drive first')
  watchFeed('');summitCamp.cancel()
  el('garage').hidden=el('board').hidden=el('panel').hidden=el('touchMenu').hidden=true
  keys={};thumb.x=thumb.y=0
- const v=jetHomes[id===roadsterID?0:1]
  impacts.restoreUnit(v)
- boardMachine(v);view=0;resetLook()
+ const ride=parkedJetAt(v)??v
+ if(ride!==v){
+  impacts.restoreUnit(ride)
+  ride.g.position.copy(v.g.position);ride.g.rotation.copy(v.g.rotation)
+  v.g.visible=false
+ }
+ boardMachine(ride);view=0;resetLook()
+ if(id===pullerID)return superStock.intro()
  say(machines[id][0]+' · '+airJets.help())
 }
 
@@ -60268,7 +60604,7 @@ function createAirJets(){
   if(code==='KeyX'){holding=false;return true}
   if(code==='KeyZ'){
    holding=!holding
-   targetY=Math.max(p.y,coulee.height(p.x,p.z)+2.8)
+   targetY=mx.flight.roof?p.y+2.8:Math.max(p.y,coulee.height(p.x,p.z)+2.8)
    say(holding?'Air jets · Hover locked':'Hover off · Soft descent')
    return true
   }
@@ -60299,7 +60635,7 @@ function createAirJets(){
   const throttle=thumb.y||(Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown)))
   const forward=-s*v.x-c*v.z,side=c*v.x-s*v.z
   const top=idx===roadsterID?40:24
-  const along=throttle?forward+clamp((throttle*(throttle>0?top:9)-forward)*2,-21,17)*h:damp(forward,0,keys.KeyX?2:.47,h)
+  const along=throttle?forward+clamp((throttle*(throttle>0?top:9)-forward)*2,-21,17)*h:damp(forward,0,holding?3.6:keys.KeyX?2:.47,h)
   const slip=damp(side,0,3.2,h)
   v.x=-s*along+c*slip;v.z=-c*along-s*slip
   speed=along
@@ -60334,6 +60670,752 @@ function createAirJets(){
   })
  }
  return {key,lifting,thrust,help,reset,update,get powered(){return powered},get firing(){return firing},get holding(){return holding}}
+}
+
+</script><script>
+// The stacks lift away with the bonnet. Their open lower halves stay with
+// the engine, along with the three forward-facing compressor housings.
+function buildPullEngine(root){
+ const pi=Math.PI,black=0x11161b,rubber=0x222830,slate=0x46515c,iron=0x78838d,
+  inox=0xc7d2d6,rim=0xe8eff0,hot=0xff4209,edge=0xc12409,red=0xb51619,brass=0xd4a45d
+ const chrome=[]
+ const engine=loaderSteel('Super Stock V8 • triple turbo',(g,plate,rod)=>{
+  const shape=(geo,c,x=0,y=0,z=0)=>part(geo,c,x,y,z,1,1,1,g)
+  const block=(c,x,y,z,w,h,d,a=0)=>B(c,x,y,z,w,h,d,g).rotation.z=a
+  const disc=(c,x,y,z,r,d)=>part(round,c,x,y,z,2*r,d,2*r,g).rotation.x=pi/2
+  const ring=(c,x,y,z,r,t)=>shape(new T.TorusGeometry(r,t,7,28),c,x,y,z)
+  function tube(c,r,points,s=1){
+   const curve=new T.CatmullRomCurve3(points.map(([x,y,z])=>new T.Vector3(s*x,y,z)))
+   shape(new T.TubeGeometry(curve,3*points.length,r,r<.02?5:10),c)
+  }
+  // Supply pump, pressure gauge and a bleed valve just behind the weights.
+  block(slate,0,.618,-1.82,.622,.091,.722)
+  block(rubber,0,.674,-2.071,.54,.021,.194)
+  rod(iron,-.205,.728,-2.098,.25,.728,-2.098,.088)
+  for(const s of [-1,1]){
+   rod(brass,.163*s,.728,-2.098,.19*s,.728,-2.098,.096)
+   tube(s===1?red:rubber,.018,[[.2,.728,-2.098],[.276,.742,-2.119],[.321,.78,-2.035],[.28,.845,-1.92],[.282,.951,-1.87]],s)
+   rod(inox,.122*s,.728,-2.098,.122*s,.793,-2.098,.036)
+   block(slate,.122*s,.793,-2.098,.1,.017,.022)
+  }
+  rod(brass,0,.728,-2.098,0,.836,-2.098,.027)
+  disc(slate,0,.851,-2.098,.054,.054)
+  disc(rim,0,.851,-2.129,.046,.008)
+  for(let i=-3;i<=3;i++)block(black,.036*Math.sin(i*.75),.851+.036*Math.cos(i*.75),-2.135,.004,.011,.003,-i*.75)
+  block(red,.009,.862,-2.137,.006,.038,.004,-.69)
+  block(black,0,.72,-.93,.59,.15,1.19)
+  block(0x9a1714,0,.917,-.866,.61,.33,1.065)
+  block(slate,0,1.15,-.82,.28,.38,.9)
+  disc(iron,0,.91,-.37,.229,.126)
+  // Blower drive and tensioner behind the low pair of compressors.
+  for(const [x,y,r] of [[0,.845,.151],[.225,1.137,.068],[-.225,1.137,.068],[0,1.301,.116]]){
+   disc(iron,x,y,-1.409,r,.14)
+   disc(black,x,y,-1.454,r+.007,.055)
+   disc(inox,x,y,-1.486,r,.016)
+   disc(slate,x,y,-1.496,r*.76,.012)
+   disc(rim,x,y,-1.511,.03,.03)
+  }
+  for(const s of [-1,1]){
+   block(rubber,.205*s,.965,-1.45,.016,.362,.047,-s*.43)
+   block(black,.175*s,1.29,-1.45,.015,.282,.048,s*.81)
+   // Four runners per bank converge on a tapered forward collector.
+   block(slate,s*.248,1.068,-.856,.289,.379,1.009,-s*.52)
+   block(inox,s*.308,1.188,-.855,.312,.171,1.006,-s*.52)
+   block(black,s*.337,1.243,-.855,.319,.021,1.026,-s*.52)
+   block(iron,s*.345,1.265,-.855,.299,.055,1.009,-s*.52)
+   block(inox,s*.356,1.295,-.855,.274,.078,.985,-s*.52)
+   block(red,s*.402,1.316,-.855,.179,.024,.929,-s*.52)
+   for(const k of [-1,1])block(rim,s*(.402+k*.078),1.33-k*.045,-.855,.014,.014,.929,-s*.52)
+   for(let i=0;i<4;i++){
+    const z=-.5-.232*i
+    rod(slate,.367*s,1.107,z,.453*s,1.085,z,.112)
+    tube(0xdbcab2,.042,[[.426,1.091,z],[.497,1.057,z-.006],[.523,.967,z-.019],[.492,.87,z-.088],[.47,.843,z-.198]],s)
+    for(const k of [-1,1]){
+     rod(black,.46*s,1.19,z+k*.079,.489*s,1.237,z+k*.079,.033)
+     rod(rim,.488*s,1.235,z+k*.079,.496*s,1.251,z+k*.079,.022)
+    }
+    tube(black,.009,[[.186,1.31,z],[.246,1.415,z],[.302,1.421,z+.027],[.355,1.372,z+.039]],s)
+    rod(slate,.35*s,1.365,z+.04,.371*s,1.408,z+.04,.032)
+   }
+   disc(0xb9a894,.47*s,.842,-1.015,.065,.675)
+   for(const z of [-.745,-1.256,-1.312])disc(inox,.47*s,.842,z,.07,.021)
+   tube(iron,.066,[[.47,.842,-1.32],[.462,.849,-1.417],[.34,.906,-1.554],[.23,1.048,-1.682]],s)
+   // Oil tank with rolled edges, filter, fittings and pressure line.
+   rod(inox,.443*s,1.017,-1.438,.443*s,1.358,-1.438,.132)
+   for(const y of [1.027,1.282,1.35])rod(iron,.443*s,y,-1.438,.443*s,y+.025,-1.438,.15)
+   rod(rim,.443*s,1.374,-1.438,.443*s,1.395,-1.438,.081)
+   tube(red,.012,[[.446,1.388,-1.438],[.453,1.43,-1.432],[.411,1.45,-1.33],[.265,1.385,-1.218]],s)
+   rod(brass,.445*s,1.376,-1.438,.445*s,1.412,-1.438,.037)
+   tube(black,.021,[[.442,1.044,-1.438],[.396,.946,-1.396],[.371,.899,-1.017],[.264,.901,-.862]],s)
+   // Exhaust stubs align with the two hood-mounted stacks when closed.
+   tube(rubber,.082,[[.235,1.172,-1.705],[.268,1.405,-1.539],[.255,1.504,-1.323],[.22,1.557,-1.041],[.22,1.655,-.99]],s)
+   const profile=[[.082,1.624],[.082,1.7],[.085,1.704],[.085,1.71],[.071,1.71],[.071,1.62]]
+   shape(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),20),rubber,.22*s,0,-.99)
+   rod(black,.22*s,1.625,-.99,.22*s,1.639,-.99,.151)
+   rod(iron,.22*s,1.657,-.99,.22*s,1.672,-.99,.176)
+   rod(slate,.289*s,.657,-1.987,.247*s,1.034,-1.848,.044)
+   rod(inox,.32*s,.664,-1.753,.313*s,1.24,-1.813,.021)
+   tube(iron,.012,[[.351,.703,-2.042],[.364,1.08,-1.898],[.352,1.27,-1.689],[.3,1.449,-1.497]],s)
+  }
+  // Cast intake plenum, ribbed coupling and the upper charge pipe.
+  block(iron,0,1.395,-.833,.285,.172,.914)
+  disc(inox,0,1.471,-.84,.137,.875)
+  disc(iron,0,1.471,-1.282,.143,.031)
+  tube(hot,.093,[[0,1.456,-1.735],[0,1.577,-1.562],[0,1.565,-1.39],[0,1.476,-1.269]])
+  for(const z of [-1.489,-1.432])disc(inox,0,1.578,z,.1,.023)
+  for(const [x,y,z] of [[-.209,1.102,-1.974],[.209,1.102,-1.974],[0,1.463,-1.943]]){
+   const s=x<0?-1:1
+   disc(slate,x,y,z+.282,.149,.182)
+   disc(black,x,y,z+.171,.19,.212)
+   for(const d of [.074,.217,.255])disc(iron,x,y,z+d,.193,.014)
+   disc(edge,x,y,z+.048,.182,.064)
+   ring(hot,x,y,z,.136,.062)
+   // Bell mouth and the swept compressor wheel recessed inside the lip.
+   disc(black,x,y,z-.009,.102,.018)
+   ring(edge,x,y,z-.049,.099,.015)
+   ring(inox,x,y,z-.056,.089,.007)
+   for(let i=0;i<11;i++){
+    const a=2*pi*i/11
+    block(i%2?iron:inox,x+.05*Math.cos(a),y+.05*Math.sin(a),z-.029,.063,.011,.021,a+.41)
+   }
+   disc(slate,x,y,z-.035,.034,.033)
+   disc(rim,x,y,z-.058,.017,.019)
+   if(x){
+    tube(hot,.05,[[.317,1.035,z],[.262,.956,z-.009],[.151,.825,z+.018],[.167,.795,-1.763],[.234,1.048,-1.524]],s)
+    for(const d of [-1.912,-1.882])disc(inox,.153*s,.798,d,.057,.018)
+   }else tube(hot,.05,[[-.083,1.565,z],[-.171,1.487,z],[-.255,1.443,-1.859],[-.278,1.327,-1.685],[-.172,1.234,-1.572]])
+  }
+  // The visible charge lines on the right side double back under the
+  // compressor bank and meet at the clamped riser behind the filter.
+  tube(hot,.046,[[.12,1.465,-1.953],[.265,1.464,-1.957],[.4,1.4,-1.885],
+   [.46,1.158,-1.755],[.465,1.012,-1.64],[.442,1.042,-1.508]])
+  rod(iron,.213,1.46,-1.955,.245,1.46,-1.955,.111)
+  tube(hot,.044,[[.308,1.025,-1.984],[.387,.953,-2.014],[.435,.918,-1.955],
+   [.453,.967,-1.649],[.458,1.052,-1.582],[.439,1.09,-1.49]])
+  tube(hot,.04,[[.062,1.011,-1.977],[.182,.862,-2.019],[.351,.815,-2.024],
+   [.404,.825,-1.965],[.403,.862,-1.681],[.379,.999,-1.487]])
+  for(const [x,y] of [[.436,.915],[.404,.826]])disc(iron,x,y,-1.916,.052,.024)
+  // Small mascot screwed onto the front corner of the right cover.
+  rod(iron,.414,1.301,-1.249,.445,1.449,-1.249,.039)
+  const ball=new T.SphereGeometry(.5,14,9)
+  part(ball,0xffc586,.445,1.485,-1.249,.144,.151,.141,g)
+  part(ball,0xe48456,.457,1.473,-1.317,.029,.025,.026,g)
+  for(const k of [-1,1]){
+   part(ball,0xf7ae75,.445+k*.07,1.48,-1.245,.022,.033,.024,g)
+   part(ball,0xf6f6e4,.454+k*.026,1.496,-1.31+k*.004,.033,.032,.019,g)
+   part(ball,0x283c39,.458+k*.026,1.497,-1.319+k*.004,.017,.02,.009,g)
+  }
+  tube(0x81372a,.003,[[.442,1.461,-1.312],[.457,1.456,-1.309],[.472,1.46,-1.306]])
+  // Use the same polished metal as the tractor rims. Split before baking
+  // so each finish draws once, including all the small fittings.
+  const shiny=new Set([rim,inox,iron,0xdbcab2,0xb9a894])
+  for(const m of g.children.slice())if(shiny.has(m.material.color.getHex())){
+   g.remove(m);chrome.push(m)
+  }
+ })
+ engine.material=buildPullEngine.finish??=ssvFinish()
+ const metal=loaderSteel('Super Stock • polished headers and hardware',g=>g.add(...chrome))
+ metal.material=buildPuller.metal||engine.material
+ root.add(engine,metal)
+ // Paired stacks of suitcase weights with through-slots and a recessed hitch.
+ const ballast=loaderSteel('Slotted nose weights',(g,plate,rod)=>{
+  const profile=new T.Shape([[.022,.77],[.374,.77],[.427,.7],[.427,.301],[.38,.252],[.184,.252],
+    [.147,.292],[.147,.497],[.105,.544],[.022,.544]].map(p=>new T.Vector2(...p)))
+  const slot=new T.Path()
+  slot.moveTo(.077,.716);slot.lineTo(.296,.716);slot.lineTo(.317,.689);slot.lineTo(.317,.654)
+  slot.lineTo(.077,.654);slot.closePath();profile.holes.push(slot)
+  const slab=new T.ExtrudeGeometry(profile,{depth:.078,bevelSegments:1,bevelSize:.009,bevelThickness:.009})
+  B(slate,0,.447,-2.693,.371,.235,.593,g)
+  for(const s of [-1,1]){
+   for(let i=0;i<5;i++){
+    const z=-2.939+i*.1
+    part(slab,i%2?0xf54007:0xff4f0c,0,0,s===1?z:z+.078,1,1,1,g).rotation.y=s===1?0:pi
+    if(i!==4)B(edge,.283*s,.45,z+.089,.25,.34,.025,g)
+   }
+   for(let i=0;i<4;i++)B(edge,.347*s,.33+.059*i,-2.949,.133,.008,.007,g)
+   B(0x4d1808,.193*s,.684,-2.908,.249,.083,.009,g)
+   rod(black,s*.114,.449,-2.97,s*.114,.449,-3.014,.067)
+   rod(iron,s*.114,.449,-3.01,s*.114,.449,-3.023,.035)
+  }
+  B(black,0,.685,-2.478,.697,.095,.014,g)
+  B(black,0,.449,-2.993,.301,.169,.037,g)
+  B(slate,0,.45,-3.028,.117,.039,.099,g)
+  part(new T.TorusGeometry(.064,.019,8,20),rubber,0,.45,-3.097,1,1,1,g).rotation.x=pi/2
+ })
+ ballast.material=buildPullEngine.finish
+ root.add(ballast)
+ // Paint both sets of rail stickers and valve cover lettering on one atlas.
+ if(!buildPullEngine.decals){
+  const a=document.createElement('canvas');a.width=1024;a.height=256
+  const ctx=a.getContext('2d')
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  for(const [text,x,w,bg,fg] of [['Kubota',0,359,'#ff4b0a','white'],['V8',382,185,'#f1f5f5','#151924'],['TRIPLE TURBO',590,434,'#ffdd21','#171c23']]){
+   ctx.fillStyle=bg;ctx.beginPath()
+   if(text==='V8')ctx.ellipse(x+w/2,64,w/2,62,0,0,2*pi)
+   else{
+    ctx.moveTo(x+18,2);ctx.lineTo(x+w,2);ctx.lineTo(x+w-18,126);ctx.lineTo(x,126);ctx.closePath()
+   }
+   ctx.fill()
+   ctx.fillStyle=fg;ctx.font='italic 900 98px Arial';ctx.fillText(text,x+w/2,69,w-28)
+  }
+  ctx.font='italic 900 116px Arial';ctx.fillStyle='white';ctx.fillText('SUPER STOCK',512,198,940)
+  const map=new T.CanvasTexture(a);map.anisotropy=4;map.colorSpace=T.SRGBColorSpace
+  const xyz=[],uv=[],idx=[]
+  function sticker(s,x,y,z,w,h,angle,row){
+   const start=xyz.length/3
+   for(const u of [-1,1])for(const v of [-1,1]){
+    xyz.push(s*(x+.5*h*v*Math.sin(angle)),y+.5*h*v*Math.cos(angle),z-.5*w*s*u)
+    uv.push((1+u)/2,.25+row*.5+.249*v)
+   }
+   for(const i of [0,2,3,0,3,1])idx.push(i+start)
+  }
+  for(const s of [-1,1]){
+   sticker(s,.391,.526,-.968,.78,.101,0,1)
+   sticker(s,.415,1.337,-.855,.691,.094,-1.0508,0)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx)
+  buildPullEngine.decals=new T.Mesh(geo,new T.MeshBasicMaterial({map,alphaTest:.43,toneMapped:false}))
+ }
+ root.add(buildPullEngine.decals.clone())
+}
+
+</script><script>
+// Super Stock. The bonnet carries the upper halves of both exhausts.
+// Model space is metres, with the nose pointing down local −Z.
+function buildPuller(){
+ const root=new T.Group(),sides=[-1,1],pi=Math.PI,half=pi/2
+ const paint=0xf64308,hot=0xff6119,edge=0xa6270a,ink=0x101318,iron=0x252a30,
+  rail=0x383e45,alloy=0xa4b4c1,chrome=0xdce4e9,red=0xfc2616
+ root.name='Kubota M8 Super Stock'
+ root.userData.hitBox=[1.43,2.94]
+ const finish=buildPuller.finish??=ssvFinish()
+ const matte=buildPuller.matte??=new T.MeshStandardMaterial({vertexColors:true,roughness:.88})
+ // Mirror-polished aluminium reflects the prairie horizon and bright sky.
+ function polished(){
+  const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.85,roughness:.23})
+  mat.onBeforeCompile=shader=>{
+   const end='#include <opaque_fragment>'
+   shader.fragmentShader=shader.fragmentShader.replace(end,`
+    vec3 dir=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+    vec3 land=mix(vec3(.28,.23,.18),vec3(.025,.023,.022),smoothstep(-.5,-.07,dir.y));
+    vec3 sky=mix(vec3(1.55,1.63,1.7),vec3(.18,.39,.69),smoothstep(.04,.65,dir.y));
+    vec3 mirrored=mix(land,sky,smoothstep(.0,.09,dir.y));
+    float stripe=1.0-smoothstep(.02,.21,abs(dir.x+.14*dir.z));
+    vec3 streak=vec3(.9,.96,1.0)*stripe;
+    outgoingLight+=(mirrored+streak)*diffuseColor.rgb;
+    #include <opaque_fragment>`)
+  }
+  return mat
+ }
+ const metal=buildPuller.metal??=polished()
+ function bake(parent,key,build,mat=finish){
+  const m=loaderSteel('Super Stock · '+key,build)
+  m.material=mat;parent.add(m);return m
+ }
+ const shape=(g,c,geo,x=0,y=0,z=0)=>part(geo,c,x,y,z,1,1,1,g)
+ const lathe=(points,n=56)=>new T.LatheGeometry(points.map(p=>new T.Vector2(...p)),n)
+ function tube(g,c,points,r=.025){
+  const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)))
+  shape(g,c,new T.TubeGeometry(path,points.length*3,r,8))
+ }
+ // Slice a tapered bar around a shoulder. Each diagonal changes radius
+ // at the outer sidewall, leaving a continuous V across the contact patch.
+ function tread(hand){
+  const p=[],idx=[]
+  for(const [x,r,a] of [[.002,.99,0],[.265,.988,.167],[.355,.979,.207],[.407,.936,.215]]){
+   const start=p.length/3
+   for(const [dr,da] of [[-.055,-.056],[-.004,-.045],[0,-.032],[0,.042],[-.055,.057]]){
+    const t=a+da
+    p.push(x*hand,(r+dr)*Math.cos(t),(r+dr)*Math.sin(t))
+   }
+   if(start)for(let i=0;i<5;i++){
+    const u=start+i,v=start+(i+1)%5
+    idx.push(u-5,u,v-5,v-5,u,v)
+   }
+  }
+  idx.push(15,17,16,15,18,17,15,19,18)
+  if(hand===1)idx.reverse()
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  geo.setIndex(idx);geo.computeVertexNormals()
+  return geo
+ }
+ for(const s of sides)for(const front of [false,true]){
+  const joint=group(root),spin=group(joint),r=front?.405:.99,w=front?.284:.842
+  joint.userData={radius:r,front}
+  joint.position.set(s*(front?.815:1.008),r,front?-2.09:1.06)
+  const key=front?'front':'rear'
+  function turned(g,c,p){
+   shape(g,c,lathe(p.map(([a,b])=>[a*r,b*w]))).rotation.z=-half
+  }
+  const tire=bake(spin,key+' tyres',g=>{
+   if(front){
+    const profile=[[.52,-.427],[.73,-.499],[.883,-.48],[.97,-.409]]
+    for(let i=-2;i<=2;i++){
+     const u=.16*i,k=1-.004*i*i
+     profile.push([.945,u-.08],[k,u-.055],[k,u+.055],[.945,u+.08])
+    }
+    turned(g,0x26272a,[...profile,[.97,.409],[.883,.48],[.73,.499],[.52,.427]])
+   }else{
+    turned(g,0x252629,[[.5,-.434],[.617,-.49],[.738,-.511],[.83,-.503],[.9,-.481],
+     [.955,-.394],[.961,0],[.955,.394],[.9,.481],[.83,.503],[.738,.511],[.617,.49],[.5,.434]])
+    for(const hand of sides){
+     const bar=tread(hand)
+     for(let j=0;j<45;j++)shape(g,0x514f4b,bar).rotation.x=j*2*pi/45
+    }
+   }
+   turned(g,0x383e43,[[0,-.428],[.531,-.428],[.536,-.213],[0,-.219]])
+   for(const k of [.61,.85])shape(g,0x27282b,new T.TorusGeometry(k*r,.005,5,56),.49*w).rotation.y=half
+  },matte)
+  const rim=bake(spin,key+' spun rims',(g,plate,rod)=>{
+   turned(g,alloy,[[.397,-.441],[.543,-.441],[.556,.482],[.546,.491],[.502,.481],[.489,-.03],[0,-.03]])
+   turned(g,chrome,[[.546,.456],[.553,.48],[.552,.5],[.54,.515],[.504,.515],
+    [.487,.49],[.48,.16],[.461,.083],[.408,.055],[.339,.052],[.308,.081],[0,.081]])
+   turned(g,0x697783,[[.327,.082],[.31,.138],[0,.139]])
+   turned(g,chrome,[[.245,.13],[.233,.242],[.209,.254],[0,.254]])
+   for(let i=0;i<10;i++){
+    const a=i*pi/5,y=.285*r*Math.cos(a),z=.285*r*Math.sin(a)
+    rod(ink,.132*w,y,z,.181*w,y,z,.066*r)
+    rod(alloy,.18*w,y,z,.218*w,y,z,.041*r)
+   }
+   for(let j=0;j<40;j++){
+    const a=j*pi/20,y=.526*r*Math.cos(a),z=.526*r*Math.sin(a)
+    rod(rail,.51*w,y,z,.523*w,y,z,.013*r)
+   }
+  },metal)
+  if(s<0)tire.rotation.y=rim.rotation.y=pi
+ }
+ bake(root,'frame and linkage',(g,plate,rod)=>{
+  B(iron,0,.54,-2.305,.744,.246,.294,g)
+  rod(iron,-.766,.405,-2.09,.766,.405,-2.09,.115)
+  rod(rail,-.689,.443,-1.951,.689,.443,-1.951,.043)
+  rod(iron,-.77,.99,1.06,.77,.99,1.06,.394)
+  plate(iron,0,.707,[[-.287,.419],[-.287,.906],[.35,1.155],[1.449,1.117],[1.437,.494],[.79,.397]])
+  B(ink,0,.813,.404,.965,.057,.95,g)
+  for(const s of sides){
+   const x=.34*s
+   B(iron,x,.552,-.835,.095,.234,2.982,g)
+   B(rail,x,.667,-.87,.121,.02,2.902,g)
+   for(let j=0;j<10;j++)rod(alloy,x,.611,-2.31+j*.22,x+s*.055,.611,-2.31+j*.22,.025)
+   rod(rail,x,.452,-1.17,.638*s,.395,-2.09,.042)
+   rod(ink,.639*s,.339,-2.09,.639*s,.572,-2.09,.121)
+   rod(alloy,.639*s,.572,-2.09,.639*s,.587,-2.09,.092)
+   rod(rail,.344*s,.588,1.23,.397*s,.221,2.308,.081)
+   rod(rail,.344*s,1.01,1.289,.397*s,.221,2.308,.057)
+   B(iron,.397*s,.181,2.319,.118,.143,.238,g)
+   B(0xc62712,.397*s,.197,2.441,.099,.058,.01,g)
+   rod(ink,.306*s,.184,2.328,.482*s,.184,2.328,.176)
+   rod(alloy,.298*s,.184,2.328,.491*s,.184,2.328,.058)
+   rod(iron,x,.719,1.292,0,.532,1.947,.086)
+   B(iron,s*.458,.829,.127,.177,.047,.437,g)
+   for(let i=0;i<8;i++)B(rail,.458*s,.86,-.028+i*.046,.145,.014,.015,g)
+   rod(alloy,.241*s,.796,.319,.241*s,.972,.076,.034)
+   B(rail,.241*s,.978,.076,.128,.128,.028,g).rotation.x=.35
+  }
+  rod(rail,-.384,.441,1.678,.384,.441,1.678,.05)
+  B(rail,0,.53,1.731,.194,.094,.666,g)
+  shape(g,alloy,new T.TorusGeometry(.102,.033,8,24),0,.53,2.12).rotation.x=half
+ })
+ buildPullEngine(root)
+ // Enclose the driver in a tubular cage. The narrow fenders expose the
+ // outside shoulders of the cut tyres, even directly behind the tractor.
+ bake(root,'safety cell and cockpit',(g,plate,rod)=>{
+  plate(paint,0,.878,[[-.272,.653],[-.259,1.658],[-.107,1.717],[.129,1.591],[.16,.821]])
+  plate(ink,0,.729,[[-.154,1.226],[-.166,1.708],[.052,1.655],[.157,1.283]])
+  for(let j=-2;j<=2;j++){
+   const x=j*.119,y=1.549-.024*Math.abs(j),r=j?.09:.131,z=.119-(y-1.404)*.284
+   rod(alloy,x,y,z-.031,x,y+.006,z+.012,r)
+   rod(ink,x,y+.006,z+.012,x,y+.008,z+.019,.86*r)
+   rod(red,x,y+.008,z+.022,x-.012,y+.036,z+.014,.006)
+  }
+  rod(iron,0,1.263,.088,0,1.594,.407,.065)
+  B(ink,0,1.177,.8,.568,.122,.498,g)
+  plate(iron,0,.543,[[.545,1.203],[1.026,1.197],[1.138,1.868],[1.082,1.913],[.961,1.359]])
+  plate(ink,0,.371,[[1.016,1.681],[1.119,2.066],[1.224,2.056],[1.149,1.681]])
+  B(edge,0,1.99,1.069,.149,.025,.02,g)
+  B(iron,0,1.503,1.361,.878,.623,.081,g)
+  B(paint,0,1.649,1.421,.865,.222,.071,g)
+  B(ink,0,1.651,1.463,.789,.118,.024,g)
+  for(let j=-2;j<=2;j++)B(red,j*.148,1.651,1.481,.132,.077,.018,g)
+  for(const s of sides){
+   const x=s*.443
+   plate(paint,x,.093,[[.027,.818],[.221,1.647],[.615,1.921],[1.391,1.928],
+    [1.588,1.437],[1.388,.991],[.551,.817]])
+   plate(ink,x,.097,[[.083,.879],[.228,1.52],[.788,1.547],[.874,1.089],[.55,.873]])
+   plate(iron,s*.257,.094,[[.55,1.197],[.563,1.303],[.929,1.412],[.971,1.86],[1.102,1.913],[1.119,1.161]])
+   rod(edge,.211*s,1.39,.973,.211*s,1.861,1.043,.016)
+   tube(g,ink,[[x,1.46,.451],[x,2.131,.501],[x,2.312,.594],[x,2.377,.809],
+    [x,2.373,1.129],[x,2.312,1.339],[x,2.111,1.404],[x,1.441,1.408]],.033)
+   for(const y of [1.786,2.091]){
+    rod(ink,x,y,.495,x,y,1.411,.048)
+    rod(ink,0,y,1.41,x,y,1.41,.05)
+   }
+   rod(ink,x,1.468,.484,x,1.806,1.366,.051)
+   rod(iron,x,1.227,1.327,x,2.134,1.396,.061)
+   rod(ink,x,1.226,1.437,x,1.936,1.757,.044)
+   rod(rail,x,1.934,1.758,s*.726,1.934,1.758,.041)
+   rod(alloy,s*.327,1.177,.699,s*.327,1.457,.495,.026)
+   rod(s===1?hot:ink,s*.327,1.401,.535,s*.327,1.481,.487,.048)
+   // Outer edges roll down to form the lip of the pressed mudguard.
+   const arc=[]
+   for(let i=0;i<=24;i++){
+    const a=-1.29+i*.083
+    arc.push([1.06+1.07*Math.sin(a),.99+1.07*Math.cos(a)])
+   }
+   for(let i=24;i>=0;i--){
+    const a=-1.29+i*.083
+    arc.push([1.06+1.034*Math.sin(a),.99+1.034*Math.cos(a)])
+   }
+   plate(paint,.627*s,.379,arc)
+   tube(g,hot,arc.slice(0,25).map(([z,y])=>[s*.808,y-.013,z]),.018)
+   B(ink,s*.643,1.79,1.734,.354,.137,.082,g).rotation.x=.653
+   B(red,s*.643,1.82,1.769,.288,.089,.036,g).rotation.x=.653
+  }
+  for(const z of [.738,1.122]){
+   tube(g,ink,[[-.444,1.884,z],[-.441,2.164,z],[-.371,2.321,z],[-.203,2.388,z],
+    [.203,2.388,z],[.371,2.321,z],[.441,2.164,z],[.444,1.884,z]],.032)
+  }
+  rod(ink,0,2.401,.73,0,2.401,1.138,.049)
+  rod(ink,-.434,1.572,1.406,.434,2.094,1.406,.048)
+  rod(ink,.434,1.572,1.406,-.434,2.094,1.406,.048)
+ })
+ const column=group(root),handle=root.userData.steering=group(column)
+ column.position.set(0,1.594,.407);column.rotation.x=-.81
+ bake(handle,'steering wheel',(g,plate,rod)=>{
+  shape(g,ink,new T.TorusGeometry(.187,.02,8,32))
+  for(const s of sides)rod(rail,0,0,0,.186*s,0,0,.029)
+  rod(rail,0,0,0,0,-.186,0,.029)
+  rod(ink,0,0,-.021,0,0,.032,.097)
+  rod(paint,0,0,.032,0,0,.038,.058)
+ })
+ const hinge=root.userData.hood=group(root),hood=group(hinge)
+ hinge.name='Super Stock · bonnet hinge'
+ hinge.position.set(0,1.64,-.145);hood.position.copy(hinge.position).negate()
+ // A continuous open-bottom panel. Rounded shoulders flatten into the
+ // raised spine, and the trailing edge overlaps the cowl when closed.
+ const cover=bake(hood,'bodywork',(g,plate,rod)=>{
+  const p=[],idx=[]
+  for(const [z,w,y,low] of [[-2.293,.37,1.622,.841],[-2.255,.46,1.678,.81],
+   [-2.129,.558,1.74,.834],[-1.949,.578,1.783,.993],[-1.866,.58,1.79,1.268],
+   [-1.561,.58,1.817,1.304],[-1.432,.58,1.826,1.178],[-.413,.58,1.847,1.154],
+   [-.32,.561,1.843,1.053],[-.155,.461,1.791,1.158]]){
+   const profile=[[w,low],[w,1.427],[w,1.516],[w-.014,y-.152],[w-.053,y-.082],
+    [w-.11,y-.04],[w-.19,y-.034],[w-.214,y-.012],[.052,y]]
+   const section=[...profile,...profile.map(([x,y])=>[-x,y]).reverse()],start=p.length/3
+   for(const [x,h] of section)p.push(x,h,z)
+   if(start)for(let i=1;i<section.length;i++){
+    const a=start+i,b=a-section.length
+    idx.push(b-1,b,a-1,b,a,a-1)
+   }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setIndex(idx);geo.computeVertexNormals()
+  shape(g,paint,geo)
+  B(ink,0,1.683,-1.905,.688,.026,.53,g).rotation.x=-.164
+  for(const s of sides)rod(iron,s*.42,1.533,-2.12,s*.42,1.605,-.315,.031)
+  const face=(c,z,d,points)=>shape(g,c,new T.ExtrudeGeometry(new T.Shape(points.map(a=>new T.Vector2(...a))),{depth:d,bevelEnabled:false}),0,0,z)
+  face(ink,-2.307,.051,[[-.369,1.631],[.369,1.631],[.416,1.519],[.367,.814],[-.367,.814],[-.416,1.519]])
+  for(let j=0;j<13;j++)B(iron,0,.873+j*.041,-2.312,.662+j*.006,.017,.013,g)
+  for(const s of sides){
+   const x=.58*s
+   const panel=(c,z,points)=>face(c,z,.03,points.map(([x,y])=>[s*x,y]))
+   panel(ink,-2.324,[[.068,1.546],[.42,1.632],[.453,1.502],[.413,1.382],[.17,1.411]])
+   panel(alloy,-2.335,[[.106,1.528],[.398,1.599],[.417,1.51],[.39,1.425],[.182,1.447]])
+   for(const j of [0,1]){
+    const u=s*(.228+j*.119),y=1.494+.025*j
+    rod(rail,u,y,-2.334,u,y,-2.347,.106)
+    rod(0xfff7db,u,y,-2.347,u,y,-2.354,.076)
+   }
+   rod(0xfff9e1,s*.12,1.538,-2.346,s*.383,1.601,-2.346,.014)
+   rod(alloy,.025,1.553,-2.366,-.034,1.553+.04*s,-2.366,.015)
+   // Swept inset, with four slotted side vents.
+   plate(edge,x,.009,[[-1.908,1.524],[-.37,1.552],[-.353,1.508],[-1.876,1.453]])
+   plate(hot,x,.014,[[-1.868,1.552],[-.393,1.589],[-.399,1.573],[-1.864,1.529]])
+   plate(ink,x,.008,[[-1.851,1.29],[-1.166,1.385],[-1.209,1.259],[-1.436,1.185],[-1.561,1.303]])
+   for(let j=0;j<4;j++){
+    const z=-1.166+j*.164
+    plate(ink,x,.015,[[z,1.356],[z+.117,1.359],[z+.086,1.215],[z-.024,1.219]])
+    plate(edge,x,.021,[[z+.105,1.359],[z+.119,1.359],[z+.089,1.21],[z+.064,1.21]])
+   }
+   plate(ink,s*.553,.046,[[-2.132,.935],[-2.111,1.478],[-1.922,1.385],[-1.973,1.04]])
+   for(let i=0;i<6;i++)B(rail,x,1.059+.051*i,-2.043,.017,.017,.124,g)
+   B(ink,.238*s,1.784,-1.799,.158,.017,.422,g).rotation.set(-.125,.071*s,0)
+   for(let j=0;j<7;j++)B(rail,(.228+j*.003)*s,1.771+.006*j,-1.956+.05*j,.125,.012,.015,g)
+   B(ink,.478*s,1.36,-.324,.036,.511,.039,g).rotation.x=-.047
+   for(const z of [-1.878,-1.212,-.463])rod(alloy,x,1.458,z,x+.013*s,1.458,z,.019)
+   part(round,ink,.22*s,1.832,-.99,.246,.025,.258,g)
+  }
+  part(new T.SphereGeometry(.5,20,10),chrome,0,1.555,-2.322,.18,.128,.043,g)
+  part(new T.SphereGeometry(.5,20,10),ink,0,1.555,-2.341,.148,.101,.035,g)
+  rod(chrome,.025,1.513,-2.366,.025,1.593,-2.366,.015)
+ })
+ const double=buildPuller.inner??=finish.clone()
+ double.side=T.DoubleSide;double.onBeforeCompile=finish.onBeforeCompile;cover.material=double
+ bake(hood,'slash-cut stacks',(g,plate,rod)=>{
+  for(const s of sides){
+   const pipe=lathe([[.079,-.118],[.084,.258],[.083,.293],[.075,.293]],32)
+   const p=pipe.attributes.position
+   for(let i=0;i<p.count;i++)if(p.getY(i)>.28)p.setY(i,p.getY(i)+.53*p.getZ(i))
+   pipe.computeVertexNormals()
+   shape(g,chrome,pipe,.22*s,1.827,-.99)
+   const throat=lathe([[.075,.293],[.075,.117],[0,.117]],32)
+   const q=throat.attributes.position
+   for(let i=0;i<q.count;i++)if(q.getY(i)>.28)q.setY(i,q.getY(i)+.53*q.getZ(i))
+   shape(g,ink,throat,.22*s,1.827,-.99)
+  }
+ },metal)
+ function lettering(){
+  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=128
+  const ctx=canvas.getContext('2d')
+  ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=11;ctx.strokeStyle='#772004'
+  ctx.font='900 117px Arial, sans-serif';ctx.scale(1.51,1);ctx.strokeText('Kubota',233,104,430)
+  ctx.fillStyle='#fff7eb';ctx.fillText('Kubota',233,101,430)
+  ctx.font='italic 900 87px Arial, sans-serif'
+  ctx.strokeText('M8',584,104,147);ctx.fillText('M8',584,101,147)
+  const map=new T.CanvasTexture(canvas);map.anisotropy=8;map.colorSpace=T.SRGBColorSpace
+  return new T.MeshBasicMaterial({map,alphaTest:.38,toneMapped:false})
+ }
+ for(const s of sides){
+  const mark=new T.Mesh(buildPuller.label??=new T.PlaneGeometry(1.093,.135),buildPuller.letters??=lettering())
+  mark.position.set(s*.579,1.626,-1.111)
+  mark.rotation.set(-.093,s*half,s*.02,'YXZ')
+  hood.add(mark)
+ }
+ return root
+}
+
+</script><script>
+// Weight-transfer sled. The chain starts below the drawbar eye. The pan
+// stays on the ground even when the nose of the tractor comes up.
+function createPullSled(){
+ const goal=90,axle=5.63,hitch=new T.Vector3(),start=new T.Vector3(),last=new T.Vector3()
+ let sled,boxcar,chain,heading,metres=0,stopped=0,result=''
+ const attached=()=>!!sled?.parent
+ function build(){
+  const ink=0x191c21,iron=0x343940,rim=0xc2cdd5,red=0xe22412,gold=0xffc12b
+  sled=new T.Group();sled.name='Weight transfer sled'
+  chain=group(sled)
+  chain.add(loaderSteel('Pull sled · draw chain',(g,plate,rod)=>{
+   rod(rim,0,-.06,0,0,.19,0,.082)
+   rod(gold,0,.17,0,0,.21,0,.13)
+   const link=new T.TorusGeometry(.048,.016,6,16)
+   for(let i=0;i<13;i++){
+    const m=part(link,i%2?rim:steel,0,0,.05+i*.087,1,1.68,1,g)
+    m.rotation.set(Math.PI/2,0,i%2?Math.PI/2:0,'ZXY')
+   }
+  }))
+  sled.add(loaderSteel('Pull sled · pan and rails',(g,plate,rod)=>{
+   // The rolled leading edge of the skid sits just below the chain clevis.
+   plate(iron,0,2.55,[[1,.28],[1.26,.016],[3.34,.016],[3.34,.1],[1.3,.1],[1.07,.34]])
+   B(steel,0,.07,1.31,2.59,.085,.15,g)
+   B(ink,0,.32,1.34,1.76,.22,.21,g)
+   rod(gold,-.16,.32,1.13,.16,.32,1.13,.079)
+   for(const s of [-1,1]){
+    const x=s*.675
+    B(iron,s*.12,.32,1.24,.045,.14,.34,g)
+    plate(orange,x,.16,[[1.26,.09],[1.36,.82],[2,.82],[3.25,.09]])
+    beam(g,rim,x,.69,2.41,x,.145,3.13,.105)
+    B(iron,x,.821,4.02,.176,.229,5.78,g)
+    B(orange,x,.824,4.02,.193,.12,5.77,g)
+    B(rim,x,.951,4.02,.206,.041,5.8,g)
+    for(let i=0;i<=20;i++)B(i%5?white:gold,x*1.15,.837,1.52+i*.25,.02,i%5?.05:.116,.039,g)
+    for(const z of [1.22,6.78])B(ink,x,1.09,z,.216,.26,.1,g)
+    B(iron,s*1.034,1.046,axle,.558,.053,2.23,g)
+    for(const end of [-1,1])B(iron,s*1.034,.918,axle+end*1.23,.558,.055,.36,g).rotation.x=end*.75
+   }
+   for(const z of [2.3,3.21,4.12,5.03,5.94,6.83])B(iron,0,.81,z,1.31,.139,.135,g)
+   for(const z of [axle-.54,axle+.54])rod(iron,-1.08,.465,z,1.08,.465,z,.183)
+   B(ink,0,.637,6.95,2.54,.396,.16,g)
+   for(let i=-3;i<=3;i++){
+    B(i%2?red:white,i*.342,.502,7.034,.339,.079,.02,g)
+    if(Math.abs(i)>1)B(red,i*.343,.717,7.04,.27,.12,.031,g)
+   }
+  }))
+  for(const s of [-1,1])for(const z of [axle-.54,axle+.54]){
+   roadWheel(sled,s*1.035,.465,z,.449,.405,false,rim)
+  }
+  boxcar=group(sled);boxcar.name='Sliding weight box'
+  boxcar.add(loaderSteel('Pull sled · ballast',(g,plate,rod)=>{
+   B(ink,0,1.139,0,1.821,.124,1.73,g)
+   B(orange,0,1.45,0,1.945,.52,1.81,g)
+   B(iron,0,1.714,0,1.84,.051,1.72,g)
+   for(let i=-3;i<=3;i++)B(steel,0,1.787,.234*i,1.75,.132,.215,g)
+   for(const s of [-1,1]){
+    B(orange,.95*s,1.729,0,.094,.139,1.81,g)
+    B(ink,.43*s,1.865,0,.098,.035,1.78,g)
+    for(const end of [-1,1]){
+     rod(iron,.604*s,1.054,end*.68,.776*s,1.054,end*.68,.17)
+     B(ink,.95*s,1.482,end*.82,.107,.612,.089,g)
+     B(gold,.843*s,1.471,end*.911,.151,.368,.024,g)
+    }
+   }
+  }))
+  for(const s of [-1,1])badge(boxcar,'NEW WAY',.979*s,1.459,0,1.47).rotation.y=s*Math.PI/2
+  badge(boxcar,'NEW WAY',0,1.459,.912,1.46)
+  badge(sled,'PULL  90',0,.699,7.04,1.16)
+  sled.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true})
+ }
+ function reset(){
+  sled?.removeFromParent()
+  stopped=metres=0;result=''
+ }
+ function release(reason){
+  say((result||reason+(metres?' · '+metres.toFixed(1)+' m':''))+' · Sled off')
+  reset()
+ }
+ function toggle(){
+  if(attached())return release('Pull ended')
+  if(Math.abs(speed)>.5)return say('Stop to hook up the sled')
+  heading=player.rotation.y
+  for(const d of [0,3.8,6,8.5]){
+   const x=p.x+d*Math.sin(heading),z=p.z+d*Math.cos(heading)
+   if(Math.abs(projects.floorHeight(x,z)-p.y)>.16||d&&blocked(x,z,1.2))
+    return say('Find flat ground with 9 m clear behind you')
+  }
+  if(!sled)build()
+  start.copy(p);last.copy(p);sled.rotation.y=heading
+  S.add(sled);advance(0)
+  say('Sled on · Pull straight for 90 m · '+(useTouch?'Tap Unhitch':'T to release'))
+ }
+ function advance(dt){
+  if(!attached())return
+  if(p.distanceTo(last)>2.5)return reset()
+  body.localToWorld(hitch.set(0,.42,2.14))
+  const q=sled.position,a=sled.rotation.y
+  // Keep the axle behind the pin, allowing the drawbar to swing on turns.
+  const dx=q.x-hitch.x+axle*Math.sin(a),dz=q.z-hitch.z+axle*Math.cos(a)
+  const yaw=dt?Math.atan2(dx,dz):heading,s=Math.sin(yaw),c=Math.cos(yaw)
+  if(Math.cos(yaw-player.rotation.y)<.78||Math.cos(heading-player.rotation.y)<.7)return release('Off line')
+  const y=projects.floorHeight(hitch.x,hitch.z)
+  const rear=projects.floorHeight(hitch.x+s*axle,hitch.z+c*axle)
+  if(Math.abs(rear-y)>.24||Math.abs(p.y-y)>.16)return release('Uneven ground')
+  if(dt)rollVehicle(sled,Math.hypot(dx,dz)-axle,0,Math.atan2(Math.sin(yaw-a),Math.cos(yaw-a)))
+  q.set(hitch.x,y,hitch.z);sled.rotation.set(Math.atan2(y-rear,axle),yaw,0,'YXZ')
+  chain.position.y=hitch.y-y
+  chain.rotation.x=Math.atan2(chain.position.y-.32,1.13)
+  last.copy(p)
+  if(result)return
+  // Score from the start line, so weaving cannot earn extra distance.
+  const travel=(start.x-p.x)*Math.sin(heading)+(start.z-p.z)*Math.cos(heading)
+  if(travel<metres-.35)return release('Reversed')
+  metres=Math.min(goal,Math.max(metres,travel))
+  boxcar.position.z=5.73-3.48*metres/goal
+  stopped=metres>.5&&Math.abs(speed)<.25?stopped+dt:0
+  if(metres===goal||stopped>1){
+   result=metres===goal?'Full pull · 90 m':'Pull · '+metres.toFixed(1)+' m'
+   say(result+' · '+(useTouch?'Tap Unhitch':'T to release'))
+  }
+ }
+ function limit(){
+  if(!attached())return 1
+  // Progressive drag as the ballast rolls off the bogie onto the pan.
+  return result?0:.48-.425*(metres/goal)**1.7
+ }
+ function status(){
+  return attached()?result||metres.toFixed(1)+' m · '+Math.round(100*metres/goal)+'% load':''
+ }
+ return {toggle,reset,advance,limit,status,get attached(){return attached()}}
+}
+
+</script><script>
+// A fictional free-drive tune. Append after the jets for save compatibility.
+const pullerID=machines.push(['Super Stock',null,0,null,null,'puller'])-1
+truckSpeeds[pullerID]={forward:32,reverse:7}
+function createSuperStock(){
+ const {damp,smoothstep}=T.MathUtils
+ const pad=jetDisplay(pullerID,-1,41,-Math.PI/2)
+ const sled=createPullSled()
+ let cover=0,open=false,angle=0,smoke,emission=0,sequence=0
+ function help(){
+  if(useTouch)return 'Hood · '+(sled.attached?'Unhitch to free drive':'Sled for a pull')
+  return 'B hood · T '+(sled.attached?'unhitch':'sled')+' · X brake · C view'
+ }
+ function intro(){
+  angle=2.27
+  say('Super Stock · '+help())
+ }
+ function reset(){
+  sled.reset()
+  angle=cover=emission=0;open=false
+  if(body?.userData.hood)body.userData.hood.rotation.x=0
+  if(smoke)for(const m of smoke)m.visible=false
+ }
+ function key(code){
+  if(code!=='KeyB'&&code!=='KeyT'&&code!=='KeyU')return false
+  if(mx.motion.busy()){say('Set it down first');return true}
+  if(code==='KeyT'){
+   sled.toggle()
+   if(sled.attached){open=false;angle=0;view=0;cabView=false;driver.visible=true;resetLook()}
+   return true
+  }
+  if(Math.abs(speed)>.45){say('Stop to lift the hood');return true}
+  open=!open
+  view=0;cabView=false;driver.visible=true;resetLook()
+  say(open?'Three turbos · Drag for a closer look · Drive to close':'Hood shut · Ready to run')
+  return true
+ }
+ // Short world-space puffs from both stacks, strongest as the turbos spool.
+ function exhaust(dt,load){
+  if(!smoke){
+   if(!load)return
+   const canvas=document.createElement('canvas');canvas.width=canvas.height=64
+   const c=canvas.getContext('2d'),g=c.createRadialGradient(32,32,0,32,32,32)
+   g.addColorStop(0,'#fff');g.addColorStop(.46,'#ffffff93');g.addColorStop(1,'#ffffff00')
+   c.fillStyle=g;c.fillRect(0,0,64,64)
+   const map=new T.CanvasTexture(canvas)
+   smoke=Array.from({length:32},()=>{
+    const m=new T.Sprite(new T.SpriteMaterial({map,color:0x443f3b,transparent:true,depthWrite:false}))
+    m.visible=false;S.add(m);return m
+   })
+  }
+  for(const m of smoke)if(m.visible){
+   m.age+=dt
+   if(m.age>.72){m.visible=false;continue}
+   m.position.y+=dt*(3.7-2.9*m.age)
+   m.position.x+=dt*(.62+m.age)
+   m.material.opacity=m.density*(1-m.age/.72)**2
+   m.scale.setScalar(.23+1.65*m.age)
+  }
+  if(!load||cover>.02)return
+  emission+=dt*21
+  if(emission<1)return
+  emission%=1
+  for(const side of [-1,1]){
+   const m=smoke[sequence++%smoke.length]
+   m.age=0;m.visible=true;m.density=m.material.opacity=.28+.41*load
+   m.scale.setScalar(.2)
+   body.localToWorld(m.position.set(.22*side,2.115,-.99))
+  }
+ }
+ function update(dt){
+  if(walking||idx!==pullerID||highway.pilot){
+   if(sled.attached)reset()
+   return
+  }
+  if(mx.motion.busy()&&sled.attached)sled.reset()
+  sled.advance(dt)
+  const throttle=thumb.y>0||keys.ArrowUp||keys.KeyW
+  if(throttle||keys.KeyS||keys.ArrowDown||thumb.y<0||Math.abs(speed)>.45)open=false
+  cover=T.MathUtils.clamp(cover+(open?1.32:-2.5)*dt,0,1)
+  body.userData.hood.rotation.x=1.05*smoothstep(cover,0,1)
+  if(open||throttle||Math.abs(speed)>.35||sled.attached)angle=damp(angle,open?2.57:0,open?6:7,dt)
+  exhaust(dt,throttle&&!mx.flight.crashed?(sled.attached?1:1-.72*Math.min(1,Math.abs(speed)/23)):0)
+ }
+ function camera(){
+  const inspect=smoothstep(cover,0,.96),wide=sled.attached&&!open
+  const yaw=player.rotation.y,a=yaw+orbit+(wide?.49:angle)
+  const zoom=Math.max(1,.88/C.aspect)
+  const r=(wide?15:view===2?5.9:8.1-3.3*inspect)*zoom
+  const y=wide?6.65:view===2?2.78:3.58-1.44*inspect
+  const focus=wide?3.2:open?-1.18:-.32
+  C.position.set(p.x+r*Math.sin(a),p.y+y*zoom,p.z+r*Math.cos(a))
+  C.lookAt(p.x+Math.sin(yaw)*focus,p.y+1.18,p.z+Math.cos(yaw)*focus)
+  lens(open?44:53)
+  return true
+ }
+ return {pad,sled,help,intro,key,reset,update,camera}
 }
 
 </script><script>
@@ -60414,6 +61496,7 @@ const farmRoad=buildFarmRoad()
 const kits={car:[],bike:[],loader:['Bucket','Pallet forks','Grapple'],rtv:[],excavator:[],truck:[],tractor:['DMC disc mower','RA rotary rake','BV round baler','Bucket','Snow blade','Grapple',towWrapper,squareTool],garden:['Flower planter','Finish mower'],zero:['Mower deck'],track:['Mulcher','Bucket','Pallet forks','Bale spear','Grapple','Auger','Snow blade','Brush cutter','Trencher','Snow blower','Brush mower','Land leveler','Dozer blade','Snow pusher']}
 
 kits.wheel=kits.track
+kits.puller=[]
 kits.compact=['V-plow']
 function cyclesLoaderTools(){return kits[kind]===kits.track||kind==='loader'}
 function zeroTurn(t,i){
@@ -60476,6 +61559,7 @@ function mowerDeck(a){
  return a
 }
 function vehicle(i,vintage=false){
+ if(i===pullerID)return buildPuller()
  if(i===roadsterID)return buildJetRoadster()
  if(i===blackoutID)return buildJetMower()
  if(machines[i][5]==='bike'){
@@ -60748,6 +61832,7 @@ function choose(i){
  if(inspection)endInspection()
  duel.stop()
  if(highway.pilot)return
+ if(kind==='puller')superStock.reset()
  mx.clear();chassis.leave()
  west.stopWatching()
  releaseDigPad()
@@ -60768,7 +61853,7 @@ function choose(i){
  if(body?.linkage?.nox)projects.releaseNox(body.linkage)
  if(body?.freight)wrapper.unloadTruck()
  if(body)player.remove(body)
- idx=i;kind=machines[i][5];if(kind==='rtv'||kind==='compact'||isJet())view=0
+ idx=i;kind=machines[i][5];if(kind==='rtv'||kind==='compact'||isJet()||i===pullerID)view=0
  body=source?.body||vehicle(i,source?.g.userData.vintage)
  if(body.mxBike)body.mxBike.rider.visible=true
  fitVehicleShade(i)
@@ -60788,7 +61873,7 @@ function choose(i){
  say(body.linkage?.nox?(idx===12?'Compact · ':(body.linkage.model||'KX080-5')+' · ')+noxHeads[body.linkage.nox.index]+(useTouch?' · Tap Tools':' · Shift+T to choose'):name?m+' · '+name:m)
  showDriver();demo()
 }
-machines.forEach(([m,h],i)=>{let b=document.createElement('button');b.setAttribute?.('data-unit',i);b.textContent=h?m+'　·　'+h+' hp'+(i===1?' · Triple mower':''):i===mxFastID?m+' · Coulee MX':m;b.onclick=()=>i===mxFastID?mx.start(i):choose(i);el('list').append(b)})
+machines.forEach(([m,h],i)=>{let b=document.createElement('button');b.setAttribute?.('data-unit',i);b.textContent=h?m+'　·　'+h+' hp'+(i===1?' · Triple mower':''):i===mxFastID?m+' · Coulee MX':m;b.onclick=()=>i===pullerID?el('pullVisit').click():i===mxFastID?mx.start(i):choose(i);el('list').append(b)})
 function hitch(){
  unload()
  if(kind==='compact')return say('Fixed V-plow')
@@ -60895,7 +61980,7 @@ el('motor').onclick=()=>{if(!pivotSystem.damage())moving=!moving}
 el('pump').onclick=()=>{if(!pivotSystem.damage())water=!water}
 el('reverse').onclick=()=>dir*=-1
 let mx
-function reset(){mx?.clear();chassis.flat();verticalSpeed=0;player.position.set(0,0,60);player.rotation.y=-1.29;speed=0}
+function reset(){if(idx===pullerID)superStock.sled.reset();mx?.clear();chassis.flat();verticalSpeed=0;player.position.set(0,0,60);player.rotation.y=-1.29;speed=0}
 reset()
 // Physical keypad codes stay distinct from Digit0–Digit9 even with Num Lock off.
 const digPad={
@@ -61055,6 +62140,7 @@ onkeydown=e=>{
  if(cabView&&e.code==='Home')resetLook()
  keys[e.code]=true
  if(isJet()&&!highway.pilot&&airJets.key(e.code))return
+ if(!walking&&idx===pullerID&&!highway.pilot&&superStock.key(e.code))return
  if(!['ShiftLeft','ShiftRight'].includes(e.code))highway.air.stop()
  if(!['ShiftLeft','ShiftRight','KeyG','KeyH'].includes(e.code)&&!(e.shiftKey&&e.code==='Digit5'))west.sales.stop()
  if(e.shiftKey&&['Digit5','Digit6','Digit7'].includes(e.code))
@@ -61270,10 +62356,11 @@ function advance(dt){
  const throttle=thumb.y||(axis('KeyW','ArrowUp')-axis('KeyS','ArrowDown')),truck=truckSpeeds[idx]
  const rawSteering=-thumb.x||axis('KeyA','ArrowLeft')-axis('KeyD','ArrowRight')
  const pilot=m8Pilot.step(dt,throttle||rawSteering)
- if(mx.motion.advance(dt,rawSteering))return
+ dt=mx.motion.groundTime(dt,rawSteering)
+ if(dt<=0)return
  const stockLimit=idx===blackoutID?(throttle<0?8:24):name===tripleTool?(active?5.8:tool.userData.pass.transport?13:7):idx===euroTracked?1.56:body.linkage?.blade?.down?2.2:idx===guestTractor?12/3.6:idx===euroWheeled?8.33:idx===25&&active?5:active&&cyclesLoaderTools()?skidSpeed():truck?(throttle<0?truck.reverse:truck.forward):
   kind==='excavator'&&keys.Space?2:active&&name==='Bucket'&&selected!==11?5.4:active?10:kind==='tractor'?21:14
- const maxSpeed=throttle<0?stockLimit:mx.limit(stockLimit)
+ const maxSpeed=idx===pullerID?stockLimit*superStock.sled.limit():throttle<0?stockLimit:mx.limit(stockLimit)
  const road=roadVehicle()&&!pilot
  const drive=road?chassis.drive(dt,throttle,rawSteering,maxSpeed):idx===1&&!pilot?m8Drive(dt,throttle,rawSteering,maxSpeed):null
  if(!pilot&&!drive){speed+=(throttle*maxSpeed-speed)*dt*5;hillDrive(throttle,dt)}
@@ -61283,6 +62370,11 @@ function advance(dt){
  const turn=drive?.turn??steer*dt*(kind==='zero'?2.5:1.65)
  const oldX=p.x,oldY=p.y,oldZ=p.z,oldYaw=player.rotation.y
  let a=pilot?pilot.a:oldYaw+turn,s=Math.sin(a),c=Math.cos(a),x=pilot?.x??drive?.x??p.x-s*speed*dt,z=pilot?.z??drive?.z??p.z-c*speed*dt
+ if(mx.flight.roof){
+  mx.motion.driveRoof(dt,x,z,a,rawSteering)
+  if(Math.abs(speed)>.1)hours[idx]+=dt/3600
+  return
+ }
  const pressHit=squareContact(x,z,a)
  if(pressHit||cellar.bayBlocks(x,z,1.08)||reservoir.blocks(x,z,1.2)||pivotSystem.blocks(x,z,a)||projects.blocks(x,z)||west.blocks(x,z,!!pilot)||m8Driveway.blocks(x,z,a)||crew.pair.blocks(x,z,a)||impacts.displayBlocks(x,z,a)){
   if(pilot&&m8Pilot.running())m8Pilot.toggle(true)
@@ -61298,7 +62390,7 @@ function advance(dt){
     Math.hypot(x-angel.g.position.x,z-angel.g.position.z)<p.distanceTo(angel.g.position)){
   speed*=-.68;say('Protected by the Spirit of Christmas')
  }else if(x< -482||willow?.drive(x,z,kind==='bike'?.45:kind==='rtv'?.98:1.46,a)||outfitter.blocks(x,z,kind==='rtv'?.98:1.46)||summitCamp.blocks(x,z,kind==='rtv'?.98:1.46)||(!mx.motion.enabled()&&coulee.block(x,z,kind==='rtv'?.98:1.46,p))||mx.film.blocks(x,z,kind==='bike'?.38:1.1)||x>275||z>(x< -115?292:210)||z< -270||ridingCentre.blocks(x,z,1.3)||northRoad.expansionBlocks(x,z,1))speed=0
- else p.set(x,coulee.height(x,z),z)
+ else p.set(x,projects.floorHeight(x,z),z)
  if(mx.motion.enabled()){
   mx.motion.ground(dt,oldX,oldY,oldZ,drive,rawSteering)
   if(mx.motion.busy())return
@@ -61307,6 +62399,7 @@ function advance(dt){
  if(body.linkage?.blade)body.linkage.blade.travel=travel
  rollVehicle(body,drive&&speed!==0?drive.distance:travel,drive?drive.steer:steer*Math.sign(speed||1),player.rotation.y-oldYaw,road?drive:null)
  if(road)chassis.contact(drive,dt)
+ if(kind==='puller')body.userData.steering.rotation.z=-steer*1.5
  if(body.rearFrame){
   const rear=body.rearFrame
   rear.rotation.y=T.MathUtils.damp(rear.rotation.y,-steer*.51,7,dt)
@@ -61379,6 +62472,9 @@ function frame(){
  else if(parked?.body?.userData.openHood)updateDiesel(parked.body,dt)
  if(!soil.gust.watching()&&!summitCamp.watching())advance(dt)
  chassis.update(dt);horns.update(dt);mx.update(dt);airJets.update(dt)
+ superStock.update(dt)
+ coulee.updatePosts(dt)
+ droneHunt.updateMarker()
  summitCamp.update(dt)
  showcase.update(dt)
  reservoir.update(dt)
@@ -61537,7 +62633,7 @@ el('cam').onclick=()=>{
   eyeLevel=!walkingAtEyeLevel()
   return say(eyeLevel?'Eye level':'Follow on foot')
  }
- if((kind==='rtv'||kind==='compact'||isJet())&&(cabView||view===0)){
+ if((kind==='rtv'||kind==='compact'||isJet()||kind==='puller')&&(cabView||view===0)){
   cabView=!cabView;driver.visible=!cabView;resetLook()
   if(cabView)return say('Cab · Drag to look around · C for aerial')
  }
@@ -61548,7 +62644,7 @@ el('cam').onclick=()=>{
  }
  view=(view+1)%3;say((name===tripleTool?['Rear wings','Full pass','Front mower']:['Chase','Aerial','Close follow'])[view])}
 function shortcuts(k){
- if(k==='KeyY'){restoreYard();demoYard.reset()}
+ if(k==='KeyY'){restoreYard();hideOccupiedPads();demoYard.reset()}
  if(k==='KeyJ')el('jobs').click()
  if(k==='KeyC')el('cam').click()
  if(k==='Escape')el('board').hidden=true
@@ -61556,7 +62652,14 @@ function shortcuts(k){
  if(k==="Enter"&&el('board').hidden&&rewarded.length<jobs.length)startJob(selected)
 }
 function resetLook(){orbit=0;cabPitch=null}
-function followPitch(){return kind==='compact'?-.29:kind==='rtv'?-.231:T.MathUtils.clamp(-.42+.66*body.linkage.boom.rotation.x,-.76,-.04)}
+function followPitch(){
+ if(idx===pullerID)return -.125
+ if(idx===roadsterID)return -.115
+ if(idx===blackoutID)return -.205
+ if(kind==='compact')return -.29
+ if(kind==='rtv')return -.231
+ return T.MathUtils.clamp(-.42+.66*body.linkage.boom.rotation.x,-.76,-.04)
+}
 function adjustCabPitch(delta){
  cabPitch=T.MathUtils.clamp((cabPitch??followPitch())+delta,-1.35,1.1)
 }
@@ -61566,11 +62669,12 @@ function cameraView(s,c,dt){
  if(cabView){
   driver.visible=false
   player.updateMatrixWorld()
-  if(kind==='rtv'||kind==='compact'||isJet()){
+  if(kind==='rtv'||kind==='compact'||isJet()||kind==='puller'){
    lens(76)
    const tilt=Number(!!keys.PageUp)-Number(!!keys.PageDown)
    if(tilt)adjustCabPitch(tilt*dt*1.18)
-   if(idx===roadsterID)C.position.set(-.365,1.01,.095)
+   if(idx===pullerID)C.position.set(0,2.02,.52)
+   else if(idx===roadsterID)C.position.set(-.365,1.01,.095)
    else if(idx===blackoutID)C.position.set(0,1.59,-.08)
    else if(kind==='compact')C.position.set(0,1.884,.354)
    else C.position.set(-.329,1.604,.023)
@@ -61587,9 +62691,11 @@ function cameraView(s,c,dt){
   const l=body.linkage,pitch=cabPitch??followPitch()
   C.rotation.set(pitch+player.rotation.x*Math.cos(l.house.rotation.y),player.rotation.y+l.house.rotation.y+orbit+.21,0,'YXZ');return
  }
- const yaw=player.rotation.y+orbit,elevation=coulee.height(p.x,p.z)
+ if(idx===pullerID&&view!==1&&superStock.camera(dt))return
+ const yaw=player.rotation.y+orbit,elevation=mx.motion.enabled()?p.y:coulee.height(p.x,p.z)
  if(kind==='rtv'&&view!==1&&p.x< -150&&(elevation>0||coulee.road(p.x,p.z)<12))return hillCamera(yaw)
- if((p.x< -250&&p.x> -286&&p.z>85&&p.z<115)||(p.x< -13&&p.x> -39&&p.z>0&&p.z<28)||(p.x< -13&&p.x> -47&&p.z< -76&&p.z> -96)){
+ const aboveBuildings=isJet()&&(mx.flight.roof||mx.flight.air)
+ if(!aboveBuildings&&((p.x< -250&&p.x> -286&&p.z>85&&p.z<115)||(p.x< -13&&p.x> -39&&p.z>0&&p.z<28)||(p.x< -13&&p.x> -47&&p.z< -76&&p.z> -96))){
   let d=1
   while(d<6&&!blocked(p.x+Math.sin(yaw)*d,p.z+Math.cos(yaw)*d,.2))d+=.2
   C.position.set(p.x+Math.sin(yaw)*d,5,p.z+Math.cos(yaw)*d)
@@ -61623,13 +62729,13 @@ function cameraView(s,c,dt){
   return
  }
  if(idx===guestTractor){d*=1.45;h*=1.32}
- if(ridingCentre.indoors(p.x,p.z)){
+ if(!aboveBuildings&&ridingCentre.indoors(p.x,p.z)){
   d=Math.min(d,6);h=p.z< -210?4.6:3.4
   while(d>1&&!ridingCentre.indoors(p.x+Math.sin(yaw)*d,p.z+Math.cos(yaw)*d))d-=.25
  }
  let target=new T.Vector3(p.x+Math.sin(yaw)*d,elevation+h,p.z+Math.cos(yaw)*d)
  // Clear the roof line if the chosen view is inside a building.
- for(let [x1,x2,z1,z2,v] of walls)if(!v||v.type!=='vine'&&v.g.visible&&!impacts.broken(v))for(let j=1;j<=10;j++){
+ if(!aboveBuildings)for(let [x1,x2,z1,z2,v] of walls)if(!v||v.type!=='vine'&&v.g.visible&&!impacts.broken(v))for(let j=1;j<=10;j++){
   let u=j/10,X=p.x+(target.x-p.x)*u,Z=p.z+(target.z-p.z)*u
   if(X>x1-.4&&X<x2+.4&&Z>z1-.4&&Z<z2+.4){target.y=Math.max(target.y,Math.min(36,10/u));break}
  }
@@ -61645,8 +62751,10 @@ el('sound').onclick=()=>{
  if(master)master.gain.setTargetAtTime(sound?.68:0,audio.currentTime,.022)
  if(!sound){motor?.stopCues?.();window.speechSynthesis?.cancel()}
  el('sound').textContent=sound?'Sound on':'Muted'
+ truckRadio.update()
 }
 document.addEventListener('pointerdown',audioStart)
+document.addEventListener('touchend',audioStart,{passive:true})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)motor?.stopCues?.()})
 function updateFarm(dt){
  if(!preview)checkBarnSale(dt)
@@ -61742,7 +62850,7 @@ function save(){
  const id=farmId??(Date.now()+'-'+Math.random())
  hours.forEach((h,i)=>localStorage.setItem(hoursKey+i,h))
  localStorage.setItem(slot,JSON.stringify({layout:2,willow:willow.save(),horseback:horseRide.save(),chaos:chaos.save(),mx:mx.save(),camp:summitCamp.save(),droneHunt:droneHunt.save(),fishing:service.pond.film.save(),soil:soil.save(),pond:reservoir.save(),ranch:northRoad.save(),squares:savedSquares(),cellar:cellar.save(),saleWait,haul:haulers.save(),expandedWest:true,wrapperBays:true,front:(walking?parked?.tool:tool)?.userData?.fill||0,demoVine:idx===25&&drivenVine===demoYard.trimmer,farmId:id,station:showcase.seat(),mowed:showcase.mowed(),vineVertical,vineHeight,day,harvest,raked,bales,sold,wet,trees,planted,lawn,elapsed,selected,rewarded,fill,cash,water,moving,dir,moist,angle:pivot.rotation.y,rate:el('rate').value,idx,name,noxHead:(walking?parked.body:body)?.linkage?.nox?.index,x:walking?parked.g.position.x:p.x,z:walking?parked.g.position.z:p.z,a:walking?parked.g.rotation.y:player.rotation.y,
- m8:tripleSaved(walking?parked?.tool:tool),vintage:(walking?parked.body:body)?.userData.vintage,
+ onRoof:!!mx.flight.roof,m8:tripleSaved(walking?parked?.tool:tool),vintage:(walking?parked.body:body)?.userData.vintage,
  angelSeat:drivingAngel||walking&&parked===angel,west:west.save(),dealership:west.sales.save(),snow:winter.save(),projects:projects.save(),buildings:demolition.save(),startLine,hayPace:field.pace(),swaths:field.save(),greenSwaths:field.green.save(),wrecks:impacts.save(),pivotDamage:pivotSystem.save(),
  rows:rows.filter(r=>r.qty).map(r=>[r.x,r.z,r.qty,r.m.rotation.y]),stock:stock.map(g=>{const q=g.getWorldPosition(new T.Vector3());return [q.x,q.z,g===cargo?player.rotation.y:g.rotation.y,!!g.wrapped,g.motion.radius<1,g===body?.freight,!!g.starter]}),grass:Array.from(grass,([key,g])=>[key,g.userData.flower]),drops:drops.map(({name,obj})=>{const q=obj.getWorldPosition(new T.Vector3());return [name,q.x,q.z,obj.rotation.y,...(name===tripleTool?[tripleSaved(obj)]:[])]})}))
  farmId=id;return true
@@ -61842,10 +62950,8 @@ function loadFarm(){
  B(flowers?0x764733:0x709347,0,.027,0,1,.05,1,g)
  if(flowers){B(0x244a23,0,.36,0,.05,.72,.05,g);B(0xff5577,0,.75,0,.41,.25,.41,g)}
  }
- // Don't put the display back under a driver who saved on its pad.
- for(const v of [...jetHomes,...mxPits.extras]){
-  if(v.g.userData.unit===idx&&p.distanceTo(v.g.position)<2.6)v.g.visible=false
- }
+ if(data.onRoof)mx.motion.restoreRoof()
+ hideOccupiedPads()
  reservoir.restore(data.pond)
  loadSquares(data.squares)
  cellar.load(data.cellar)
@@ -62180,8 +63286,11 @@ const droneHunt=codyDroneHunt()
 var willow=createWillow()
 buildJetParking()
 const jetHomes=jetPads.map(({x,z,a},i)=>jetDisplay(i?blackoutID:roadsterID,x,z,a))
+const superStock=createSuperStock()
+el('pullVisit').onclick=()=>jetVisit(pullerID,superStock.pad)
 el('roadsterVisit').onclick=()=>jetVisit(roadsterID)
 el('blackoutVisit').onclick=()=>jetVisit(blackoutID)
+el('dealerBlackout').onclick=()=>jetVisit(blackoutID,jetHomes[2])
 el('mxBlackout').onclick=()=>mx.start(blackoutID)
 el('mxPitVisit').onclick=mxPits.visit
 for(const id of ['thunderVisit','badgerVisit'])el(id).onclick=()=>{
@@ -62231,10 +63340,12 @@ if(!testing&&!preset&&location.hash==='#horses'){
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  horseRide.visit()
 }
-if(!testing&&!preset&&['#roadster','#blackout','#mx-blackout'].includes(location.hash)){
+if(!testing&&!preset&&['#super-stock','#roadster','#blackout','#dealer-blackout','#mx-blackout'].includes(location.hash)){
  const ride=location.hash
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
- if(ride==='#mx-blackout')mx.start(blackoutID)
+ if(ride==='#super-stock')el('pullVisit').click()
+ else if(ride==='#mx-blackout')mx.start(blackoutID)
+ else if(ride==='#dealer-blackout')el('dealerBlackout').click()
  else jetVisit(ride==='#roadster'?roadsterID:blackoutID)
 }
 if(!testing&&!preset&&location.hash==='#pits'){
@@ -62300,6 +63411,14 @@ if(!testing&&!preset&&['#thunder','#badger'].includes(location.hash)){
 if(!testing&&!preset&&['#hunt','#drones'].includes(location.hash)){
  try{history.replaceState(null,'',location.pathname+location.search)}catch{}
  droneHunt.open()
+}
+if(!testing&&!preset&&location.hash==='#shop-hunt'){
+ try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+ if(!walking)leaveSeat()
+ if(walking&&canWalk(-25.1,-73.6,.13)){
+  p.set(-25.1,0,-73.6);player.rotation.set(0,-.055,0,'YXZ');resetLook()
+  notice=-1
+ }
 }
 // Let the first simulation tick position the train and traffic before pausing.
 if(!testing&&!preset&&location.hash==='#rabbit'){
