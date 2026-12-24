@@ -9943,8 +9943,8 @@ function footing(x,z){
  }
  return floor
 }
-function canWalk(x,z,y=walking?p.y:officeLevel(x,z)||projects.floorHeight(x,z)){
- return !blocked(x,z)&&!m8Driveway.blocks(x,z,player.rotation.y,true)&&!squareContact(x,z,player.rotation.y,true)&&pivotSystem.clearance(x,z)>=.34&&footing(x,z)<=y+.19
+function canWalk(x,z,y=walking?p.y:officeLevel(x,z)||projects.floorHeight(x,z),allowWater=false){
+ return !blocked(x,z,.34,allowWater)&&!m8Driveway.blocks(x,z,player.rotation.y,true)&&!squareContact(x,z,player.rotation.y,true)&&pivotSystem.clearance(x,z)>=.34&&footing(x,z)<=y+.19
 }
 function cabSound(){
  // No door on the open RTVs, garden equipment or MX bike.
@@ -10084,8 +10084,8 @@ function walk(dt){
   if(pondWater.at(x,z)&&!blocked(x,z,.34,true)&&p.y<projects.floorHeight(x,z)+.25){
    p.x=x;p.z=z;skydive.enterWater();return
   }
-  if(canWalk(x,p.z))p.x=x
-  if(canWalk(p.x,z))p.z=z
+  if(canWalk(x,p.z,p.y,true))p.x=x
+  if(canWalk(p.x,z,p.y,true))p.z=z
   const ramp=p.x>=stairs.start-.2&&p.x<=stairs.end+.2&&p.z>=28&&p.z<stairs.edge||p.x>=linkEnd-.2&&p.x<=linkStart+.2&&Math.abs(p.z-linkZ)<1.4
   if(steps>1||ramp){
    const tread=footing(p.x,p.z)
@@ -41048,8 +41048,8 @@ function touchControls(){
   root.classList.toggle('locked',!!locked)
   document.body.classList.toggle('touchSheet',shown)
   close.hidden=!(shown||watch)
-  el('touchFleet').hidden=highway.pilot||cellar.busy()
-  el('touchCam').hidden=cellar.busy()||highway.pilot&&!highway.air.pilot
+  el('touchFleet').hidden=skydive.active()||highway.pilot||cellar.busy()
+  el('touchCam').hidden=skydive.active()||cellar.busy()||highway.pilot&&!highway.air.pilot
   if(locked)return
   const next=skydive.active()?'skydive':cellar.driving()?'thunder':cellar.busy()?(cellar.inside()?'cellar':'armed'):highway.pilot?(highway.air.pilot?'air':'plane'):horseRide.active()?'horse':walking?'walk':kind==='excavator'?'dig':'drive'
   const blade=next==='dig'&&!duel.active()&&body?.linkage?.blade
@@ -62946,11 +62946,13 @@ function createSkydive(){
  function rig(){
   wing=new T.Group();chute=new T.Group()
   const orange=0xff6015,white=0xfff5d8,black=0x152835
+  const fabric=new Map()
   function panel(g,c,...corners){
-   const mesh=new T.BufferGeometry()
-   mesh.setAttribute('position',new T.Float32BufferAttribute(corners.flat(),3))
-   mesh.setIndex([0,1,2,0,2,3]);mesh.computeVertexNormals()
-   g.add(new T.Mesh(mesh,new T.MeshStandardMaterial({color:c,side:T.DoubleSide})))
+   if(!fabric.has(g))fabric.set(g,{positions:[],colors:[]})
+   const {positions,colors}=fabric.get(g),color=new T.Color(c)
+   for(const i of [0,1,2,0,2,3]){
+    positions.push(...corners[i]);colors.push(color.r,color.g,color.b)
+   }
   }
   for(const s of [-1,1]){
    panel(wing,orange,[s*.2,1.39,.05],[s*1,1.36,.05],[s*.31,.54,.08],[s*.16,.66,.1])
@@ -62974,6 +62976,13 @@ function createSkydive(){
   }
   for(const s of [-1,1])for(const i of [1,3,5,6])for(const j of [1,4])
    beam(chute,black,s*.34,1.48,0,...cell(s*i,j,0),.016)
+  for(const [g,{positions,colors}] of fabric){
+   const mesh=new T.BufferGeometry()
+   mesh.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+   mesh.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+   mesh.computeVertexNormals()
+   g.add(new T.Mesh(mesh,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})))
+  }
   batchDetails(chute)
  }
  function open(){
@@ -62981,7 +62990,17 @@ function createSkydive(){
   mode='Parachute';chute.visible=true
   say('Canopy open · Steer to land')
  }
- function launch(){
+ // A vehicle descending into a filled basin should not land on an invisible
+ // road at elevation zero. Transfer the chassis to the existing crane queue.
+ function plunge(dt){
+  const f=mx.flight
+  if(walking||!f.air||f.velocity.y>=0||p.y>1.1)return false
+  const w=pondWater.at(p.x,p.z)
+  if(!w||w.level-w.bed(p.x,p.z)<.65||p.y+f.velocity.y*dt>Math.max(.05,w.level+.12))return false
+  launch(true)
+  return walking
+ }
+ function launch(wet=false){
   const point=p.clone()
   yaw=player.rotation.y
   if(highway.pilot)highway.bail()
@@ -62991,22 +63010,31 @@ function createSkydive(){
    yaw=mx.flight.heading
    leaveSeat(true)
    if(!walking)return
-   if(parked){parked.g.position.copy(point);loose.push({g:parked.g,v,yaw})}
+   if(parked){parked.g.position.copy(point);loose.push({unit:parked,v,yaw})}
   }
-  if(!wing)rig()
+  if(!wet&&!wing)rig()
   keys={};thumb.x=thumb.y=0;lookHeight=orbit=speed=verticalSpeed=0;eyeLevel=false
-  showDriver();driver.visible=true;driver.add(wing);player.add(chute);chute.visible=false
+  showDriver();driver.visible=true
+  if(wet){
+   p.copy(point);player.rotation.set(0,yaw,0,'YXZ')
+   return enterWater()
+  }
+  driver.add(wing);player.add(chute);chute.visible=false
   mode='Wingsuit';sink=2;forward=14;inflate=bank=age=0
   player.rotation.set(0,yaw,0,'YXZ');p.copy(point)
+  say(useTouch?'Wingsuit · Tap Chute to slow down':'Wingsuit · Space for parachute')
   step(0)
  }
  function updateEmpty(dt){
   for(let i=loose.length-1;i>=0;i--){
-   const {g,v,yaw}=loose[i]
+   const {unit,v,yaw}=loose[i],g=unit.g
    if(g.parent!==S||!g.visible){loose.splice(i,1);continue}
    const q=g.position
    v.y-=9.81*dt;q.addScaledVector(v,dt)
    q.x=clamp(q.x,-481,274);q.z=clamp(q.z,-269,q.x< -115?291:209)
+   if(q.y<1.4&&projects.bucketDrop(unit,v.x,v.y,v.z)){
+    loose.splice(i,1);continue
+   }
    const ground=pondWater.bed(q.x,q.z,projects.floorHeight(q.x,q.z))
    if(q.y<=ground){q.y=ground;g.rotation.set(0,yaw,0,'YXZ');loose.splice(i,1)}
   }
@@ -63037,10 +63065,11 @@ function createSkydive(){
   if(!w)return false
   if(w.level-w.bed(p.x,p.z)>.1&&mode!=='Swim'){
    pondWater.splash({g:player,v:new T.Vector3(0,-Math.max(6,sink),0),info:{mass:.35},width:.6,length:1},w)
-   say('Splash! · Swim to shore or press E')
+   say(useTouch?'Splash! · Swim or tap Shore':'Splash! · Swim to shore or press E')
   }
-  clear();mode='Swim';age=0;eyeLevel=false;yaw=player.rotation.y
+  clear();verticalSpeed=speed=0;mode='Swim';age=0;eyeLevel=false;yaw=player.rotation.y
   p.y=Math.max(w.bed(p.x,p.z),w.level-1.22)
+  driver.visible=true
   return true
  }
  function swim(dt,f,turn){
@@ -63052,7 +63081,7 @@ function createSkydive(){
   const x=p.x-Math.sin(yaw)*d,z=p.z-Math.cos(yaw)*d
   if(!pondWater.at(x,z)){
    const y=projects.floorHeight(x,z)
-   if(canWalk(x,z,y)){p.set(x,y,z);clear();return}
+   if(canWalk(x,z,y,true)){p.set(x,y,z);clear();return}
   }else if(!blocked(x,z,.25,true)){p.x=x;p.z=z}
   p.y=Math.max(w.bed(p.x,p.z),w.level-1.23+.07*Math.sin(age*4))
   driver.rotation.x=wet?-.38:0
@@ -63101,7 +63130,7 @@ function createSkydive(){
     for(let j=0;j<48;j++){
      const a=angle+j*Math.PI/24,x=w.cx+(w.rx+1.6)*Math.sin(a),z=w.cz+(w.rz+1.6)*Math.cos(a)
      const y=projects.floorHeight(x,z)
-     if(canWalk(x,z,y)){p.set(x,y,z);clear();return}
+     if(canWalk(x,z,y,true)){p.set(x,y,z);clear();return}
     }
    }
   }else if(e.code==='Space'||e.code==='KeyE')open()
@@ -63116,7 +63145,7 @@ function createSkydive(){
   el('dash').textContent=swim?(deep?'Swimming':'In the basin'):mode+' · '+Math.ceil(p.y-surface(p.x,p.z))+' m'
   el('prompt').textContent='A/D steer · W/S '+(swim?'move · E shore':under?'speed / flare':'dive / glide · Space parachute')
  }
- return {active,ready,launch,clear,step,key,camera,updateEmpty,enterWater,status:()=>mode}
+ return {active,ready,plunge,launch,clear,step,key,camera,updateEmpty,enterWater,status:()=>mode}
 }
 
 </script><script>
@@ -64069,6 +64098,7 @@ function advance(dt){
  if(mx.servicing()||cellar.snapping())return
  let axis=(a,b)=>Number(!!(keys[a]||keys[b]))
  if(highway.pilot||duel.active()||inspection||west.sales.watchingTriple()||reservoir.watching()||northRoad.watching())return
+ if(skydive.plunge(dt))return
  if(walking)walk(dt)
  else{
  if(queued&&(kind==='zero'&&thumb.y||keys.KeyW||keys.ArrowUp||keys.KeyS||keys.ArrowDown)){queued=false;active=true}
