@@ -1545,8 +1545,8 @@ body:has(#prompt.huntInvite) #toast{visibility:hidden}
 <button id="railJam">Rail Jam · Jump the train <kbd>Pickup</kbd></button>
 <button id="mxStock">Super Stock · MX pits <kbd>Triple turbo</kbd></button>
 <button id="mxBlackout">Blackout · MX start <kbd>Big air</kbd></button>
-<button id="badgerVisit">SVL110-3 Badger <kbd>Armored · 30 s</kbd></button>
-<button id="thunderVisit">M7-174 Thunder <kbd>30 s demo</kbd></button>
+<button id="badgerVisit">SVL110-3 Badger <kbd>Armored · 60 s</kbd></button>
+<button id="thunderVisit">M7-174 Thunder <kbd>60 s demo</kbd></button>
 <button id="willowVisit" style="background:#bce59b">Willow Coulee · Off-grid homestead</button>
 <button id="noahVisit">Noah’s office · Tractor Run</button>
 <button id="horseVisit">Diamond City · Ride horses <kbd>★ Super Copper</kbd></button>
@@ -10052,6 +10052,19 @@ function footing(x,z){
 function canWalk(x,z,y=walking?p.y:officeLevel(x,z)||projects.floorHeight(x,z),allowWater=false){
  return !blocked(x,z,.34,allowWater)&&!m8Driveway.blocks(x,z,player.rotation.y,true)&&!squareContact(x,z,player.rotation.y,true)&&pivotSystem.clearance(x,z)>=.34&&footing(x,z)<=y+.19
 }
+function findLanding(yaw,radius=0){
+ // Find open footing alongside a roof, fence or parked machine.
+ for(let r=radius;r<=64;r+=1){
+  for(let i=0;i<=r*4;i++){
+   const a=yaw+i*2*Math.PI/(r*4+1),x=p.x-r*Math.sin(a),z=p.z-r*Math.cos(a)
+   if(highway.air.roofAt(x,z)||pondWater.at(x,z))continue
+   const y=projects.floorHeight(x,z)
+   if(!canWalk(x,z,y))continue
+   p.set(x,y,z);return true
+  }
+ }
+ return false
+}
 function cabSound(){
  // No door on the open RTVs, garden equipment or MX bike.
  if(kind==='truck'||kind==='tractor'||kind==='loader'||kind==='compact'||kind==='excavator')motor?.cue?.('cab')
@@ -10263,7 +10276,7 @@ function context(){
  const bay=cellar.chaosBay()
  if(bay){
   unitCard(null)
-  el('prompt').textContent=(useTouch?'Tap Drive':'E')+' · '+bay.model.rig.name+' · 30 s chaos · Amy snaps at zero'
+  el('prompt').textContent=(useTouch?'Tap Drive':'E')+' · '+bay.model.rig.name+' · '+armoredDemoSeconds+' s chaos · Amy snaps at zero'
   return
  }
  const v=walking&&nearestUnit()
@@ -15396,14 +15409,34 @@ function trafficSystem(){
   p.copy(plane.position);player.rotation.y=angle+Math.PI
   say('Cody Mc · Watch the drone! A / D to dodge')
  }
- // The same fall runs with or without a pilot. Only a seated pilot follows
- // the wreck and goes back to the airstrip when the countdown finishes.
+ // Keep the strike speed before the wreck slows down. A pilot who has
+ // already bailed out must never be moved by the falling plane.
  function crashPlane(reason){
   if(!pilot||downed)return
   throttle*=returning?1:nitro.factor
   returning=false;manual=true
-  downed={vy:-8*Math.sin(plane.rotation.x),bank:plane.rotation.z<0?-.53:.53,rest:0,reason}
+  downed={strike:throttle,vy:-8*Math.sin(plane.rotation.x),bank:plane.rotation.z<0?-.53:.53,rest:0,reason}
   if(reason){throttle*=.36;impacts.bang(true)}
+ }
+ function exitWreck(){
+  const q=plane.position,yaw=plane.rotation.y,side=downed.bank>0?1:-1
+  pilot=false;driver.visible=true
+  player.rotation.set(0,yaw+Math.PI,0,'YXZ')
+  eyeLevel=false;lookHeight=orbit=speed=verticalSpeed=0
+  keys={};thumb.x=thumb.y=0;nitro.release()
+  // A boost can carry the wreck past the walking boundary.
+  p.x=T.MathUtils.clamp(q.x,-481,274)
+  p.z=T.MathUtils.clamp(q.z,-269,p.x< -115?291:209)
+  p.y=projects.floorHeight(p.x,p.z)
+  if(!pondWater.at(p.x,p.z))findLanding(yaw+side*Math.PI/2,3)
+  if(downed.strike<=26&&-downed.vy<=20){
+   if(!skydive.enterWater())say('Walked away from that one! · Plane returning to the runway')
+   return
+  }
+  // Carry some forward momentum and tumble sideways, even on a vertical drop.
+  const push=Math.min(10,downed.strike*.27),s=Math.sin(yaw),c=Math.cos(yaw)
+  railSpill.start(side,false,{vx:s*push-c*side*4,vz:c*push+s*side*4,
+   vy:5+Math.min(4,Math.hypot(downed.strike,downed.vy)*.08)})
  }
  function respawnPlane(){
   if(!downed)return
@@ -15468,6 +15501,7 @@ function trafficSystem(){
     if(q.y<=floor+clearance){
      q.y=floor+clearance;downed.rest=5;throttle=0
      impacts.crash(q.x,q.z)
+     if(pilot)exitWreck()
      for(let i=0;i<8;i++)demolition.puff(q,3*Math.cos(i),3*Math.sin(i),2.6)
     }
    }
@@ -15663,7 +15697,7 @@ function trafficSystem(){
   C.lookAt(x,y,z)
   if(downed){
    el('dash').textContent='Crop duster · '+downed.reason
-   el('prompt').textContent=downed.rest?'Runway in '+Math.ceil(downed.rest)+' s · R retry':'Going down · E bail out · R retry'
+   el('prompt').textContent=skydive.ready()?'Going down · E bail out · R retry':'Going down · R retry'
    return
   }
   el('dash').textContent='Crop duster · '+Math.round(throttle*(returning?1:nitro.factor))+' m/s · '+Math.round(y-runway(x,z))+' m above ground'
@@ -40554,6 +40588,7 @@ function partsSnap(){
 </script><script>
 // The fictional M7-174 Thunder uses the normal M7's axles, steering,
 // bonnet, cab and decals. Keep its paint off every other tractor clone.
+const armoredDemoSeconds=60
 function buildThunder(tracked=false){
  const rig=tracked?buildSvlShell('SVL110-3',true):m7174(),olive=0x61703e,dark=0x2e392b,ink=0x1f2628,sand=0xb8ad7f,amber=0xff8d19
  const half=Math.PI/2,pods=[]
@@ -40723,7 +40758,7 @@ function thunderDemo(){
   B(0x233235,0,5.41,3.58,5.39,1.02,.13,gantry)
   B(0xffbd49,0,5.95,3.58,5.39,.075,.16,gantry)
   for(const side of [-1,1])B(0x424846,side*2.52,2.7,3.58,.11,5.4,.11,gantry)
-  const sign=badge(gantry,(i?'BADGER':'THUNDER')+'   /   30 s CHAOS',0,5.41,3.5,4.96)
+  const sign=badge(gantry,(i?'BADGER':'THUNDER')+'   /   '+armoredDemoSeconds+' s CHAOS',0,5.41,3.5,4.96)
   sign.rotation.y=Math.PI
   batchDetails(pad)
   return {pad,gantry,model,tracked:!!i}
@@ -40908,7 +40943,7 @@ function westCellar(){
   if(impacts.supported())return say('Lower the lifted vehicle before the demo')
   thunderRig.start(tracked,inYard)
   rounds=cooldown=flight=0
-  remaining=30;savedWater=water;savedMoving=moving
+  remaining=armoredDemoSeconds;savedWater=water;savedMoving=moving
   flash=2;ball.visible=smoke.visible=burst.visible=false
   camera()
  }
@@ -41092,7 +41127,7 @@ function westCellar(){
   if(driving()){
    hud.hidden=false
    thunderRig.camera()
-   clock.textContent='CHAOS   '+Math.ceil(remaining)+' s'
+   clock.textContent='CHAOS   '+Math.ceil(remaining-1e-8)+' s'
    el('chatter').textContent=body.name.toUpperCase()+' · '+(rounds?(rounds%2?'Left':'Right')+' pod · '+rounds:'Amy snaps at zero')
    el('prompt').textContent=useTouch?'Steer to aim · Tap Fire':'WASD drive and aim   /   Space fire   /   E or Esc end demo'
    return true
@@ -41110,7 +41145,7 @@ function westCellar(){
    viewOffset.set(.34,-.275,-.815+Math.max(0,cooldown-.69)*.59)
    gun.position.copy(viewOffset.applyQuaternion(C.quaternion)).add(C.position);gun.quaternion.copy(C.quaternion)
    gun.rotateY(.19)
-   clock.textContent=shots+' / 8    '+(remaining?'AMY   '+Math.ceil(remaining)+' s':'DEMO')
+   clock.textContent=shots+' / 8    '+(remaining?'AMY   '+Math.ceil(remaining-1e-8)+' s':'DEMO')
    el('chatter').textContent=radio[Math.floor(chatter/4.8)%radio.length]
    el('prompt').textContent=['Space fire','Drag or arrows aim',spare.g.visible?'R · Tractor':'',mechanics.hint(),'E · End'].filter(Boolean).join('    /    ')
   }else el('prompt').textContent='E · Take launcher and go outside     /     Esc · Leave'
@@ -41567,7 +41602,7 @@ function touchControls(){
   const attachment=idx===pullerID?superStock.sled.status()||'Free drive':body?.linkage?.nox?noxHeads[body.linkage.nox.index]:name||'Free drive'
   const current=kind==='excavator'&&body?.linkage?(body.linkage.nox?.index?body.linkage.nox.state:Math.ceil(body.linkage.load/body.linkage.capacity*100)+'%'):Math.round(Math.abs(speed)*3.6)+' km/h'
   const work=!walking&&tool?workStatus():''
-  const status=mode==='skydive'?'Stick to steer and change speed':noahDesk?'Play or talk to Noah':mode==='horse'?horseRide.status():nearbyHorse?'Tap Ride to saddle up':highway.pilot?el('dash').textContent:hunting?'Tap Hunt to join the boys':fitting?'Tap Change to try on clothes':walking?(near?.pad?'Tap Drive · 30 s chaos':near?'Tap Drive to board':person?'Tap Interact to talk':'Drag to look around'):
+  const status=mode==='skydive'?'Stick to steer and change speed':noahDesk?'Play or talk to Noah':mode==='horse'?horseRide.status():nearbyHorse?'Tap Ride to saddle up':highway.pilot?el('dash').textContent:hunting?'Tap Hunt to join the boys':fitting?'Tap Change to try on clothes':walking?(near?.pad?'Tap Drive · '+armoredDemoSeconds+' s chaos':near?'Tap Drive to board':person?'Tap Interact to talk':'Drag to look around'):
    name===tripleTool?m8Pilot.equipped()?m8Pilot.title():'DMC · '+(10.2-tool.userData.pass.overlap*2).toFixed(1)+' m · '+tripleStatus():current+' · '+(work||attachment)
   if(title.textContent!==heading)title.textContent=heading
   if(detail.textContent!==status)detail.textContent=status
@@ -63766,16 +63801,7 @@ function createSkydive(){
  }
  function land(){
   if(enterWater())return
-  // Find open footing alongside a roof, fence or parked machine.
-  for(let r=0;r<=64;r+=1){
-   for(let i=0;i<=r*4;i++){
-    const a=yaw+i*2*Math.PI/(r*4+1),x=p.x-r*Math.sin(a),z=p.z-r*Math.cos(a)
-    if(highway.air.roofAt(x,z)||pondWater.at(x,z))continue
-    const y=projects.floorHeight(x,z)
-    if(!canWalk(x,z,y))continue
-    p.set(x,y,z);clear();say('Touchdown · Back on foot');return
-   }
-  }
+  if(findLanding(yaw)){clear();say('Touchdown · Back on foot')}
  }
  function enterWater(){
   const w=pondWater.at(p.x,p.z)
