@@ -6607,13 +6607,14 @@ function buildImpacts(){
   section(l.scoop,0,0,-.63,0,.39,2)
   return {points}
  }
- function smashBuilding(probes){
+ function smashBuilding(probes,center=p){
   for(const site of demolition.sites){
-   if(site.down||Math.abs(site.x-p.x)>site.w/2+17||Math.abs(site.z-p.z)>site.d/2+17)continue
+   if(site.down||Math.abs(site.x-center.x)>site.w/2+17||Math.abs(site.z-center.z)>site.d/2+17)continue
    for(const v of site.walls){
     if(!v.g.visible||v.constructing||damaged.has(v))continue
     const b=v.g.userData.hitBox,q=v.g.position
     if(b&&sweepContact(probes,q,v.g.rotation.y,b[0],b[1],site.h)){
+     if(probes===airPath)probes.hit="Building"
      demolition.collide(site,q.x,q.z)
      break
     }
@@ -6633,6 +6634,7 @@ function buildImpacts(){
      const slope=site.axis?v/site.d:u/site.w
      const roofHeight=site.h+site.rise*Math.max(0,1-2*slope)
      if(Math.abs(a.y+(b.y-a.y)*t-roofHeight)<=r){
+      if(probes===airPath)probes.hit="Roof strike"
       demolition.collide(site,x,z)
       break roof
      }
@@ -6704,19 +6706,43 @@ function buildImpacts(){
    if(!b.rate||gap>advance+1.4||gap<advance*.25)b.previous.copy(b.current).addScaledVector(dir,-advance)
    b.rate=velocity
   }
-  smashBuilding(airPath)
+  airPath.hit=null
+  // Sweep the moving fuselage, wings and gear against the freight consist.
+  const rail=axis.copy(train.position);rail.z+=45.5
+  if(Math.abs(plane.position.x-rail.x)<14&&sweepContact(airPath,rail,0,1.7,51.5,4.3))airPath.hit='Train strike'
+  for(const craft of [highway.air.own.g,highway.air.demo.g]){
+   if(craft.visible&&craft.position.distanceToSquared(plane.position)<300&&sweepContact(airPath,craft.position,craft.rotation.y,3.85,2.4,2.35))airPath.hit='Midair collision'
+  }
+  if(plane.position.y>projects.floorHeight(plane.position.x,plane.position.z)+20)return airPath.hit
+  for(const {current:q,local,r} of airPath.points){
+   const {x,y,z}=q
+   const gear=local.y===-1.49
+   const floor=projects.floorHeight(x,z)
+   if(y-r<floor-(gear ? .32 : .08))airPath.hit='Terrain strike'
+   if(y-r<railJump.deck(x,z)&&railJump.on(x,z))airPath.hit='Ramp strike'
+   const roof=highway.air.roofAt(x,z)
+   if(roof&&y-r<highway.air.roofHeight(roof,x,z))airPath.hit='Building'
+   if(y-r<6&&Math.abs(x+132)<r+.12&&Math.abs(z+44)<r+.12)airPath.hit='Windsock'
+   if(y-r<eastPivot.height+pivotStay&&pivotSystem.clearance(x,z)<r)airPath.hit='Pivot strike'
+   if(y-r<southHeight+pivotStay&&projects.irrigating()&&projects.south.hit(q,r)>=0)airPath.hit='Pivot strike'
+   if(y-r<5.95&&cellar.bayBlocks(x,z,r))airPath.hit='Service yard'
+  }
+  smashBuilding(airPath,plane.position)
   strikePath(airPath,plane.position,10+advance,-1,true)
   for(const car of highway.fleet){
-   if(car.crash||!car.g.visible||car.g.position.distanceToSquared(plane.position)>400)continue
-   const contact=sweepContact(airPath,car.g.position,car.g.rotation.y,1.1,car.half,2.2)
+   if(!car.g.visible||car.g.position.distanceToSquared(plane.position)>400)continue
+   const contact=sweepContact(airPath,car.g.position,car.g.rotation.y,1.1,car.half,car.half>5?4:2.2)
    if(!contact)continue
+   airPath.hit='Highway collision'
+   if(car.crash)continue
    car.crash=wreck(car.g,true)
    launch(car.crash,contact.dx,contact.dz,Math.min(24,velocity))
    bang(true)
   }
   if(velocity>8)for(const b of airPath.points){
-   if(b.current.y<5.3&&(b.local.z===.89||b.local.z===4))west.cut(b.current,b.r)
+   if(b.current.y<5.3&&(b.local.z===.89||b.local.z===4)&&west.cut(b.current,b.r))airPath.hit='Pivot strike'
   }
+  return airPath.hit
  }
  function strikePath(probes,center,reach,id,large){
   function sweep(q,yaw,w,d,h){
@@ -6731,6 +6757,10 @@ function buildImpacts(){
   for(const v of props){
    const g=v.g,q=g.position
    if(Math.abs(q.x-center.x)>reach+v.r||Math.abs(q.z-center.z)>reach+v.r)continue
+   // Protected machines block the aircraft without disrupting their jobs.
+   if(probes===airPath&&g.visible&&g.parent===S&&g.userData.hitBox&&g.userData.unit!=null&&
+      (v.onRounds||v.inService||v.powered||v.freight||v===angel||v.station||g.userData.bryanTruck)&&
+      sweep(q,g.rotation.y,...g.userData.hitBox,3))airPath.hit='Equipment'
    if((v.arena?!g.parent?.visible:g.parent!==S)||!g.visible||g===cargo||v===angel||v===display||v.slung||v.freight||v.powered||
       v.onRounds||v.inService||v.station||v.constructing||g.userData.bryanTruck||!fixtures.has(v))continue
    const unit=g.userData.unit,machine=unit!=null,wall=v.type==='wall'||v.type==='structure'
@@ -6746,6 +6776,7 @@ function buildImpacts(){
    if(!height)continue
    const contact=sweep(q,g.rotation.y,bounds?.[0]??v.r,bounds?.[1]??v.r,height)
    if(!contact)continue
+   if(probes===airPath)airPath.hit=machine?"Equipment":wall?"Building":v.type+" strike"
    const {dx,dz,kick}=contact
    if(d){
     // Keep pushing an already dented chassis as the tracks advance.
@@ -6759,11 +6790,16 @@ function buildImpacts(){
     if(g===cargo||!g.visible||g.parent!==S)return
     const b=g.motion,r=b.square?.54:b.radius
     const contact=sweep(g.position,g.rotation.y,b.half||r,r,2*r)
+    if(contact&&probes===airPath)airPath.hit='Bale strike'
     if(contact)strikeBale(g,contact.dx,contact.dz,.025,contact.kick*.75)
    }
    for(const g of stock)bump(g)
    for(const g of playerSquares)bump(g)
-   if(id!==5)projects.bumpLoads(sweep)
+   if(id!==5)projects.bumpLoads(probes===airPath?(...args)=>{
+    const contact=sweep(...args)
+    if(contact)airPath.hit='Load strike'
+    return contact
+   }:sweep)
   }
  }
  function update(dt){
@@ -10181,7 +10217,7 @@ function walkingAtEyeLevel(){
 function walkCamera(){
  if(railSpill.active())return railSpill.camera()
  if(horseRide.active())return horseRide.camera()
- animatePerson(driver,speed?Math.sin(time*(speed>4?14:9))*.54:0)
+ strideFarmer(driver,p,time,verticalSpeed)
  crossing.hold()
  const a=player.rotation.y,s=Math.sin(a),c=Math.cos(a)
  const van=vanDoor()
@@ -10546,7 +10582,7 @@ function showDriver(){
  if(!walking&&body.linkage)body.linkage.house.add(driver)
  if(!walking&&body.rearFrame)body.rearFrame.add(driver)
  driver.position.set(x,y,z);driver.scale.setScalar(k)
- if(!walking)for(const limb of [...driver.userData.legs,...driver.userData.arms])limb.rotation.x=1.12
+ poseFarmer(driver,!walking)
 }
 function cab(mesh){
  mesh.material=new T.MeshStandardMaterial({color:0x456472,transparent:true,roughness:.15,metalness:.18,opacity:.36,depthWrite:false})
@@ -14795,21 +14831,24 @@ function flightDemo(){
  const chutes=[parachute(-1),parachute(1)]
  let approach=0,demoDown=false,otherFall=0,otherSettled=false
  const trees=[],smoke=Array.from({length:8},()=>part(globe,0x414346,0,-20,0,1,1,1))
+ let abandoned=false,respawn=0
  let pendingFix=false,settled=false,wreck=false,fall=0,smokeTime=0,vertical=0
  const fragment=group()
  for(const tip of [-1,1])B(ink,tip*.67,0,0,1.36,.05,.11,fragment)
  fragment.visible=false
- function crash(){
+ function crash(unmanned=false){
   if(wreck)return
   settled=false;wreck=true;cab=returning=false;own.g.visible=true;smokeTime=0
   approach=0;fall=Math.min(vertical,0);velocity*=.34
-  if(demoDown||q.y>projects.floorHeight(q.x,q.z)+4)chutes[0].deploy(own,0)
+  if(!unmanned&&(demoDown||q.y>projects.floorHeight(q.x,q.z)+4))chutes[0].deploy(own,0)
   for(const disk of own.rotors.slice(-2))disk.spindle.visible=false
   fragment.visible=true;fragment.position.copy(own.g.localToWorld(origin.set(2.68,1.58,2.12)))
+  if(unmanned)return
   impacts.bang(true)
   say(demoDown?'Cory C · Good thing we packed two Kubota chutes!':'Cory C · That one’s going straight to service! R to retry')
  }
- function recover(){
+ function recover(reseat=true){
+  abandoned=false;respawn=0
   if(target){
    if(filming.state().phase!=='film')filming.state().drone.visible=false
    target=null
@@ -14825,7 +14864,8 @@ function flightDemo(){
   for(const m of smoke)m.visible=false
   for(const disk of own.rotors)disk.spindle.visible=true
   q.copy(own.home);r.set(0,0,0);own.g.visible=true;velocity=vertical=power=0
-  own.spin(0,0);p.copy(q);keys={}
+  own.spin(0,0)
+  if(reseat){p.copy(q);keys={}}
  }
  function wreckFloor(g,descent=0){
   let clearance=0
@@ -15081,7 +15121,10 @@ function flightDemo(){
  function update(dt){
   if(flying||returning)fly(dt)
   if(pendingFix&&settled&&flying)repair()
-  else if(wreck&&!flying)tumble(dt)
+  else if(wreck&&!flying){
+   tumble(dt)
+   if(abandoned&&settled&&(respawn+=dt)>=5)recover(false)
+  }
   else if(!flying&&!wreck&&walking&&p.distanceTo(q)<5)el('prompt').textContent='E · Fly Kubota KX-8'
   if(demoDown){rotorAudio(0);dronePass(dt);return}
   const last=t;t+=dt
@@ -15151,7 +15194,11 @@ function flightDemo(){
   }else el('prompt').textContent='KX-8 demo · '+pilotNames[trip%4]+' · '+(t<6?'Boarding':t<39?'Test flight':'Landing')+' · WASD return'
   return true
  }
- return {nearWreck,repair,bail(){flying=cab=watching=false;returning=true;approach=0;own.seats[0].visible=false;own.g.visible=true},roofAt,roofHeight,trees,intercept,prepareDrone,chutes,get demoDown(){return demoDown},get wreck(){return wreck},own,demo,update,camera,board,control,get pilot(){return flying},get crashes(){return crashes},
+ return {nearWreck,repair,bail(){
+   if(!flying||wreck)return
+   flying=cab=watching=false;own.seats[0].visible=false
+   abandoned=true;crash(true)
+  },surface,roofAt,roofHeight,trees,intercept,prepareDrone,chutes,get demoDown(){return demoDown},get wreck(){return wreck},own,demo,update,camera,board,control,get pilot(){return flying},get crashes(){return crashes},
   stop(){watching=false},watch(){watching=true;speed=0},
   jump(){
    if(!walking)leaveSeat()
@@ -15306,7 +15353,7 @@ function trafficSystem(){
  B(steel,0,2.5,0,.09,5,.09,windsock)
  for(let i=0;i<7;i++)B(i%2?white:orange,-i*.32,4.9-i*.085,0,.33,.65-i*.065,.62-i*.065,windsock)
  caption(windsock,'AIRSTRIP  •  E to fly',5.67,5)
- let empty=false,pilot=false,manual=false,clock=0,throttle=0
+ let downed=null,pilot=false,manual=false,clock=0,throttle=0
  // Aircraft can turn over the whole map, including the western mountains
  // and the notch south of the fields. Only touchdown needs a walkable map cell.
  let returning=false
@@ -15316,6 +15363,7 @@ function trafficSystem(){
  function boardPlane(){
   if(!pilot&&air.board())return true
   if(pilot){
+   if(downed)return true
    if(plane.position.y>runway(plane.position.x,plane.position.z)+.01||throttle>1){say('Descend and stop before exiting');return true}
    pilot=false;driver.visible=true;speed=0;verticalSpeed=0
    const q=plane.position
@@ -15326,7 +15374,7 @@ function trafficSystem(){
    }
    pilot=true;driver.visible=false;say('Taxi to a clear spot to exit');return true
   }
-  if(!walking||p.distanceTo(plane.position)>5||plane.position.y>runway(plane.position.x,plane.position.z)+.01)return false
+  if(downed||!walking||p.distanceTo(plane.position)>5||plane.position.y>runway(plane.position.x,plane.position.z)+.01)return false
   returning=false;pilot=manual=true;driver.visible=false;throttle=0;verticalSpeed=0
   return true
  }
@@ -15338,18 +15386,35 @@ function trafficSystem(){
   if(!walking)return
   air.stop()
   const target=air.prepareDrone()
-  empty=returning=false;pilot=manual=true;driver.visible=false;throttle=24;speed=verticalSpeed=0;keys={}
+  // Include the coast during the unpowered approach to the drone.
+  downed=null;returning=false;pilot=manual=true;driver.visible=false;throttle=28.25;speed=verticalSpeed=0;keys={}
   const angle=Math.atan2(target.x,target.z)
   plane.rotation.set(0,angle,0,'YXZ')
   plane.position.set(target.x-76*Math.sin(angle),target.y+.3,target.z-76*Math.cos(angle))
   p.copy(plane.position);player.rotation.y=angle+Math.PI
   say('Cody Mc · Watch the drone! A / D to dodge')
  }
+ // The same fall runs with or without a pilot. Only a seated pilot follows
+ // the wreck and goes back to the airstrip when the countdown finishes.
+ function crashPlane(reason){
+  if(!pilot||downed)return
+  throttle*=returning?1:nitro.factor
+  returning=false;manual=true
+  downed={vy:-8*Math.sin(plane.rotation.x),bank:plane.rotation.z<0?-.53:.53,rest:0,reason}
+  if(reason){throttle*=.36;impacts.bang(true)}
+ }
+ function respawnPlane(){
+  if(!downed)return
+  downed=null;throttle=0
+  plane.position.set(-122,runway(-122,-44),-44);plane.rotation.set(0,0,0,'YXZ')
+  if(pilot){p.copy(plane.position);player.rotation.y=Math.PI;keys={};thumb.x=thumb.y=0}
+ }
  function fly(t,dt=0){
   let a=0
-  if(pilot){
+  if(pilot&&!downed){
    const axis=(pos,neg)=>Number(!!keys[pos])-Number(!!keys[neg])
-   throttle=T.MathUtils.clamp(throttle+dt*10*axis('KeyW','KeyS'),0,38)
+   const input=axis('KeyW','KeyS')
+   throttle=T.MathUtils.clamp(throttle+dt*(input?10*input:-2.5),0,38)
    const q=plane.position,r=plane.rotation
    const outside=!overMap(q.x,q.z)
    if(!returning&&(q.x< -500||q.x>293||q.z< -288||q.z>310||outside&&throttle<12)){
@@ -15362,30 +15427,49 @@ function trafficSystem(){
     steer=T.MathUtils.clamp(Math.atan2(Math.sin(home),Math.cos(home))*2,-1,1)
     throttle=Math.max(14,throttle)
    }
-   const climb=throttle>=12?axis('ArrowUp','ArrowDown'):-1
+   const climb=throttle>=12?axis('ArrowUp','ArrowDown'):-.5
    const pace=throttle*(returning?1:nitro.factor)
    r.y+=steer*dt*1.25
    q.x+=Math.sin(r.y)*pace*dt
    q.z+=Math.cos(r.y)*pace*dt
    const floor=runway(q.x,q.z)
    const min=overMap(q.x,q.z)?floor:floor+4
+   const descending=q.y>min+.001&&climb<0
    q.y=T.MathUtils.clamp(q.y+climb*dt*8,min,135)
    r.z=T.MathUtils.damp(r.z,q.y>floor?-steer*.5:0,5,dt)
-   r.x=T.MathUtils.damp(r.x,q.y>floor?-climb*.26:0,5,dt)
+   r.x=T.MathUtils.damp(r.x,-climb*.26*T.MathUtils.smoothstep(q.y-floor,0,4),5,dt)
+   if(q.y-floor<1.2)r.x=Math.min(r.x,.05+(q.y-floor)*.14)
    p.copy(q);player.rotation.y=r.y+Math.PI
-   if(dt>0&&throttle>2&&q.y<floor+16)impacts.plow(plane,pace,dt)
-  }else if(empty){
-   const q=plane.position,r=plane.rotation,dx=-122-q.x,dz=-44-q.z,d=Math.hypot(dx,dz)
-   throttle=Math.min(31,d/Math.max(.001,dt))
-   if(d>.01){
-    r.y=Math.atan2(dx,dz)
-    q.x+=Math.sin(r.y)*dt*throttle;q.z+=Math.cos(r.y)*dt*throttle
-    q.y=Math.max(runway(q.x,q.z)+5,T.MathUtils.damp(q.y,Math.max(24,d*.17),1,dt))
-   }else{
-    q.y=Math.max(ground,q.y-dt*7)
-    if(q.y===ground){empty=false;r.y=0}
+   if(dt>0){
+    const nearAircraft=air.demo.g.position.distanceToSquared(q)<300||air.own.g.position.distanceToSquared(q)<300
+    const contact=(q.y<floor+20||nearAircraft)&&(pace>0||descending)&&impacts.plow(plane,Math.max(.2,pace),dt)
+    if(contact)crashPlane(contact)
+    else if(descending&&q.y<=floor+.001&&pace>26)crashPlane('Hard landing')
    }
-   r.x=r.z=0
+  }else if(downed){
+   const q=plane.position,r=plane.rotation
+   if(downed.rest>0){
+    downed.rest-=dt
+    if(downed.rest<=0)respawnPlane()
+   }else{
+    // Conserve the departure heading independently of the wingsuit.
+    throttle*=Math.exp(-.34*dt)
+    q.x+=Math.sin(r.y)*throttle*dt;q.z+=Math.cos(r.y)*throttle*dt
+    q.y+=downed.vy*dt-4.905*dt*dt;downed.vy-=9.81*dt
+    r.x=T.MathUtils.damp(r.x,Math.atan2(-downed.vy,throttle+1),2,dt)
+    r.z=T.MathUtils.damp(r.z,downed.bank,1.4,dt)
+    const floor=air.surface(q.x,q.z)
+    if(q.y<floor+13)impacts.plow(plane,Math.hypot(throttle,downed.vy),dt)
+    // Support the nose, downhill wing and landing gear on impact.
+    const clearance=Math.max(4.03*Math.sin(r.x)+1.2*Math.cos(r.x),
+     (.39+7.2*Math.abs(Math.sin(r.z)))*Math.cos(r.x)+.89*Math.sin(r.x),ground)
+    if(q.y<=floor+clearance){
+     q.y=floor+clearance;downed.rest=5;throttle=0
+     impacts.crash(q.x,q.z)
+     for(let i=0;i<8;i++)demolition.puff(q,3*Math.cos(i),3*Math.sin(i),2.6)
+    }
+   }
+   if(pilot)p.copy(q)
   }else if(!manual){
    const u=(Math.max(0,t-48)*32+166)%cycle
    const back=u>=420+40*Math.PI,v=back?u-420-40*Math.PI:u,sign=back?-1:1
@@ -15394,7 +15478,7 @@ function trafficSystem(){
    plane.position.set(-162+sign*40*Math.cos(a),ground+lift*23+12*Math.sin(a),sign*(Math.min(420,v)-210+40*Math.sin(a)))
    plane.rotation.set(0,(back?Math.PI:0)-a,-.84*Math.sin(a),'YXZ')
   }
-  const running=pilot?throttle>0:empty||!manual&&t>48
+  const running=pilot?throttle>0:downed?downed.rest===0:!manual&&t>48
   if(running)propeller.rotation.z+=dt*(42+throttle*.73)
   motor?.prop?.(running,pilot,throttle,plane.position)
  }
@@ -15427,12 +15511,27 @@ function trafficSystem(){
   g.visible=false;flagged=null;choose(unit)
   return true
  }
+ // County-road pickups wait by the train gates for a moving gap. Predict
+ // arrival separately at each lane, including acceleration from a standstill.
+ function waitForGap(v,velocity,accel){
+  for(const car of fleet){
+   if(!car.g.visible||car.crash)continue
+   const d=Math.abs(car.start.x-v.x),top=17
+   const ramp=(top*top-velocity*velocity)/(2*accel)
+   const eta=d<ramp?(Math.sqrt(velocity*velocity+2*accel*d)-velocity)/accel:
+    (top-velocity)/accel+(d-ramp)/top
+   const travel=22*eta-Math.max(0,22-car.speed)**2/8
+   const dz=(v.z-car.g.position.z)*car.dir-travel
+   if(Math.abs(dz-780*Math.round(dz/780))<car.half+16)return true
+  }
+  return false
+ }
  const obstacles=[]
  function update(dt){
   if(!pilot&&!manual&&!(clock<48&&p.distanceTo(plane.position)<15))clock+=dt
   fly(clock,dt)
   if(clock>=48+cycle/32)clock=0
-  if(!pilot&&walking&&p.distanceTo(plane.position)<5)el('prompt').textContent='E · Fly crop duster'
+  if(!downed&&!pilot&&walking&&p.distanceTo(plane.position)<5)el('prompt').textContent='E · Fly crop duster'
 
   if(p.x>=-74)shoulder=-73
   if(p.x<=-109)shoulder=-113
@@ -15440,10 +15539,6 @@ function trafficSystem(){
   if(walking&&p.x>=-114&&p.x<=-72)el('prompt').textContent=flagged?
    flagged.speed<.3?'E near the stopped car to drive':'Wait on the shoulder · Car approaching':'E to flag a car · Watch both ways'
 
-  // Give the pickup a gap across all four lanes. Cars already inside
-  // the intersection continue through. The rear of each queue still
-  // uses the same spacing and braking rules as other highway traffic.
-  const crossing=bryan.crossing()||service.greg.crossing()
   obstacles.length=0
   for(const v of props)if(v.g.visible&&v.g.position.x< -75&&v.g.position.x> -108)obstacles.push(v)
   for(const car of fleet){
@@ -15456,32 +15551,50 @@ function trafficSystem(){
    car.shade.visible=near&&!car.crash
    car.shade.position.y=Math.abs(q.z-124)<7?.112:0
    if(car.crash)continue
-   const toLine=(124-q.z)*dir-half-7.5
-   let gap=crossing&&toLine>0?toLine:Infinity
+   // Keep a fixed home lane even while passing. The seven-metre lane
+   // spacing leaves room to ease around a stopped vehicle on either side.
+   const lane=car.start.x
+   let gap=Infinity,offset=0
+   function pass(pos,radius){
+    const dx=lane-pos.x
+    if(Math.abs(dx)>3.1)return
+    const clearance=Math.abs(pos.z-q.z)-half-radius
+    const bend=1-T.MathUtils.smoothstep(clearance,1,24)
+    const side=Math.sign(dx)||(lane< -91?-1:1)
+    const shift=side*3.35*bend
+    if(Math.abs(shift)>Math.abs(offset))offset=shift
+   }
    for(const other of fleet){
-    if(!other.g.visible||other===car||Math.abs(other.g.position.x-q.x)>2.5)continue
+    if(!other.g.visible||other===car)continue
+    if(other.crash||other===flagged&&other.speed<12){pass(other.g.position,other.half);continue}
+    if(other.start.x!==lane)continue
     const d=((other.g.position.z-q.z)*dir+780)%780
     gap=Math.min(gap,d-half-other.half)
    }
-   for(const v of obstacles)if(Math.abs(v.g.position.x-q.x)<2.6){
-    const d=(v.g.position.z-q.z)*dir
-    if(d>0)gap=Math.min(gap,d-half-v.r)
-   }
-   if(flagged===car)gap=Math.min(gap,(car.stop-q.z)*dir+2)
-   if(!pilot&&!air.pilot&&Math.abs(p.x-q.x)<2.18&&p.y<q.y+(half>5?4.25:2.25)){
+   for(const v of obstacles)pass(v.g.position,v.r)
+   if(!pilot&&!air.pilot&&car!==flagged&&p.y<q.y+(half>5?4.25:2.25)){
     const d=(p.z-q.z)*dir
-    const crossing=Math.abs(p.z-124)<9&&car!==flagged
-    if(d>0&&!crossing)gap=Math.min(gap,d-half-2)
-    if(crossing&&Math.abs(d)<half+1.65&&car.speed>3){
-     p.x=shoulder;speed=0
-     impacts.crash(q.x,q.z);say('Back to the shoulder · Wait for a gap')
-     continue
+    const crossing=Math.abs(p.z-124)<9
+    if(!crossing&&Math.abs(lane-p.x)<2.6){
+     if(d>0)gap=Math.min(gap,d-half-2)
+     if(walking||Math.abs(speed)<=1)pass(p,walking?.5:2.6)
     }
-    if(!walking&&Math.abs(d)<half+1.65&&Math.abs(speed)>1){
-     impacts.crashCar(car);impacts.crash(q.x,q.z);continue
+    if(Math.abs(p.x-q.x)<2.18){
+     if(crossing&&Math.abs(d)<half+1.65&&car.speed>3){
+      p.x=shoulder;speed=0
+      impacts.crash(q.x,q.z);say('Back to the shoulder · Wait for a gap')
+     }else if(!walking&&Math.abs(d)<half+1.65&&Math.abs(speed)>1){
+      impacts.crashCar(car);impacts.crash(q.x,q.z);continue
+     }
     }
    }
-   const limit=Math.min(22,Math.max(0,(gap-2)*.85))
+   // Only a deliberate E hail stops a passenger car. Other traffic
+   // rolls past it and returns to its lane after clearing the obstacle.
+   const limit=car===flagged?T.MathUtils.clamp((car.stop-q.z)*dir*.85,0,22):
+    T.MathUtils.clamp((gap-2)*.85,12,22)
+   const shift=T.MathUtils.clamp(lane+offset-q.x,-dt*6,dt*6)
+   q.x+=shift
+   g.rotation.y=(dir===1?0:Math.PI)+Math.atan2(shift*dir,Math.max(.001,dt*car.speed))
    car.speed=Math.min(limit,car.speed+dt*4)
    for(const lamp of car.brake.children)lamp.material=limit<18?lit:off
    car.travel+=dt*car.speed
@@ -15507,10 +15620,20 @@ function trafficSystem(){
   C.position.set(x-19*Math.sin(a),y+6,z-19*Math.cos(a))
   C.position.y=Math.max(C.position.y,runway(C.position.x,C.position.z)+2)
   C.lookAt(x,y,z)
+  if(downed){
+   el('dash').textContent='Crop duster · '+downed.reason
+   el('prompt').textContent=downed.rest?'Runway in '+Math.ceil(downed.rest)+' s · R retry':'Going down · E bail out · R retry'
+   return
+  }
   el('dash').textContent='Crop duster · '+Math.round(throttle*(returning?1:nitro.factor))+' m/s · '+Math.round(y-runway(x,z))+' m above ground'
-  el('prompt').textContent='W / S speed · A / D turn · ↑ / ↓ altitude above 12 m/s · I drone pass · E exit stopped'
+  el('prompt').textContent='W gas · S brake · A/D turn · ↑/↓ altitude · Land ≤26 m/s · X crash · E bail/exit · I drone'
  }
- return {bail(){if(air.pilot)return air.bail();pilot=returning=false;empty=manual=true},air,boardPlane,interceptDrone,flightCamera,get pilot(){return pilot||air.pilot},update,reset,hail,boardCar,fleet,plane,fly}
+ return {bail(){
+   if(air.pilot)return air.bail()
+   if(!pilot)return
+   crashPlane(null);pilot=false
+  },crashPlane,respawnPlane,get downed(){return downed},
+  air,boardPlane,interceptDrone,flightCamera,get pilot(){return pilot||air.pilot},update,reset,waitForGap,hail,boardCar,fleet,plane,fly}
 }
 
 </script><script>
@@ -28214,7 +28337,7 @@ function irrigationRounds(){
   const turn=q.yaw-truck.rotation.y
   const angle=Math.atan2(Math.sin(turn),Math.cos(turn))
   const rail=dx<0?v.x+68:-107-v.x
-  const blocked=rail>6&&rail<14&&Math.abs(v.z-124)<6&&trainWarning(dx>=0)
+  const blocked=rail>6&&rail<14&&Math.abs(v.z-124)<6&&(trainWarning(dx>=0)||highway.waitForGap(v,speed,6))
   const ahead=((p.x-v.x)*dx+(p.z-v.z)*dz)/(d||1)
   const passing=ahead>0&&ahead<5&&Math.abs((p.x-v.x)*dz-(p.z-v.z)*dx)<1.6*d&&Math.abs(p.y-v.y)<2.7
   speed=blocked||passing?0:Math.min(q.limit,speed+6*dt,Math.sqrt(q.exit*q.exit+12*d))
@@ -33445,7 +33568,7 @@ function bryanRoutine(){
   // Wait at the rail barrier and leave a gap for the player ahead.
   const approach=dx<0?v.x+68:-107-v.x
   const waitTrain=approach>6&&approach<14&&Math.abs(v.z-124)<6&&
-   trainWarning(dx>=0)
+   (trainWarning(dx>=0)||highway.waitForGap(v,velocity,4.2))
   const waitPlayer=ahead>0&&ahead<(walking?4.1:6.1)&&across<(walking?1.35:2.2)&&Math.abs(p.y-v.y)<2.7
   velocity=waitTrain||waitPlayer?0:Math.min(q.limit,velocity+4.2*dt,Math.sqrt(q.exit**2+9*d))
   const step=Math.min(d,velocity*dt),turn=delta*Math.min(1,dt*11)
@@ -41139,6 +41262,11 @@ function touchControls(){
   const pedals=()=>{button('Reverse','KeyS','reverse');button('Gas','KeyW','gas')}
   const attachments=()=>pair('Tools','pickTool',tool?'Unhitch':'Hitch','hitch')
   let primary='Use',action='Space',exit='Exit'
+  if(mode==='plane'&&highway.downed){
+   button('Runway','KeyR','main')
+   if(skydive.ready())button('Bail out','KeyE','exit')
+   return
+  }
   if(mode==='air'&&highway.air.wreck){
    button('Repair here','KeyB','main');button('Pad','KeyR');button('Walk','KeyE','exit')
    return
@@ -41163,7 +41291,7 @@ function touchControls(){
   }else if(mode==='air'||mode==='plane'){
    pair('Rise','ArrowUp','Lower','ArrowDown')
    if(mode==='air'){pair('Home','KeyH','Retry','KeyR');primary='Slow'}
-   else{primary='Drone';action='KeyI'}
+   else{button('Crash','KeyX');primary='Drone';action='KeyI'}
   }else if(mode==='dig'){
    const n=body?.linkage.nox
    if(bank){
@@ -41379,7 +41507,7 @@ function touchControls(){
   const hunting=mode==='walk'&&droneHunt.nearby()
   const nearbyHorse=mode==='walk'&&horseRide.nearby()
   const noahDesk=mode==='walk'&&noah.nearby()&&noah.inside()
-  const signature=[mode,highway.air.wreck,highway.air.nearWreck(),stunts.riding(),skydive.ready(),skydive.status(),horseRide.superHorse(),noahDesk,!!nearbyHorse,fitting,hunting,idx,name,mx.shown,mx.flight.crashed,airJets.holding,idx===pullerID&&superStock.sled.attached,idx===pullerID&&superStock.inspecting,!!near,!!body?.freight,!!body?.linkage?.nox?.held,body?.linkage?.nox?.index,duel.active(),carrying,!!cargo,active,tool?.userData.pass?.transport,tool?.userData.pass?.narrow,m8Pilot.equipped(),m8Pilot.running()].join('/')
+  const signature=[mode,!!highway.downed,highway.air.wreck,highway.air.nearWreck(),stunts.riding(),skydive.ready(),skydive.status(),horseRide.superHorse(),noahDesk,!!nearbyHorse,fitting,hunting,idx,name,mx.shown,mx.flight.crashed,airJets.holding,idx===pullerID&&superStock.sled.attached,idx===pullerID&&superStock.inspecting,!!near,!!body?.freight,!!body?.linkage?.nox?.held,body?.linkage?.nox?.index,duel.active(),carrying,!!cargo,active,tool?.userData.pass?.transport,tool?.userData.pass?.narrow,m8Pilot.equipped(),m8Pilot.running()].join('/')
   if(signature!==previous){
    // Keep held actions captured while a grapple is closing or a load changes.
    if(!pointers.size){previous=signature;build()}
@@ -41646,7 +41774,7 @@ function lotRabbit(){
    removeFarmer(rider)
    rider=farmers.model()
    rig.add(rider);rider.position.set(-.339,.416,-.109);rider.scale.setScalar(.731)
-   for(const limb of [...rider.userData.legs,...rider.userData.arms])limb.rotation.x=1.12
+   poseFarmer(rider,true)
    previous={player:player.visible,plow:contractor.g.visible,fov:C.fov}
    player.visible=contractor.g.visible=false
    for(const id of ['garage','board','panel','touchMenu'])el(id).hidden=true
@@ -53804,7 +53932,7 @@ function buildOutfitter(){
 </script><script>
 // Palette indices, not user-supplied colours or material ids, travel in the profile.
 const farmLooks={
- // Index zero preserves the original geometry for profiles saved before this option.
+ // Index zero preserves the original selection for profiles saved before this option.
  gender:['Farmer',['Male','Female']],
  skin:['Complexion',[0xffdab7,0xeeb18b,0xc9885a,0xa36241,0x75402d,0x4e2b23],['Peach','Rose','Honey','Ochre','Umber','Espresso']],
  style:['Hair',['Crop','Bob','Ponytail','Waves','Shaved']],
@@ -53824,153 +53952,322 @@ function cleanLook(raw){
  }
  return look
 }
-// Match the joints used by animatePerson, the cab poses and the rabbit driver.
-// Rigid details are batched per joint. No colours on the staff models are changed.
-function dressedFarmer(look){
- const g=new T.Group(),torso=group(g),head=g.head=group(torso),arms=[],legs=[]
+// Each joint owns one indexed, vertex-coloured surface. Keep outfits independent
+// of the staff palette and keep the number of draws constant across accessories.
+function farmerSculpt(){
+ const parts=new Map(),pigments=new Map()
+ function paint(c){
+  if(!pigments.has(c))pigments.set(c,new T.Color(c))
+  return pigments.get(c)
+ }
+ function add(joint,g,c,x=0,y=0,z=0,rx=0,ry=0,rz=0){
+  if(!parts.has(joint))parts.set(joint,{xyz:[],normal:[],rgb:[],idx:[]})
+  const {xyz,normal,rgb,idx}=parts.get(joint),offset=xyz.length/3
+  g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z)
+  const {position,normal:n}=g.attributes,col=paint(c)
+  xyz.push(...position.array);normal.push(...n.array)
+  for(let i=0;i<position.count;i++)rgb.push(col.r,col.g,col.b)
+  if(g.index)for(const i of g.index.array)idx.push(offset+i)
+  else for(let i=0;i<position.count;i++)idx.push(offset+i)
+ }
+ function ball(j,c,x,y,z,w,h,d,angle=0,pitch=0,yaw=0,n=12){
+  add(j,new T.SphereGeometry(1,n,Math.max(6,n*.65|0)).scale(w,h,d),c,x,y,z,pitch,yaw,angle)
+ }
+ function tile(j,c,x,y,z,w,h,d,roll=0,yaw=0){
+  add(j,new T.BoxGeometry(w,h,d),c,x,y,z,0,yaw,roll)
+ }
+ function line(j,c,r,...pts){
+  const curve=new T.CatmullRomCurve3(pts.map(v=>new T.Vector3(...v)))
+  add(j,new T.TubeGeometry(curve,(pts.length-1)*3,r,6,false),c)
+ }
+ // Sections go bottom to top: height, half-width, depth radius and fore/aft offset.
+ function form(j,c,rows,n=16,warp=null){
+  const pos=[],faces=[]
+  rows.forEach(([y,w,d,cz=0],i)=>{
+   for(let k=0;k<n;k++){
+    const a=2*Math.PI*k/n,s=Math.sin(a),b=Math.cos(a)
+    pos.push(w*s,y+(warp?warp(s,b,i):0),cz-d*b)
+    if(i){
+     const l=(i-1)*n+k,r=(i-1)*n+(k+1)%n
+     faces.push(l,l+n,r,r,l+n,r+n)
+    }
+   }
+  })
+  const last=(rows.length-1)*n
+  for(let k=1;k<n-1;k++)faces.push(0,k,k+1,last,last+k+1,last+k)
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setIndex(faces);g.computeVertexNormals();add(j,g,c)
+ }
+ function build(){
+  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.82})
+  for(const [parent,{xyz,normal,rgb,idx}] of parts){
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+   geo.setAttribute('normal',new T.Float32BufferAttribute(normal,3))
+   geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(idx)
+   const m=new T.Mesh(geo,mat);m.receiveShadow=true;parent.add(m)
+  }
+  return mat
+ }
+ return {ball,tile,line,form,build,add,shade:(c,v)=>paint(c).clone().multiplyScalar(v).getHex()}
+}
+
+function dressedFarmer(look,original=false){
+ const {ball,tile,line,form,build,add,shade}=farmerSculpt()
+ const g=new T.Group(),torso=group(g),head=g.head=group(torso),arms=[],legs=[],knees=[],elbows=[]
  const tint=k=>farmLooks[k][1][look[k]]
  const skin=tint('skin'),hair=tint('hair'),jeans=tint('jeans'),leather=tint('boot'),cloth=tint('cloth')
- const ink=0x231e24,cream=0xf9eacf,gold=0xecaf50,dark=0x352b28,denim=0x2a4258
- const {face,style,shirt,hat}=look,female=look.gender===1
- const orb=dressedFarmer.orb??=new T.SphereGeometry(1,12,9)
- const crown=dressedFarmer.crown??=new T.CylinderGeometry(.178,.219,.19,12)
- const dome=(c,x,y,z,w,h,d,parent=head)=>part(orb,c,x,y,z,w,h,d,parent)
- g.name='Custom farmer';torso.position.y=.85;head.position.y=.754
- // Keep the same standing height, seat and limb pivots for every machine.
- // Fit all four tops together with their layers, leaving headwear full size.
- if(female){
-  torso.scale.x=.86
-  head.scale.x=1/torso.scale.x
- }
- B(skin,0,.596,0,.212,.151,.205,torso)
- B(cloth,0,.307,0,.465,.552,.303,torso)
- // Pointed yoke, saddle-stitched belt and brass buckle.
- const over=shirt===2,vest=shirt===1,hood=shirt===3
- const waist=over?jeans:0x5d3423
- B(waist,0,.035,0,.48,.084,.325,torso)
- B(gold,0,.035,-.171,.109,.068,.018,torso)
- B(dark,0,.035,-.181,.071,.037,.009,torso)
- if(shirt===0){
-  for(let j=-2;j<=2;j++)B(0x482d2c,j*.091,.32,0,.025,.481,.309,torso)
-  for(let j=-2;j<=2;j++)B(0xf2c596,0,.325+j*.097,0,.472,.013,.314,torso)
-  B(cloth,0,.314,-.159,.035,.476,.009,torso)
- }
- if(over){
-  B(jeans,0,.218,0,.478,.309,.33,torso)
-  B(denim,0,.25,-.17,.212,.135,.018,torso)
-  B(gold,0,.302,-.181,.207,.01,.007,torso)
- }
- if(hood){
-  dome(cloth,0,.53,.135,.261,.143,.143,torso)
-  B(cloth,0,.18,-.166,.318,.153,.049,torso)
-  B(dark,0,.256,-.165,.299,.012,.045,torso)
- }
- for(let i=0;i<4&&!over&&!hood;i++)B(cream,0,.141+i*.104,-.172,.019,.019,.014,torso)
- for(const s of [-1,1]){
-  if(over){
-   B(jeans,s*.143,.476,0,.061,.225,.333,torso)
-   B(gold,s*.143,.366,-.177,.047,.04,.02,torso)
-  }else if(vest){
-   B(denim,s*.141,.324,0,.206,.51,.354,torso)
-   for(let i=0;i<4;i++)B(0x41586a,s*.141,.133+i*.109,-.18,.203,.018,.012,torso)
-   B(gold,s*.133,.454,-.189,.069,.033,.015,torso)
-  }
-  if(!hood)B(vest?denim:cloth,s*.084,.537,-.153,.112,.103,.048,torso).rotation.z=-s*.53
-  else B(cream,s*.05,.449,-.164,.014,.218,.018,torso).rotation.z=s*.12
-  const leg=group(g),arm=group(torso)
-  leg.position.set(s*.13,.86,0);arm.position.set(s*.317,.556,0)
-  if(female){
-   leg.position.x=s*.116
-   leg.scale.x=.93
-   arm.rotation.z=s*.046
-  }
-  legs.push(leg);arms.push(arm)
-  B(jeans,0,-.345,0,.213,.706,.251,leg)
-  B(leather,0,-.667,0,.222,.226,.276,leg)
-  B(leather,0,-.759,-.062,.24,.173,.369,leg)
-  B(ink,0,-.837,-.06,.245,.05,.377,leg)
-  B(gold,s*.113,-.612,.004,.018,.046,.056,leg)
-  B(cloth,0,-.211,0,.154,.492,.231,arm)
-  if(!shirt)for(let j=0;j<4;j++)B(cream,0,-.016-.107*j,0,.159,.012,.237,arm)
-  B(vest?denim:dark,0,-.436,0,.161,.061,.239,arm)
-  B(skin,0,-.536,-.005,.143,.154,.165,arm)
-  B(skin,-s*.055,-.526,-.086,.063,.093,.064,arm)
- }
- // A soft jaw and raised cheeks keep the face readable under a hat.
- dome(skin,0,.019,0,.202,.225,.187)
- dome(skin,0,-.067,-.027,female?.152:.17,female?.137:.149,.16)
- for(const s of [-1,1]){
-  dome(skin,.193*s,-.018,.004,.038,.057,.039)
-  if(face===1||face===2){
-   B(ink,.091*s,.01,-.176,.154,.099,.025,head).rotation.y=-s*.24
-   B(face===2?0x37576a:skin,.091*s,.011,-.19,.122,.069,.014,head).rotation.y=-s*.24
-   B(ink,.173*s,.021,-.079,.021,.024,.19,head)
-  }
+ const ink=0x171822,cream=0xffedcb,gold=0xe9a64a,dark=0x47261c,denim=0x243953,thread=0xd99c54
+ const {face,style,shirt,hat}=look,female=look.gender===1,bib=shirt===2,vest=shirt===1,hood=shirt===3
+ const trim=shade(cloth,.48),seam=shade(jeans,1.55),brow=shade(hair,.4),tan=shade(skin,.72)
+ const sides=[-1,1],eyes=group(head)
+ g.name=original?'Main farmer':'Custom farmer'
+ torso.position.y=.85;head.position.set(0,.765,-.022)
+ // A continuous chin, jaw and forehead with inset ears and curved eyebrows.
+ form(head,skin,[[-.196,.055,.069,-.056],[-.173,.106,.117,-.039],[-.115,female?.144:.162,.152,-.024],[-.055,.182,.179,-.007],[.018,.19,.181],[.102,.185,.17],[.173,.14,.137],[.209,.063,.065]],24)
+ ball(head,skin,0,-.036,-.178,.026,.045,.024)
+ ball(head,skin,0,-.057,-.19,.036,.026,.029)
+ for(const s of sides){
+  ball(head,skin,s*.185,-.027,.002,.036,.056,.035)
+  ball(head,tan,s*.199,-.029,-.016,.018,.031,.017)
+  const X=s*.077
   if(face!==2){
-   const z=face===1?-.208:-.18
-   dome(ink,s*.076,.009,z,female?.022:.019,.027,.013)
-   dome(white,s*.076-.004,.019,z-.012,.006,.007,.005)
-   if(female){
-    B(ink,s*.095,.029,z-.004,.034,.009,.009,head).rotation.z=s*.36
-    B(hair,s*.069,.075,-.168,.054,.014,.015,head).rotation.z=s*.21
-    B(hair,s*.108,.076,-.159,.035,.012,.014,head).rotation.z=-s*.29
-   }else B(hair,s*.081,.073,-.166,.084,.019,.021,head).rotation.z=s*.11
+   ball(eyes,cream,X,.001,-.167,.043,.039,.018,0,0,-s*.38)
+   ball(eyes,0x37231f,X,.002,-.182,.027,.034,.012)
+   ball(eyes,0x141822,X,.005,-.19,.019,.026,.009)
+   ball(eyes,0xffffff,X-.008,.018,-.199,.008,.009,.004)
+   line(eyes,brow,female?.006:.004,[s*.038,.013,-.188],[X,.04,-.178],[s*.121,.023,-.15])
   }
-  if(face===4)for(const [x,y,z] of [[.104,-.044,-.156],[.118,-.028,-.147],[.086,-.034,-.167]])dome(0x8e4d34,x*s,y,z,.009,.008,.008)
-  if(face===3)dome(hair,s*.109,-.11,-.071,.059,.095,.08)
-  if(female)dome(0x923e39,s*.029,-.105,-.18,.036,.011,.009).rotation.z=s*.25
-  else B(0x602c26,s*.031,-.109,-.178,.067,.012,.012,head).rotation.z=s*.22
+  line(eyes,brow,female?.009:.012,[s*.039,.065,-.18],[s*.084,.079,-.168],[s*.126,.065,-.139])
+  if(face===4)for(let i=0;i<4;i++){
+   const x=.082+i*.015
+   ball(head,shade(skin,.35),s*x,-.052+.014*(i%2),-.007-.18*Math.sqrt(1-(x/.182)**2),.006,.005,.005)
+  }
+  if(face===1||face===2){
+   const ring=new T.TorusGeometry(.059,.007,6,24).scale(1.13,.85,1)
+   addLens(ring,s)
+   line(head,ink,.007,[s*.145,.018,-.183],[s*.19,.03,-.068],[s*.19,.015,.014])
+  }
+  if(face===3){
+   ball(head,hair,s*.151,-.095,-.055,.033,.102,.06,-s*.36)
+   ball(head,hair,s*.056,-.09,-.174,.064,.024,.021,-s*.25,0,-s*.33)
+  }
  }
- if(face===1||face===2)B(ink,0,.019,-.2,.05,.018,.02,head)
- if(face===3)dome(hair,0,-.159,-.068,.142,.091,.11)
- dome(skin,0,-.047,-.189,female?.029:.036,female?.024:.033,.027)
- if(style!==4){
-  dome(hair,0,.142,.022,.216,.13,.202)
-  dome(hair,0,.038,.107,.194,.18,.109)
-  for(const s of [-1,1]){
-   dome(hair,s*.179,.083,-.005,.039,.083,.103)
-   if(style===1||style===3)dome(hair,s*.179,-.056,.046,.059,.218,.151)
-   if(style===3)for(let k=0;k<4;k++)dome(hair,s*(.19+Math.sin(k*2)*.02),-.083-.075*k,-.046,.065,.083,.087)
+ function addLens(ring,s){
+  add(head,ring,ink,s*.083,.002,-.204,0,-s*.24)
+  if(face===2){
+   ball(head,0x192e40,s*.083,.002,-.204,.067,.05,.012,0,0,-s*.24)
+   ball(head,0x66869a,s*.087,.022,-.215,.038,.006,.004,.26,0,-s*.24)
   }
-  dome(hair,.071,.145,-.107,.123,.048,.077).rotation.z=-.24
-  if(female){
-   dome(hair,-.074,.134,-.123,.112,.041,.064).rotation.z=.34
-   for(const s of [-1,1]){
-    dome(hair,s*.162,.03,-.093,.034,.103,.048).rotation.z=-s*.12
-    if(style===0)dome(hair,s*.131,-.025,.118,.078,.149,.091)
+ }
+ if(face===1||face===2)line(head,ink,.007,[-.018,.012,-.22],[0,.019,-.222],[.018,.012,-.22])
+ if(face===3)form(head,hair,[[-.239,.053,.057,-.082],[-.197,.115,.108,-.063],[-.133,.155,.145,-.032],[-.103,.162,.138,-.028]])
+ line(head,0x622f29,.008,[-.054,-.102,-.17],[-.024,-.118,-.179],[.018,-.119,-.18],[.057,-.097,-.169])
+ ball(head,cream,0,-.109,-.179,.035,.006,.004)
+ // Sculpted locks follow the temples and nape, with room above for the hat.
+ if(style!==4){
+  ball(head,hair,0,.128,.015,.198,hat===3?.115:.085,.188)
+  ball(head,hair,0,.023,.098,.183,.177,.106)
+  for(const s of sides){
+   ball(head,hair,.171*s,.076,-.015,.032,.094,.109)
+   if(style===1||style===3){
+    ball(head,hair,s*.17,-.044,.059,.059,.21,.139,s*.08)
+    for(let k=0;k<(style===3?5:2);k++){
+     const fall=style===3?.067:.113
+     ball(head,k%2?shade(hair,1.23):hair,s*(.176+.016*Math.sin(k*2)),-.054-k*fall,-.046+.022*k,.046,.101,.079,s*(k%2?.31:-.31))
+    }
    }
   }
-  if(style===1||style===3)dome(hair,0,-.102,.138,.217,style===1?.19:.306,.107)
+  if(hat===3||hat===0)for(let i=-2;i<=2;i++)ball(head,i%2?shade(hair,1.28):hair,i*.062,(hat===3?.147:.114)+.008*i,-.125+.012*i*i,.058,hat===3?.083:.057,.054,-.76)
+  if(style===1||style===3)for(let i=-3;i<=3;i++)ball(head,i%2?shade(hair,1.15):hair,i*.054,-.085,.181-.008*i*i,.055,style===3?.263:.154,.067,i*.052)
   if(style===2){
-   dome(cloth,0,.004,.225,.085,.078,.059)
-   dome(hair,0,-.147,.256,.102,.181,.087).rotation.x=-.22
+   ball(head,cloth,0,.017,.208,.076,.053,.052)
+   ball(head,hair,0,-.138,.242,.087,.17,.072,0,-.23)
+   ball(head,hair,0,-.285,.283,.059,.108,.048,0,-.36)
   }
  }
  if(hat===0){
-  part(round,0xe4b26b,0,.194,0,.732,.041,.655,head)
-  part(crown,0xd39a53,0,.284,0,1,1,1,head)
-  part(round,dark,0,.241,0,.44,.06,.44,head)
-  B(gold,0,.244,-.22,.063,.051,.012,head)
+  const curl=(s,b)=>.095*s**4-.026*b
+  form(head,0x81401e,[[.136,.203,.21],[.137,.356,.329],[.153,.37,.337],[.159,.369,.334],[.16,.207,.215]],40,curl)
+  form(head,0xd99648,[[.151,.367,.335],[.165,.369,.336],[.17,.357,.327],[.173,.21,.21]],40,curl)
+  form(head,0xcd8743,[[.129,.232,.226],[.217,.214,.213],[.31,.188,.186],[.345,.166,.158],[.348,.142,.133],[.307,.093,.097]],28,(s,b)=>.025*s*s)
+  form(head,dark,[[.171,.231,.228],[.219,.22,.217]],28,(s,b)=>.025*s*s)
+  tile(head,gold,0,.195,-.228,.052,.052,.012,.785)
+  tile(head,0x359991,0,.195,-.236,.031,.031,.01,.785)
+  for(const s of sides)for(let i=1;i<8;i++)ball(head,gold,s*.228*Math.sin(i*.4),.193+.025*Math.sin(i*.4)**2,-.225*Math.cos(i*.4),.007,.007,.007)
  }else if(hat===1){
-  dome(cloth,0,.16,0,.229,.147,.221)
-  dome(ink,0,.135,-.207,.208,.022,.165).rotation.x=-.11
-  B(cream,0,.201,-.205,.117,.068,.017,head)
-  B(cloth,0,.202,-.217,.071,.019,.008,head)
+  ball(head,cloth,0,.155,0,.218,.139,.218)
+  ball(head,trim,0,.135,-.208,.202,.019,.166,0,-.142)
+  ball(head,cloth,0,.144,-.206,.202,.018,.164,0,-.142)
+  ball(head,trim,0,.292,0,.027,.014,.026)
+  tile(head,cream,0,.205,-.209,.118,.055,.014)
+  tile(head,trim,0,.205,-.219,.072,.021,.006)
+  for(const s of sides)line(head,trim,.004,[.107*s,.139,-.19],[.085*s,.241,-.15],[0,.295,0])
  }else if(hat===2){
-  dome(cloth,0,.17,0,.224,.167,.21)
-  part(round,cloth,0,.153,0,.47,.091,.452,head)
-  B(cream,.084,.16,-.217,.062,.048,.013,head).rotation.y=-.35
-  dome(cream,0,.343,0,.066,.061,.066)
+  ball(head,cloth,0,.164,0,.22,.167,.216)
+  form(head,trim,[[.096,.22,.217],[.11,.235,.232],[.181,.23,.23],[.19,.216,.211]],28)
+  for(let i=0;i<36;i++)ball(head,cloth,.231*Math.sin(i*.175),.14,.228*Math.cos(i*.175),.009,.046,.009)
+  tile(head,cream,.077,.142,-.219,.066,.051,.012,0,-.31)
+  ball(head,cream,0,.336,0,.059,.056,.059)
  }
- for(const joint of [head,torso,...legs,...arms])batchDetails(joint)
+ const width=female?.9:1,waist=female?.182:.207,chest=.247*width
+ form(torso,skin,[[.471,.104,.101],[.641,.093,.093]])
+ form(torso,cloth,[[.012,.18,.118],[.079,waist+.009,.149],[.14,waist,.138],[.345,chest,.158],[.455,chest+.009,.152],[.508,chest-.018,.136],[.566,.115,.105]])
+ const straps=bib||original
+ // Flannel stripes wrap around the shirt so the back reads from the chase view.
+ if(!vest&&!hood){
+  for(const [h,w,d] of [[.118,waist+.008,.147],[.227,waist+.024,.151],[.338,chest+.004,.161],[.451,chest+.012,.157]]){
+   form(torso,trim,[[h-.016,w,d],[h+.016,w+.003,d+.002]])
+   form(torso,0xeaa574,[[h+.007,w+.004,d+.003],[h+.013,w+.004,d+.003]])
+  }
+  for(const s of sides)for(const a of [-.79,-.28,.28,.79]){
+   const z=s*Math.sqrt(1-a*a)
+   line(torso,trim,.016,[a*waist,.077,z*.148],[a*waist,.141,z*.138],[a*chest,.335,z*.16],[a*(chest+.005),.465,z*.151],[a*(chest-.039),.517,z*.128])
+  }
+ }
+ form(torso,jeans,[[-.063,.185,.118],[-.027,.213,.153],[.05,.216,.16],[.096,.211,.145]])
+ form(torso,dark,[[.023,.22,.163],[.086,.22,.163]])
+ tile(torso,gold,0,.054,-.167,.098,.066,.019)
+ tile(torso,0x75462c,0,.054,-.179,.07,.042,.01)
+ tile(torso,gold,0,.054,-.185,.026,.026,.007,.785)
+ if(bib){
+  tile(torso,jeans,0,.239,-.15,.312,.316,.048)
+  tile(torso,denim,0,.266,-.179,.187,.127,.017)
+  tile(torso,thread,0,.31,-.189,.183,.008,.005)
+ }
+ if(vest){
+  form(torso,denim,[[.065,.231,.167],[.298,chest+.026,.19],[.468,chest+.02,.176],[.553,.148,.129]])
+  for(let i=0;i<4;i++)form(torso,0x344d63,[[.087+i*.095,.239+i*.011,.172+i*.006],[.168+i*.095,.25+i*.009,.18+i*.005]])
+  tile(torso,0xd28439,.126,.369,-.183,.094,.049,.018,0,-.4)
+  tile(torso,ink,0,.287,-.198,.028,.422,.02)
+ }
+ if(hood){
+  ball(torso,trim,0,.491,.144,.237,.138,.127)
+  ball(torso,cloth,0,.523,.157,.235,.114,.132)
+  ball(torso,trim,0,.195,-.138,.174,.096,.045)
+  ball(torso,cloth,0,.187,-.143,.174,.095,.044)
+ }else if(!bib&&!vest){
+  tile(torso,trim,0,.29,-.158,.045,.385,.02)
+  for(let i=0;i<5;i++)ball(torso,cream,0,.128+i*.082,-.169,.01,.01,.008)
+ }
+ for(const s of sides){
+  if(straps){
+   tile(torso,jeans,s*.132,.426,-.134,.061,.20,.049,-s*.1,-s*.32)
+   tile(torso,denim,s*.126,.271,-.149,.061,.31,.048,-s*.052,-s*.32)
+   tile(torso,thread,s*.102,.33,-.18,.006,.403,.005)
+   tile(torso,gold,s*.128,.387,-.175,.067,.046,.014)
+   tile(torso,ink,s*.128,.387,-.185,.042,.024,.008)
+   // Cross-back suspenders and yoke.
+   tile(torso,denim,0,.308,.149,.065,.516,.042,s*.58)
+   tile(torso,thread,s*.019,.308,.173,.005,.51,.005,s*.58)
+   ball(torso,jeans,s*.14,.507,.003,.037,.044,.153)
+  }
+  if(!hood)tile(torso,vest?denim:cloth,s*.071,.502,-.135,.095,.125,.049,-s*.46)
+  else line(torso,cream,.007,[s*.063,.529,-.129],[s*.048,.422,-.169],[s*.06,.322,-.174])
+  tile(torso,jeans,s*.112,.049,.141,.033,.089,.023,0,s*.39)
+  // Articulated shoulders, rolled cuffs and a separate thumb.
+  const arm=group(torso),elbow=group(arm),leg=group(g),knee=group(leg)
+  arms.push(arm);legs.push(leg);knees.push(knee);elbows.push(elbow)
+  arm.position.set(s*(chest+.019),.464,0);elbow.position.y=-.265
+  leg.position.set(s*(female?.116:.123),.86,0);knee.position.y=-.395
+  form(arm,cloth,[[-.293,.075,.087],[-.256,.087,.098],[-.212,.08,.088],[-.048,.103,.112],[.023,.097,.103],[.067,.067,.078],[.082,.025,.033]])
+  form(elbow,cloth,[[-.222,.069,.071],[-.148,.079,.084],[-.084,.089,.089],[-.042,.081,.091],[.005,.084,.091],[.048,.052,.057]])
+  if(!hood)for(const [j,y,w] of [[arm,-.087,.103],[arm,-.198,.087],[elbow,-.045,.088],[elbow,-.139,.084]]){
+   form(j,trim,[[y-.017,w,w+.009],[y+.017,w,w+.009]])
+   form(j,thread,[[y+.005,w+.001,w+.01],[y+.011,w+.001,w+.01]])
+  }
+  form(elbow,trim,[[-.232,.069,.076],[-.215,.078,.083],[-.172,.081,.085]])
+  if(!hood)for(const z of [-1,1]){
+   line(arm,trim,.012,[0,-.25,z*.097],[0,-.125,z*.106],[0,.024,z*.104])
+   line(elbow,trim,.012,[0,-.17,z*.08],[0,-.09,z*.088],[0,.014,z*.091])
+  }
+  ball(elbow,skin,0,-.266,-.005,.063,.096,.074)
+  ball(elbow,skin,-s*.042,-.257,-.059,.03,.059,.034,-s*.16,.44)
+  for(let i=0;i<3;i++)ball(elbow,skin,.007,-.315,-.039+i*.038,.049,.049,.025)
+  if(s<0){
+   form(elbow,ink,[[-.227,.077,.082],[-.194,.081,.086]])
+   ball(elbow,gold,-.079,-.207,0,.015,.032,.033)
+   ball(elbow,ink,-.087,-.207,0,.011,.025,.026)
+  }
+  form(leg,jeans,[[-.426,.086,.095],[-.36,.099,.116],[-.313,.09,.111],[-.166,.104,.135],[-.075,.112,.14],[.03,.098,.121]])
+  form(knee,jeans,[[-.293,.096,.101],[-.263,.104,.113],[-.233,.092,.104],[-.075,.092,.104],[-.034,.096,.119],[.013,.093,.108],[.048,.075,.093]])
+  line(leg,seam,.005,[s*.096,-.374,0],[s*.106,-.157,0],[s*.109,-.042,0])
+  tile(leg,shade(jeans,.78),0,-.111,.121,.142,.139,.027,0,s*.19)
+  tile(leg,thread,0,-.061,.138,.139,.006,.005,0,s*.19)
+  form(knee,seam,[[-.29,.101,.115],[-.255,.106,.119]])
+  form(knee,leather,[[-.415,.102,.156,-.047],[-.349,.104,.147,-.043],[-.316,.099,.112],[-.263,.096,.102]])
+  ball(knee,leather,0,-.369,-.128,.103,.055,.129)
+  form(knee,ink,[[-.466,.098,.17,-.076],[-.45,.11,.183,-.074],[-.411,.107,.183,-.074]])
+  form(knee,0xb67a43,[[-.416,.107,.184,-.074],[-.403,.107,.18,-.074]])
+  for(let i=0;i<3;i++)tile(knee,thread,0,-.305-i*.014,-.12-i*.012,.105,.009,.018,0)
+ }
+ if(straps){
+  tile(torso,0x794425,0,.31,.18,.108,.108,.016,.785)
+  tile(torso,gold,0,.31,.192,.047,.047,.011,.785)
+ }
+ tile(torso,dark,-.202,.008,.077,.109,.146,.098,0,-.37)
+ tile(torso,leather,-.21,.035,.096,.114,.069,.09,0,-.37)
+ ball(torso,gold,-.22,.027,.139,.014,.014,.012)
  g.userData={arms,legs,torso,gender:female?1:0}
+ g.farmerRig={knees,elbows,eyes,material:build(),phase:0,weight:0}
+ poseFarmer(g,false)
  return g
+}
+
+function poseFarmer(g,seated){
+ const rig=g.farmerRig
+ if(!rig)return
+ rig.last=null;rig.weight=0;rig.eyes.scale.y=1
+ const {arms,legs,torso}=g.userData
+ torso.position.y=.85;torso.rotation.set(0,0,0);g.head.rotation.set(0,0,0)
+ legs.forEach((leg,i)=>{
+  const sign=i?1:-1
+  leg.rotation.set(seated?1.38:0,0,0)
+  arms[i].rotation.set(seated?.87:0,0,sign*(seated?.055:.105))
+  rig.knees[i].rotation.x=seated?-1.12:0
+  rig.elbows[i].rotation.x=seated?.68:.135
+ })
+}
+// Animate from actual travel. Time only drives idle sway, blinks and blends.
+function strideFarmer(g,position,now,vertical){
+ const {arms,legs,torso}=g.userData,rig=g.farmerRig
+ const dt=rig.last===null?0:Math.min(.08,Math.max(0,now-rig.last))
+ const distance=dt?Math.hypot(position.x-rig.x,position.z-rig.z):0
+ rig.x=position.x;rig.z=position.z;rig.last=now
+ const jumping=Math.abs(vertical)>.5,travel=distance<1.2&&!jumping?distance:0
+ const blend=1-Math.exp(-dt*16),fast=travel>dt*7
+ rig.weight+=((travel>.0001?1:0)-rig.weight)*blend
+ rig.phase+=travel*(fast?1.88:2.65)
+ const swing=Math.sin(rig.phase)*rig.weight
+ torso.position.y=.85+.007*Math.sin(now*2.6)+.035*swing*swing
+ torso.rotation.x=-rig.weight*(fast?.16:.055)
+ torso.rotation.y=-swing*.119
+ g.head.rotation.y=.07*swing+.066*Math.sin(now*1.3)*(1-rig.weight)
+ g.head.rotation.x=-torso.rotation.x*.65+.021*Math.sin(now*2.2)
+ rig.eyes.scale.y=1-.94*Math.max(0,1-Math.abs(now%4.6-3.8)/.085)
+ // Find the lowest heel or toe on the two rotated boots. Offset the model
+ // only, leaving the physics origin and jump trajectory at the player's feet.
+ let sole=Infinity
+ for(let i=0;i<2;i++){
+  const s=i?1:-1,drive=swing*s
+  legs[i].rotation.x=jumping?.4+s*.29:drive*(fast?.89:.63)
+  rig.knees[i].rotation.x=jumping?-.7:-Math.max(0,s*Math.cos(rig.phase))*rig.weight*(fast?1.03:.66)
+  const thigh=legs[i].rotation.x,shin=thigh+rig.knees[i].rotation.x
+  const step=.86-.395*Math.cos(thigh)-.466*Math.cos(shin)
+  sole=Math.min(sole,step+Math.min(-.094*Math.sin(shin),.246*Math.sin(shin)))
+  arms[i].rotation.x=jumping?.43-s*.29:-drive*(fast?.9:.61)-.04
+  rig.elbows[i].rotation.x=.135+rig.weight*(fast?.78:.25)
+ }
+ g.position.y=jumping?.008:.008-sole
 }
 function removeFarmer(g){
  if(!g)return
  g.removeFromParent()
- // Only the per-joint batches belong to the avatar. Primitives and palette are shared.
- g.traverse(m=>{if(m.isInstancedMesh){m.dispose();m.material.dispose()}})
+ if(g.farmerRig){
+  g.traverse(m=>{if(m.isMesh&&m.material===g.farmerRig.material)m.geometry.dispose()})
+  g.farmerRig.material.dispose()
+ }
 }
 
 </script><script>
@@ -54005,7 +54302,7 @@ function createFarmers(){
  let current={id:home,name:'Main farmer',look:null}
  if(!testing&&!preset)try{current=read(localStorage.getItem(activeKey))||read(home)}catch{}
  const key=(k,id=current.id)=>id===home?k:'hayDays.'+id+'.'+k
- const model=()=>current.look?dressedFarmer(current.look):person(undefined,true)
+ const model=()=>dressedFarmer(current.look||cleanLook({skin:1}),!current.look)
  const dialog=el('farmWardrobe'),open=()=>!!dialog.open
  let draft,creating=false,page=0,previewModel,studio,scene,cam,angle=-.27
  const error=msg=>{el('playerError').textContent=msg}
@@ -63284,7 +63581,7 @@ function createSuperStock(){
 }
 
 </script><script>
-// A single flight controller for the walking avatar. Aircraft fly home without
+// A single flight controller for the walking avatar. Abandoned aircraft fall without
 // owning the player's transform. Bailed-out ground vehicles keep their inertia.
 function createSkydive(){
  const {clamp,damp}=T.MathUtils,loose=[]
@@ -63299,7 +63596,7 @@ function createSkydive(){
   return roof?highway.air.roofHeight(roof,x,z):floor(x,z)
  }
  function ready(){
-  if(mode||!(highway.pilot&&!(highway.air.pilot&&highway.air.wreck)||!walking&&!mx.flight.roof&&(mx.flight.air||mx.flight.crashed&&!mx.flight.settled)||horseRide.active()))return false
+  if(mode||!(highway.pilot&&!(highway.downed?.rest&&!highway.air.pilot)&&!(highway.air.pilot&&highway.air.wreck)||!walking&&!mx.flight.roof&&(mx.flight.air||mx.flight.crashed&&!mx.flight.settled)||horseRide.active()))return false
   return p.y-surface(p.x,p.z)>4
  }
  function rig(){
@@ -64545,6 +64842,8 @@ onkeydown=e=>{
  if(highway.pilot){
   if(highway.air.pilot){e.preventDefault?.();keys[e.code]=true;highway.air.control(e.code);return}
   if(e.code.startsWith('Arrow'))e.preventDefault()
+  if(e.code==='KeyX')return highway.crashPlane('Engine out')
+  if(highway.downed){if(e.code==='KeyR')highway.respawnPlane();return}
   if(e.code==='KeyI')return highway.interceptDrone()
   if(e.code==='KeyE'||e.code==='KeyF')highway.boardPlane()
   else keys[e.code]=true
@@ -64599,12 +64898,12 @@ onkeydown=e=>{
  }
  if(e.code==='Digit9'&&e.shiftKey&&!walking){
   west.stopWatching();speed=0;player.rotation.y=0
-  p.set(idx===25?-219.35:-222,0,93)
+  p.set(idx===25?-231.35:-222,0,93)
   return say('Mountainy · Space powers cutters · W to drive forward')
  }
  if(e.code==='Digit9'){
   if(west.canWatch()&&!walking){west.watch();return}
-  choose(0);mount(null);p.set(-222,0,93);player.rotation.y=0
+  choose(0);mount(null);p.set(-210,0,93);player.rotation.y=0
   el('board').hidden=el('panel').hidden=true
   return say(west.save().rebuild?'West Farm · Check the new build northeast of the barn':'West Farm · Drive straight ahead into the old Mountainy tower')
  }
