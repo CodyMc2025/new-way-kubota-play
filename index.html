@@ -6714,6 +6714,8 @@ function buildImpacts(){
    if(craft.visible&&craft.position.distanceToSquared(plane.position)<300&&sweepContact(airPath,craft.position,craft.rotation.y,3.85,2.4,2.35))airPath.hit='Midair collision'
   }
   if(plane.position.y>projects.floorHeight(plane.position.x,plane.position.z)+20)return airPath.hit
+  // Light field robots break away without bringing down the aircraft.
+  robotLab.fieldCrew.planeHit(plane,velocity,(...args)=>sweepContact(airPath,...args))
   for(const {current:q,local,r} of airPath.points){
    const {x,y,z}=q
    const gear=local.y===-1.49
@@ -15526,6 +15528,40 @@ function trafficSystem(){
   }
   return false
  }
+ // One car plays tag. It remembers its own traffic direction for the merge.
+ let chaser=null
+ const tag=caption(S,'Run to the shoulder!',3.7,3,'#b93814')
+ tag.visible=false
+ function pickChaser(){
+  if(!walking||flagged||pilot||air.pilot||horseRide.active()||p.x<=-108||p.x>=-75||Math.abs(p.z)>390)return null
+  if(chaser?.g.visible&&!chaser.crash)return chaser
+  if(p.y>2)return null
+  let best=null,nearest=32
+  for(const car of fleet){
+   if(car.crash||!car.g.visible||car.speed<3)continue
+   const q=car.g.position,ahead=(p.z-q.z)*car.dir
+   if(ahead<=0||Math.abs(q.x-p.x)>1.85||ahead-car.half>=nearest)continue
+   best=car;nearest=ahead-car.half
+  }
+  return best
+ }
+ function pursue(car,dt){
+  const {g,half}=car,q=g.position
+  const dx=p.x-q.x,dz=p.z-q.z,d=Math.hypot(dx,dz)
+  const turn=Math.atan2(dx,dz)-g.rotation.y
+  g.rotation.y+=T.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-dt*3.4,dt*3.4)
+  const x=Math.sin(g.rotation.y),z=Math.cos(g.rotation.y)
+  // Give a running player time to dodge, even if they cut across the median.
+  car.speed=T.MathUtils.clamp(8+(d-half)*.28,8,16)
+  for(const lamp of car.brake.children)lamp.material=lit
+  if(Math.abs(dx*z-dz*x)<1.8&&Math.abs(dx*x+dz*z)<half+.8&&p.y<(half>5?4:2)){
+   p.x=p.x< -91.5?-113:-73;speed=0;chaser=null
+   impacts.crash(q.x,q.z);say('Tag! Back to the shoulder')
+  }
+  q.x=T.MathUtils.clamp(q.x+x*dt*car.speed,-106.5,-76.5)
+  q.z+=z*dt*car.speed
+  rollVehicle(g,car.travel+dt*car.speed);car.travel=0
+ }
  const obstacles=[]
  function update(dt){
   if(!pilot&&!manual&&!(clock<48&&p.distanceTo(plane.position)<15))clock+=dt
@@ -15539,6 +15575,7 @@ function trafficSystem(){
   if(walking&&p.x>=-114&&p.x<=-72)el('prompt').textContent=flagged?
    flagged.speed<.3?'E near the stopped car to drive':'Wait on the shoulder · Car approaching':'E to flag a car · Watch both ways'
 
+  chaser=pickChaser()
   obstacles.length=0
   for(const v of props)if(v.g.visible&&v.g.position.x< -75&&v.g.position.x> -108)obstacles.push(v)
   for(const car of fleet){
@@ -15551,6 +15588,7 @@ function trafficSystem(){
    car.shade.visible=near&&!car.crash
    car.shade.position.y=Math.abs(q.z-124)<7?.112:0
    if(car.crash)continue
+   if(car===chaser){pursue(car,dt);continue}
    // Keep a fixed home lane even while passing. The seven-metre lane
    // spacing leaves room to ease around a stopped vehicle on either side.
    const lane=car.start.x
@@ -15566,7 +15604,7 @@ function trafficSystem(){
    }
    for(const other of fleet){
     if(!other.g.visible||other===car)continue
-    if(other.crash||other===flagged&&other.speed<12){pass(other.g.position,other.half);continue}
+    if(other.crash||other===chaser||other===flagged&&other.speed<12){pass(other.g.position,other.half);continue}
     if(other.start.x!==lane)continue
     const d=((other.g.position.z-q.z)*dir+780)%780
     gap=Math.min(gap,d-half-other.half)
@@ -15580,7 +15618,7 @@ function trafficSystem(){
      if(walking||Math.abs(speed)<=1)pass(p,walking?.5:2.6)
     }
     if(Math.abs(p.x-q.x)<2.18){
-     if(crossing&&Math.abs(d)<half+1.65&&car.speed>3){
+     if(!chaser&&crossing&&Math.abs(d)<half+1.65&&car.speed>3){
       p.x=shoulder;speed=0
       impacts.crash(q.x,q.z);say('Back to the shoulder · Wait for a gap')
      }else if(!walking&&Math.abs(d)<half+1.65&&Math.abs(speed)>1){
@@ -15602,10 +15640,13 @@ function trafficSystem(){
    q.z+=dir*dt*car.speed
    if(dir*q.z>390)q.z-=dir*780
   }
+  tag.visible=!!chaser
+  if(chaser)tag.position.copy(chaser.g.position).y=chaser.half>5?5:3
   pickupMarker.visible=!!flagged
   if(flagged)pickupMarker.position.copy(flagged.g.position).y=2.75
  }
  function reset(){
+  chaser=null;tag.visible=false
   flagged=null;pickupMarker.visible=false
   for(const car of fleet){
    car.g.visible=car.shade.visible=car.wheels.visible=true
@@ -15633,7 +15674,7 @@ function trafficSystem(){
    if(!pilot)return
    crashPlane(null);pilot=false
   },crashPlane,respawnPlane,get downed(){return downed},
-  air,boardPlane,interceptDrone,flightCamera,get pilot(){return pilot||air.pilot},update,reset,waitForGap,hail,boardCar,fleet,plane,fly}
+  air,get chaser(){return chaser},boardPlane,interceptDrone,flightCamera,get pilot(){return pilot||air.pilot},update,reset,waitForGap,hail,boardCar,fleet,plane,fly}
 }
 
 </script><script>
@@ -56748,7 +56789,7 @@ function labChassis(){
    }
   }
  }
- return {points,stand,hit,tick,get damage(){return damage}}
+ return {points,radius,stand,hit,tick,get damage(){return damage}}
 }
 
 // Predict the path, then commit to one escape. A late steering correction
@@ -57106,28 +57147,47 @@ function robotFieldCrew(version,score,credit){
   shell.pose(f.points,record.version,f.blast)
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
   camera.position.copy(f.eye);camera.lookAt(f.aim)
-  const hidden=[player,record.b.frame,record.b.cam.drone.root],visible=hidden.map(m=>m.visible)
+  const hidden=[player,record.b.frame,record.b.cam.drone.root]
+  if(record.unit===highway.plane)hidden.push(record.unit)
+  const visible=hidden.map(m=>m.visible)
   hidden.forEach(m=>m.visible=false)
   try{R.render(S,camera)}finally{hidden.forEach((m,i)=>m.visible=visible[i])}
  }
  find('Clip').onclick=startReplay
- function pose(b){
+ function pose(b,unit){
   const {frame,cam,body:dummy}=b
-  const rotation=player.quaternion.clone()
+  const plane=unit===highway.plane
+  const rotation=(plane?unit:player).quaternion.clone()
   rotation.premultiply(frame.quaternion.clone().invert())
-  return {pos:frame.worldToLocal(p.clone()),rotation,points:dummy.points.map(v=>v.clone()),
+  return {pos:frame.worldToLocal((plane?unit.position:p).clone()),rotation,points:dummy.points.map(v=>v.clone()),
     eye:cam.eye.clone(),aim:cam.at.clone(),blast:b.blast&&{...b.blast}}
  }
- function strike(b,velocity,side,height,air,dive){
+ function planeHit(plane,velocity,sweep){
+  if(preview||velocity<=2)return
+  for(const b of bots){
+   if(!b.shell||b.blast||b.blocked||b.frame.position.distanceToSquared(plane.position)>18*18)continue
+   // Test the animated joints, so ducks and sidesteps can clear a wing.
+   for(const [i,point] of b.body.points.entries()){
+    const r=b.body.radius[i]
+    b.frame.localToWorld(world.copy(point))
+    world.y-=r
+    if(!sweep(world,b.frame.rotation.y,r,r,2*r))continue
+    const side=T.MathUtils.clamp(plane.worldToLocal(world).x/7.6,-1,1)
+    strike(b,velocity,side,point.y,true,Math.max(0,velocity*Math.sin(plane.rotation.x)),plane)
+    break
+   }
+  }
+ }
+ function strike(b,velocity,side,height,air,dive,unit=body){
   const force=velocity*(1-.27*Math.abs(side)),damage=b.body.hit(force,side,0,height,dive)
   const result=score(velocity,force,damage)
   if(air){result.pay+=150;result.air=true}
   b.blast={detached:!!(damage&1),speed:velocity,age:0,x:b.x,z:0}
-  const copy=body.clone()
+  const copy=unit.clone()
   copy.visible=true
-  const frames=buffer.filter(f=>f.b===b&&f.unit===body).map(f=>f.pose)
-  frames.push(pose(b))
-  pending.push({...result,frames,b,copy,angle:b.frame.rotation.y,unit:body,start:clock})
+  const frames=buffer.filter(f=>f.b===b&&f.unit===unit).map(f=>f.pose)
+  frames.push(pose(b,unit))
+  pending.push({...result,frames,b,copy,angle:b.frame.rotation.y,unit,start:clock})
   b.destroyed=result.destroyed
   motor?.effect?.('crash',.24)
   say((air?'Air hit! +$150 bonus':result.destroyed?'Robot wrecked':'Robot knocked down')+' · Cody’s drone is uploading the clip')
@@ -57169,6 +57229,7 @@ function robotFieldCrew(version,score,credit){
   }
   const distance=Math.hypot(p.x-last.x,p.z-last.z)
   const dy=last.y-p.y,velocity=Math.hypot(distance,dy)/dt
+  const filming=highway.pilot&&!highway.air.pilot?highway.plane:walking?null:body
   const driving=!walking&&!highway.pilot&&lastUnit===body&&velocity<120&&velocity>2
   const yaw=driving&&distance>.01?Math.atan2(last.x-p.x,last.z-p.z):player.rotation.y
   const [width,length]=body?.userData.hitBox|| (kind==='tractor'?[1.43,2.47]:kind==='truck'?[1.1,2.9]:[1,1.65])
@@ -57225,19 +57286,19 @@ function robotFieldCrew(version,score,credit){
    drone.root.position.copy(cam.eye);drone.root.lookAt(cam.at)
    drone.root.tag.quaternion.copy(drone.root.quaternion).invert().multiply(C.quaternion)
    drone.spin(clock)
-   if(sampled&&!live&&b.dist<40&&!walking){
-    buffer.push({b,unit:body,pose:pose(b)});if(buffer.length>22)buffer.shift()
+   if(sampled&&!live&&b.dist<40&&filming){
+    buffer.push({b,unit:filming,pose:pose(b,filming)});if(buffer.length>22)buffer.shift()
    }
   }
   for(const job of pending){
-   if(sampled&&body===job.unit&&!walking)job.frames.push(pose(job.b))
+   if(sampled&&(job.unit===filming||job.unit===highway.plane))job.frames.push(pose(job.b,job.unit))
   }
-  while(pending.length&&(clock-pending[0].start>=1.45||pending[0].unit!==body||walking))finish(pending.shift())
+  while(pending.length&&(clock-pending[0].start>=1.45||pending[0].unit!==filming&&pending[0].unit!==highway.plane))finish(pending.shift())
   find('Clip').hidden=!record||clock>now||!!pending.length
   if(!find('Clip').hidden)find('Clip').textContent='▶  '+(record.air?'Air hit':'Cody’s drone')+'  ·  '+record.kph+' km/h'
   last.copy(p);lastUnit=body
  }
- return {update,flush,replay,playing:()=>playing>=0,stopReplay}
+ return {planeHit,update,flush,replay,playing:()=>playing>=0,stopReplay}
 }
 
 </script><script>
